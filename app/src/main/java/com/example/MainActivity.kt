@@ -19,10 +19,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC
         com.example.audio.SoundEffectEngine.bindContext(applicationContext)
         com.example.notifications.DailyReminderScheduler.ensureChannel(applicationContext)
 
@@ -30,7 +31,7 @@ class MainActivity : ComponentActivity() {
         val repository = NumSparkRepository(database.numSparkDao())
 
         setContent {
-            var isDarkTheme by remember { mutableStateOf(true) }
+            var isDarkTheme by remember { mutableStateOf(false) }
 
             LaunchedEffect(isDarkTheme) {
                 val barStyle = if (isDarkTheme) {

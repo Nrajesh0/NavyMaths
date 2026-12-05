@@ -84,6 +84,7 @@ fun CleanCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val palette = LocalNumSparkPalette.current
     val shape = RoundedCornerShape(cornerRadius)
     Surface(
         modifier = modifier
@@ -99,8 +100,8 @@ fun CleanCard(
             ),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 0.dp
+        border = BorderStroke(1.dp, borderColor.copy(alpha = if (palette.isDark) 0.9f else 0.72f)),
+        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
@@ -116,7 +117,7 @@ fun ChunkyButton(
     modifier: Modifier = Modifier,
     containerColor: Color = LocalNumSparkPalette.current.emerald,
     lipColor: Color = LocalNumSparkPalette.current.accentLip,
-    contentColor: Color = Color.White,
+    contentColor: Color = Color.Unspecified,
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = 52.dp,
@@ -134,16 +135,16 @@ fun ChunkyButton(
         label = "chunky_press"
     )
 
-    // In dark themes, *Deep palette tokens are bright text tints; keep 3D button lips richly shaded.
-    val resolvedLip = if (palette.isDark && lipColor != palette.border && lipColor != palette.accentLip) {
-        Color(
-            red = (containerColor.red * 0.68f).coerceIn(0f, 1f),
-            green = (containerColor.green * 0.68f).coerceIn(0f, 1f),
-            blue = (containerColor.blue * 0.68f).coerceIn(0f, 1f),
-            alpha = containerColor.alpha
-        )
+    // Keep 3D button lips richly shaded in dark themes even if a caller passes a *Deep text token.
+    val resolvedLip = if (palette.isDark && lipColor != palette.border && lipColor != palette.accentLip && lipColor != palette.successLip && lipColor != palette.amberLip && lipColor != palette.coralLip) {
+        palette.lipColorFor(containerColor)
     } else {
         lipColor
+    }
+    val resolvedContentColor = if (contentColor == Color.Unspecified) {
+        palette.contentColorFor(containerColor)
+    } else {
+        contentColor
     }
 
     val activeFill = if (enabled) containerColor else containerColor.copy(alpha = 0.35f)
@@ -194,14 +195,14 @@ fun ChunkyButton(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        tint = contentColor,
+                        tint = resolvedContentColor,
                         modifier = Modifier.size(iconSize)
                     )
                     Spacer(Modifier.width(5.dp))
                 }
                 Text(
                     text = text,
-                    color = contentColor,
+                    color = resolvedContentColor,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
@@ -231,15 +232,15 @@ fun <T> SegmentedControl(
     val palette = LocalNumSparkPalette.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = palette.subtleSurface,
-        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f))
+        shape = RoundedCornerShape(13.dp),
+        color = palette.subtleSurface.copy(alpha = if (palette.isDark) 0.85f else 0.78f),
+        border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.6f else 0.45f))
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(3.5.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.5.dp)
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
@@ -259,11 +260,11 @@ fun <T> SegmentedControl(
                     onClick = { onSelect(option) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
+                        .height(35.dp)
                         .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),
-                    shape = RoundedCornerShape(11.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = bg,
-                    border = if (isSelected) BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)) else null,
+                    border = if (isSelected) BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.85f else 0.65f)) else null,
                     shadowElevation = if (isSelected && !palette.isDark) 1.5.dp else 0.dp
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -274,7 +275,8 @@ fun <T> SegmentedControl(
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontSize = 13.sp
                             )
                         )
                     }
@@ -288,30 +290,32 @@ fun <T> SegmentedControl(
 fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
     val palette = LocalNumSparkPalette.current
     Surface(
-        modifier = modifier,
+        modifier = modifier.height(36.dp),
         shape = RoundedCornerShape(50),
-        color = palette.amberSoft,
-        border = BorderStroke(1.dp, palette.amber.copy(alpha = if (palette.isDark) 0.32f else 0.28f))
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.9f else 0.75f)),
+        shadowElevation = if (palette.isDark) 0.dp else 1.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Rounded.LocalFireDepartment,
                 contentDescription = "Daily streak",
-                tint = palette.amberDeep,
+                tint = palette.amber,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "$streak",
-                color = palette.amberDeep,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = NunitoFontFamily,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
                 )
             )
         }
@@ -322,30 +326,32 @@ fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
 fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
     val palette = LocalNumSparkPalette.current
     Surface(
-        modifier = modifier,
+        modifier = modifier.height(36.dp),
         shape = RoundedCornerShape(50),
-        color = palette.skySoft,
-        border = BorderStroke(1.dp, palette.sky.copy(alpha = if (palette.isDark) 0.32f else 0.28f))
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.9f else 0.75f)),
+        shadowElevation = if (palette.isDark) 0.dp else 1.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = Icons.Rounded.MonetizationOn,
                 contentDescription = "Spark coins",
-                tint = palette.skyDeep,
+                tint = palette.amber,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "$coins",
-                color = palette.skyDeep,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = NunitoFontFamily,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
                 )
             )
         }
@@ -358,23 +364,32 @@ fun SettingsGearButton(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = palette.subtleSurface,
-        border = BorderStroke(1.dp, palette.border),
+    Box(
         modifier = modifier
-            .size(44.dp)
             .minimumInteractiveComponentSize()
             .testTag("open_settings_button")
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = "Settings",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp)
-            )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, palette.border.copy(alpha = if (palette.isDark) 0.9f else 0.75f)),
+            shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -550,8 +565,8 @@ fun CleanSpeedNumpad(
                         icon = Icons.Rounded.Check,
                         contentDescription = stringResource(R.string.cd_submit),
                         containerColor = palette.emerald,
-                        lipColor = palette.emeraldDeep,
-                        contentColor = Color.White,
+                        lipColor = palette.accentLip,
+                        contentColor = palette.onAccent,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("numpad_submit"),

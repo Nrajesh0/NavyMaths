@@ -3,6 +3,7 @@ package com.example.domain
 import com.example.data.model.MathQuestion
 import com.example.data.model.OperationType
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlin.random.Random
 
 data class CustomDrillConfig(
@@ -28,7 +29,94 @@ data class CustomDrillPreset(
     val config: CustomDrillConfig
 )
 
+/**
+ * Stateful anti-repetition session for Custom Drill Lab runs.
+ * Guarantees canonical deduplication (e.g., 14 + 9 and 9 + 14 share one key),
+ * avoids consecutive identical operations or A-B-A-B ping-pong, prevents back-to-back
+ * answer echoes, randomizes operand order on commutative ops, and supports wider clean % pools.
+ */
+class CustomDrillSession(private val rng: Random = Random.Default) {
+    private val sessionSignatures = LinkedHashSet<String>()
+    private val recentSignatures = ArrayDeque<String>(40)
+    private val recentOps = ArrayDeque<OperationType>(5)
+    private val recentAnswers = ArrayDeque<Int>(3)
+
+    fun reset() {
+        sessionSignatures.clear()
+        recentSignatures.clear()
+        recentOps.clear()
+        recentAnswers.clear()
+    }
+
+    fun nextQuestion(config: CustomDrillConfig): MathQuestion {
+        val activeOps = config.operations
+            .filter { it in CustomDrillGenerator.supportedOperations }
+            .ifEmpty { listOf(OperationType.ADD) }
+
+        var chosen: CustomDrillGenerator.GeneratedCandidate? = null
+        var fallbackNotRecent: CustomDrillGenerator.GeneratedCandidate? = null
+        var fallbackAny: CustomDrillGenerator.GeneratedCandidate? = null
+
+        for (attempt in 0 until 45) {
+            val op = pickBalancedOp(activeOps)
+            val candidate = CustomDrillGenerator.generateCandidate(config, op, rng)
+            fallbackAny = candidate
+
+            val seenSession = sessionSignatures.contains(candidate.signature)
+            val seenRecent = recentSignatures.contains(candidate.signature)
+            val answerEcho = recentAnswers.contains(candidate.question.correctAnswer)
+
+            if (!seenRecent && fallbackNotRecent == null) {
+                fallbackNotRecent = candidate
+            }
+
+            if (!seenSession && (!answerEcho || attempt > 24)) {
+                chosen = candidate
+                break
+            }
+        }
+
+        val finalCandidate = chosen ?: fallbackNotRecent ?: fallbackAny
+            ?: CustomDrillGenerator.generateCandidate(config, activeOps.first(), rng)
+
+        sessionSignatures.add(finalCandidate.signature)
+        recentSignatures.addLast(finalCandidate.signature)
+        if (recentSignatures.size > 36) recentSignatures.removeFirst()
+
+        recentOps.addLast(finalCandidate.question.operation)
+        if (recentOps.size > 4) recentOps.removeFirst()
+
+        recentAnswers.addLast(finalCandidate.question.correctAnswer)
+        if (recentAnswers.size > 3) recentAnswers.removeFirst()
+
+        return finalCandidate.question
+    }
+
+    private fun pickBalancedOp(activeOps: List<OperationType>): OperationType {
+        if (activeOps.size <= 1) return activeOps.first()
+        val last = recentOps.lastOrNull()
+        val secondLast = if (recentOps.size >= 2) recentOps[recentOps.size - 2] else null
+        val thirdLast = if (recentOps.size >= 3) recentOps[recentOps.size - 3] else null
+
+        val filtered = activeOps.filter { op ->
+            if (op == last) return@filter false
+            // Break A-B-A-B ping-pong when 3+ ops are active
+            if (activeOps.size >= 3 && thirdLast != null && last == thirdLast && op == secondLast) {
+                return@filter false
+            }
+            true
+        }
+        return (if (filtered.isNotEmpty()) filtered else activeOps.filter { it != last }.ifEmpty { activeOps })
+            .random(rng)
+    }
+}
+
 object CustomDrillGenerator {
+
+    internal data class GeneratedCandidate(
+        val question: MathQuestion,
+        val signature: String
+    )
 
     private val idCounter = AtomicInteger(1000)
 
@@ -104,7 +192,14 @@ object CustomDrillGenerator {
         rng: Random = Random.Default
     ): MathQuestion {
         val activeOps = config.operations.filter { it in supportedOperations }.ifEmpty { listOf(OperationType.ADD) }
-        val op = activeOps.random(rng)
+        return generateCandidate(config, activeOps.random(rng), rng).question
+    }
+
+    internal fun generateCandidate(
+        config: CustomDrillConfig,
+        op: OperationType,
+        rng: Random
+    ): GeneratedCandidate {
         val loA = minOf(config.minA, config.maxA).coerceAtLeast(1)
         val hiA = maxOf(config.minA, config.maxA).coerceAtLeast(loA)
         val loB = minOf(config.minB, config.maxB).coerceAtLeast(1)
@@ -116,39 +211,52 @@ object CustomDrillGenerator {
                 val aRaw = rng.nextInt(loA, hiA + 1)
                 val bRaw = rng.nextInt(loB, hiB + 1)
                 val a = if (config.allowNegatives && rng.nextInt(3) == 0) -aRaw else aRaw
-                val b = bRaw
+                val b = if (config.allowNegatives && a > 0 && rng.nextInt(4) == 0) -bRaw else bRaw
                 val ans = a + b
-                MathQuestion(
-                    id = qId,
-                    expression = "$a + $b",
-                    correctAnswer = ans,
-                    operation = OperationType.ADD,
-                    tier = 2,
-                    shortcutHint = "Split tens and ones: $a + $b = $ans"
+                val flip = rng.nextBoolean()
+                val left = if (flip) b else a
+                val right = if (flip) a else b
+                val expr = if (right < 0) "$left + ($right)" else "$left + $right"
+                val sig = "ADD:${minOf(a, b)}:${maxOf(a, b)}"
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = expr,
+                        correctAnswer = ans,
+                        operation = OperationType.ADD,
+                        tier = 2,
+                        shortcutHint = "Split tens and ones: $expr = $ans"
+                    ),
+                    signature = sig
                 )
             }
 
             OperationType.SUB -> {
                 var a = rng.nextInt(loA, hiA + 1)
                 var b = rng.nextInt(loB, hiB + 1)
-                if (!config.allowNegatives && a < b) {
+                if (config.allowNegatives) {
+                    if (rng.nextInt(4) == 0) a = -a
+                } else if (a < b) {
                     val tmp = a
                     a = b
                     b = tmp
                 }
                 val ans = a - b
                 val hint = if (ans < 0) {
-                    "Flip and negate: −($b − $a) = $ans"
+                    "Flip and negate: −(${abs(b - a)}) = $ans"
                 } else {
                     "Count up from $b to $a -> $ans"
                 }
-                MathQuestion(
-                    id = qId,
-                    expression = "$a − $b",
-                    correctAnswer = ans,
-                    operation = OperationType.SUB,
-                    tier = 2,
-                    shortcutHint = hint
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = "$a − $b",
+                        correctAnswer = ans,
+                        operation = OperationType.SUB,
+                        tier = 2,
+                        shortcutHint = hint
+                    ),
+                    signature = "SUB:$a:$b"
                 )
             }
 
@@ -156,20 +264,28 @@ object CustomDrillGenerator {
                 val a = rng.nextInt(loA, hiA + 1)
                 val b = rng.nextInt(loB, hiB + 1)
                 val ans = a * b
-                val tens = (a / 10) * 10
-                val ones = a % 10
+                val flip = rng.nextBoolean()
+                val left = if (flip) b else a
+                val right = if (flip) a else b
+                val big = maxOf(a, b)
+                val small = minOf(a, b)
+                val tens = (big / 10) * 10
+                val ones = big % 10
                 val hint = if (tens > 0 && ones > 0) {
-                    "Split: ($tens × $b) + ($ones × $b) = ${tens * b} + ${ones * b} = $ans"
+                    "Split: ($tens × $small) + ($ones × $small) = ${tens * small} + ${ones * small} = $ans"
                 } else {
-                    "$a × $b = $ans"
+                    "$left × $right = $ans"
                 }
-                MathQuestion(
-                    id = qId,
-                    expression = "$a × $b",
-                    correctAnswer = ans,
-                    operation = OperationType.MUL,
-                    tier = 2,
-                    shortcutHint = hint
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = "$left × $right",
+                        correctAnswer = ans,
+                        operation = OperationType.MUL,
+                        tier = 2,
+                        shortcutHint = hint
+                    ),
+                    signature = "MUL:${minOf(a, b)}:${maxOf(a, b)}"
                 )
             }
 
@@ -177,65 +293,91 @@ object CustomDrillGenerator {
                 val divisor = rng.nextInt(loB.coerceAtLeast(2), hiB.coerceAtLeast(2) + 1)
                 val quotient = rng.nextInt(loA.coerceAtLeast(2), hiA.coerceAtLeast(2) + 1)
                 val dividend = divisor * quotient
-                MathQuestion(
-                    id = qId,
-                    expression = "$dividend ÷ $divisor",
-                    correctAnswer = quotient,
-                    operation = OperationType.DIV,
-                    tier = 2,
-                    shortcutHint = "$divisor × $quotient = $dividend"
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = "$dividend ÷ $divisor",
+                        correctAnswer = quotient,
+                        operation = OperationType.DIV,
+                        tier = 2,
+                        shortcutHint = "$divisor × $quotient = $dividend"
+                    ),
+                    signature = "DIV:$dividend:$divisor"
                 )
             }
 
             OperationType.SQUARES -> {
-                val n = rng.nextInt(loA.coerceAtLeast(2), hiA.coerceAtMost(99).coerceAtLeast(loA.coerceAtLeast(2)) + 1)
+                val n = rng.nextInt(
+                    loA.coerceAtLeast(2),
+                    hiA.coerceAtMost(99).coerceAtLeast(loA.coerceAtLeast(2)) + 1
+                )
                 val ans = n * n
-                MathQuestion(
-                    id = qId,
-                    expression = "${n}²",
-                    correctAnswer = ans,
-                    operation = OperationType.SQUARES,
-                    tier = 3,
-                    shortcutHint = "${n}² = $n × $n = $ans"
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = "${n}²",
+                        correctAnswer = ans,
+                        operation = OperationType.SQUARES,
+                        tier = 3,
+                        shortcutHint = "${n}² = $n × $n = $ans"
+                    ),
+                    signature = "SQ:$n"
                 )
             }
 
             OperationType.PERCENT -> {
-                val cleanPcts = listOf(5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80)
+                // Wider clean percentage list (multiples of 5 + strategic mental %s)
+                val allPcts = listOf(
+                    4, 5, 8, 10, 12, 15, 16, 20, 24, 25, 30, 32, 35, 40,
+                    45, 50, 55, 60, 64, 65, 70, 75, 80, 85, 90, 95
+                )
+                val cleanPcts = allPcts
                     .filter { it in loA..hiA.coerceAtLeast(loA) }
-                    .ifEmpty { listOf(10, 20, 25, 50) }
+                    .ifEmpty { listOf(10, 15, 20, 25, 30, 40, 50, 75) }
                 val pct = cleanPcts.random(rng)
-                val step = when {
-                    pct % 25 == 0 -> 4
-                    pct % 20 == 0 -> 5
-                    pct % 10 == 0 -> 10
-                    else -> 20
-                }
-                val minMult = (loB / step).coerceAtLeast(1)
+                val step = 100 / gcd(pct, 100)
+                val minMult = ((loB + step - 1) / step).coerceAtLeast(1)
                 val maxMult = (hiB / step).coerceAtLeast(minMult + 2)
                 val base = rng.nextInt(minMult, maxMult + 1) * step
                 val ans = (pct * base) / 100
                 val tenPctLabel = if (base % 10 == 0) "${base / 10}" else "${base / 10.0}"
-                MathQuestion(
-                    id = qId,
-                    expression = "$pct% of $base",
-                    correctAnswer = ans,
-                    operation = OperationType.PERCENT,
-                    tier = 3,
-                    shortcutHint = "10% of $base = $tenPctLabel -> $pct% = $ans"
+                GeneratedCandidate(
+                    question = MathQuestion(
+                        id = qId,
+                        expression = "$pct% of $base",
+                        correctAnswer = ans,
+                        operation = OperationType.PERCENT,
+                        tier = 3,
+                        shortcutHint = "10% of $base = $tenPctLabel -> $pct% = $ans"
+                    ),
+                    signature = "PCT:$pct:$base"
                 )
             }
 
             else -> {
                 val a = rng.nextInt(loA, hiA + 1)
                 val b = rng.nextInt(loB, hiB + 1)
-                MathQuestion(qId, "$a + $b", a + b, OperationType.ADD, 1, shortcutHint = "$a + $b = ${a + b}")
+                GeneratedCandidate(
+                    question = MathQuestion(qId, "$a + $b", a + b, OperationType.ADD, 1, shortcutHint = "$a + $b = ${a + b}"),
+                    signature = "ADD:${minOf(a, b)}:${maxOf(a, b)}"
+                )
             }
         }
     }
 
+    private fun gcd(a: Int, b: Int): Int {
+        var x = abs(a)
+        var y = abs(b)
+        while (y != 0) {
+            val t = x % y
+            x = y
+            y = t
+        }
+        return if (x == 0) 1 else x
+    }
+
     fun generatePreview(config: CustomDrillConfig, count: Int = 3): List<String> {
-        val previewRng = Random(config.hashCode() * 31 + 7)
-        return List(count) { generateQuestion(config, previewRng).expression }
+        val previewSession = CustomDrillSession(Random(config.hashCode() * 31 + 7))
+        return List(count) { previewSession.nextQuestion(config).expression }
     }
 }

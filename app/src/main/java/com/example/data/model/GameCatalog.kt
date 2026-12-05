@@ -36,14 +36,14 @@ object GameCatalog {
             accentHex = 0xFF0284C7
         ),
         MascotDefinition(
-            id = "mascot_pebble",
-            name = "Capy",
-            speciesLabel = "Chill Capybara",
-            personality = "Unbothered yuzu-onsen legend with maximum cozy aura",
+            id = "mascot_astro",
+            name = "Lumi",
+            speciesLabel = "Starlight Axolotl",
+            personality = "Neon bioluminescent axolotl radiating effortless main-character energy",
             perkLabel = "+15% Quest Coins",
             costCoins = 1650,
-            defaultColorHex = 0xFFD99B66,
-            accentHex = 0xFFD97706
+            defaultColorHex = 0xFFFF7EB6,
+            accentHex = 0xFFEC4899
         ),
         MascotDefinition(
             id = "mascot_bloop",
@@ -56,14 +56,14 @@ object GameCatalog {
             accentHex = 0xFF0891B2
         ),
         MascotDefinition(
-            id = "mascot_astro",
-            name = "Lumi",
-            speciesLabel = "Starlight Axolotl",
-            personality = "Neon bioluminescent axolotl radiating effortless main-character energy",
+            id = "mascot_pebble",
+            name = "Aero",
+            speciesLabel = "Arc-Suit Hero",
+            personality = "Sleek crimson-and-gold jet-suit ace powered by a glowing cyan arc core",
             perkLabel = "+20% All Rewards",
             costCoins = 4200,
-            defaultColorHex = 0xFFFF7EB6,
-            accentHex = 0xFFEC4899
+            defaultColorHex = 0xFFDC2626,
+            accentHex = 0xFFDC2626
         )
     )
 
@@ -190,7 +190,7 @@ object GameCatalog {
         ),
         QuestNode(
             id = "q_1_3", chapter = 1, chapterName = "Spark Valley", stageNumber = 3,
-            title = "Square Roots Awaken", subtitle = "Master squares up to 18²",
+            title = "Square Sparks", subtitle = "Master squares up to 20²",
             ruleType = QuestRuleType.SQUARES, difficulty = Difficulty.EASY, durationSeconds = 60,
             targetCorrect = 12, targetAccuracy = 82, operation = OperationType.SQUARES,
             rewardCoins = 65, rewardXp = 95
@@ -312,9 +312,9 @@ object GameCatalog {
         // Mascot-Exclusive Signature Hats!
         RewardItem("hat_mochi_bow", "Sakura Ribbon", "Mochi Exclusive · Pastel ribbon bow", RewardCategory.HAT, 380, 0xFFEC4899, "bow", exclusiveMascotId = "mascot_mochi"),
         RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 650, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
-        RewardItem("hat_pebble_chef", "Yuzu Onsen Towel", "Capy Exclusive · Warm spa towel & yuzu orange", RewardCategory.HAT, 750, 0xFFD97706, "chef", exclusiveMascotId = "mascot_pebble"),
+        RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 750, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
         RewardItem("hat_bloop_tiara", "Pixel Crown", "Byte Exclusive · 8-bit golden arcade crown", RewardCategory.HAT, 950, 0xFF0891B2, "tiara", exclusiveMascotId = "mascot_bloop"),
-        RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 1600, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
+        RewardItem("hat_pebble_chef", "Holo HUD Crest", "Aero Exclusive · Holographic cyan HUD & golden ear-fins", RewardCategory.HAT, 1600, 0xFFDC2626, "chef", exclusiveMascotId = "mascot_pebble"),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),

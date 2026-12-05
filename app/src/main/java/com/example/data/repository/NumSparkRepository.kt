@@ -239,11 +239,11 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             "mascot_pip" -> if (mode == GameMode.SPEED_DRILL) xpEarned = (xpEarned * 1.10).roundToInt()
             "mascot_mochi" -> if (maxCombo >= 5) coinsEarned = (coinsEarned * 1.15).roundToInt()
             "mascot_kibo" -> if (attempts.any { it.operation == OperationType.SQUARES }) xpEarned = (xpEarned * 1.20).roundToInt()
-            "mascot_pebble" -> if (mode == GameMode.QUEST) coinsEarned = (coinsEarned * 1.15).roundToInt()
+            "mascot_astro" -> if (mode == GameMode.QUEST) coinsEarned = (coinsEarned * 1.15).roundToInt()
             "mascot_bloop" -> if (mode == GameMode.ARCADE_DROP || mode == GameMode.ARCADE_TRUE_FALSE || mode == GameMode.ARCADE_MATRIX || mode == GameMode.ARCADE_OPERATOR) {
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
-            "mascot_astro" -> {
+            "mascot_pebble" -> {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
@@ -667,7 +667,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val nextSurface = if (enabled) {
             if (p.surfaceThemeId.startsWith("dark_")) p.surfaceThemeId else "dark_navy"
         } else {
-            if (p.surfaceThemeId.startsWith("light_")) p.surfaceThemeId else "light_snow"
+            if (p.surfaceThemeId.startsWith("light_")) p.surfaceThemeId else "light_paper"
         }
         dao.upsertProfile(p.copy(darkThemeEnabled = enabled, surfaceThemeId = nextSurface))
     }

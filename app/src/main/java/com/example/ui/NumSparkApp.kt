@@ -189,6 +189,9 @@ fun NumSparkApp(
         }
 
         fun navigateTab(route: String) {
+            if (currentRoute != route) {
+                SoundEffectEngine.playTap()
+            }
             if (route != ROUTE_HOME) {
                 appViewModel.dismissStreakBanner()
             }
@@ -212,7 +215,7 @@ fun NumSparkApp(
                 bottomBar = {
                     if (!isFullScreenRoute && !useRail) {
                         Column {
-                            HorizontalDivider(color = palette.border)
+                            HorizontalDivider(color = palette.border.copy(alpha = 0.65f))
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 0.dp,

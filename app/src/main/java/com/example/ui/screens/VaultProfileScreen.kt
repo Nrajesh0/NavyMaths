@@ -357,7 +357,7 @@ fun VaultProfileScreen(
                             Box(modifier = Modifier.scale(equipScale.value)) {
                                 MascotAvatar2D(
                                     mascotId = profile.equippedMascotId,
-                                    mood = if (trickNonce > 0) PipMood.CHEER else PipMood.IDLE,
+                                    mood = PipMood.IDLE,
                                     hatId = profile.equippedHatId,
                                     colorId = profile.equippedColorId,
                                     fxId = profile.equippedFxId,
@@ -530,7 +530,7 @@ fun VaultProfileScreen(
                             ) {
                                 Text(
                                     text = cat.label,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) palette.onAccent else MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                                     ),
@@ -571,7 +571,7 @@ fun VaultProfileScreen(
                                     Box(contentAlignment = Alignment.Center) {
                                         MascotAvatar2D(
                                             mascotId = mascot.id,
-                                            mood = if (equipped) PipMood.CHEER else PipMood.IDLE,
+                                            mood = PipMood.IDLE,
                                             hatId = "hat_none",
                                             colorId = "color_default",
                                             fxId = "fx_none",
@@ -660,11 +660,12 @@ fun VaultProfileScreen(
                                 else -> {
                                     val canAfford = profile.sparkCoins >= mascot.costCoins
                                     val btnLabel = if (mascot.costCoins == 0) "Try" else "${mascot.costCoins}"
+                                    val btnBg = if (mascot.costCoins == 0) rawAccent else if (canAfford) palette.amber else palette.subtleSurface
                                     ChunkyButton(
                                         text = btnLabel,
-                                        containerColor = if (mascot.costCoins == 0) rawAccent else if (canAfford) palette.amber else palette.subtleSurface,
-                                        lipColor = if (mascot.costCoins == 0) rawAccent.copy(alpha = 0.7f) else if (canAfford) palette.amberDeep else palette.border,
-                                        contentColor = if (canAfford || mascot.costCoins == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        containerColor = btnBg,
+                                        lipColor = if (mascot.costCoins == 0) palette.lipColorFor(rawAccent) else if (canAfford) palette.amberLip else palette.border,
+                                        contentColor = if (canAfford || mascot.costCoins == 0) palette.contentColorFor(btnBg) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         height = 38.dp,
                                         onClick = {
                                             if (canAfford || mascot.costCoins == 0) {
@@ -748,8 +749,8 @@ fun VaultProfileScreen(
                             ChunkyButton(
                                 text = if (atMax) "Max" else "${GameCatalog.STREAK_FREEZE_COST}",
                                 containerColor = if (canAfford) palette.sky else palette.subtleSurface,
-                                lipColor = if (canAfford) palette.skyDeep else palette.border,
-                                contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                lipColor = if (canAfford) palette.lipColorFor(palette.sky) else palette.border,
+                                contentColor = if (canAfford) palette.contentColorFor(palette.sky) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 height = 38.dp,
                                 onClick = onBuyStreakFreeze,
                                 testTag = "buy_streak_freeze",
@@ -825,8 +826,8 @@ fun VaultProfileScreen(
                             ChunkyButton(
                                 text = "${GameCatalog.PRESTIGE_STAR_COST}",
                                 containerColor = if (canAfford) palette.amber else palette.subtleSurface,
-                                lipColor = if (canAfford) palette.amberDeep else palette.border,
-                                contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                lipColor = if (canAfford) palette.amberLip else palette.border,
+                                contentColor = if (canAfford) palette.onAmber else MaterialTheme.colorScheme.onSurfaceVariant,
                                 height = 38.dp,
                                 onClick = onBuyPrestigeStar,
                                 testTag = "buy_prestige_star",
@@ -984,11 +985,12 @@ fun VaultProfileScreen(
                                 else -> {
                                     val canAfford = profile.sparkCoins >= item.costCoins
                                     val btnLabel = if (item.costCoins == 0) "Try" else "${item.costCoins}"
+                                    val itemBg = if (item.costCoins == 0) swatch else if (canAfford) palette.amber else palette.subtleSurface
                                     ChunkyButton(
                                         text = btnLabel,
-                                        containerColor = if (item.costCoins == 0) swatch else if (canAfford) palette.amber else palette.subtleSurface,
-                                        lipColor = if (item.costCoins == 0) swatch.copy(alpha = 0.7f) else if (canAfford) palette.amberDeep else palette.border,
-                                        contentColor = if (canAfford || item.costCoins == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        containerColor = itemBg,
+                                        lipColor = if (item.costCoins == 0) palette.lipColorFor(swatch) else if (canAfford) palette.amberLip else palette.border,
+                                        contentColor = if (canAfford || item.costCoins == 0) palette.contentColorFor(itemBg) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         height = 38.dp,
                                         onClick = {
                                             if (canAfford || item.costCoins == 0) {

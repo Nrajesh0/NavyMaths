@@ -101,17 +101,25 @@ private fun generateSplitRound(
     generator: MathQuestionGenerator,
     rng: Random
 ): SplitRoundQuestion {
-    val tier = when (difficulty) {
+    val baseTier = when (difficulty) {
         Difficulty.EASY -> 1
-        Difficulty.MEDIUM -> 2
-        else -> 3
+        Difficulty.MEDIUM -> 1
+        else -> 2
     }
+    val tier = (baseTier + (id - 1) / 4).coerceIn(1, 4)
     val q = generator.nextQuestion(difficulty, OperationType.MIXED, tier)
     val correct = q.correctAnswer
     val distractors = linkedSetOf(correct)
-    val offsets = listOf(-10, -2, -1, 1, 2, 3, -3, 10, -4, 4, 5, -5, 11, -11)
+    // Operation-aware plausible distractors so parity/units-digit shortcuts don't spoil answers
+    val offsets = when (q.operation) {
+        OperationType.SQUARES -> listOf(-30, -20, -10, 10, 20, 30, -4, 4, -2, 2, -12, 12)
+        OperationType.MUL -> listOf(-20, -10, 10, 20, -12, 12, -8, 8, -4, 4, -2, 2, -6, 6)
+        OperationType.DIV, OperationType.ROOTS_CUBES -> listOf(-3, -2, -1, 1, 2, 3, -4, 4, -5, 5, 10)
+        OperationType.PERCENT -> listOf(-20, -10, -5, -4, -2, -1, 1, 2, 4, 5, 10, 20)
+        else -> listOf(-20, -11, -10, -9, -3, -2, -1, 1, 2, 3, 9, 10, 11, 20)
+    }
     var tries = 0
-    while (distractors.size < 4 && tries < 40) {
+    while (distractors.size < 4 && tries < 50) {
         tries++
         val delta = offsets.random(rng)
         val cand = correct + delta
@@ -805,7 +813,7 @@ private fun SplitPlayerHalf(
     val palette = LocalNumSparkPalette.current
     val bgTint by animateColorAsState(
         targetValue = when (flash) {
-            true -> palette.emerald.copy(alpha = 0.20f)
+            true -> palette.success.copy(alpha = 0.22f)
             false -> palette.coral.copy(alpha = 0.22f)
             null -> accent.copy(alpha = if (palette.isDark) 0.08f else 0.05f)
         },

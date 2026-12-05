@@ -168,7 +168,7 @@ fun GamePlayScreen(
             state.feedbackFlash == FeedbackFlash.WRONG -> palette.coral
             state.feedbackFlash == FeedbackFlash.RETRY -> palette.amber
             state.isFeverMode -> palette.amber.copy(alpha = 0.72f)
-            state.feedbackFlash == FeedbackFlash.CORRECT -> palette.emerald.copy(alpha = 0.65f)
+            state.feedbackFlash == FeedbackFlash.CORRECT -> palette.success.copy(alpha = 0.72f)
             else -> palette.border
         },
         animationSpec = tween(180),
@@ -180,7 +180,8 @@ fun GamePlayScreen(
             state.feedbackFlash == FeedbackFlash.WRONG -> palette.coral.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
             state.feedbackFlash == FeedbackFlash.RETRY -> palette.amber.copy(alpha = if (palette.isDark) 0.15f else 0.08f)
             state.isFeverMode -> palette.amber.copy(alpha = if (palette.isDark) 0.18f else 0.10f)
-            else -> palette.emerald.copy(alpha = if (palette.isDark) 0.14f else 0.07f)
+            state.feedbackFlash == FeedbackFlash.CORRECT -> palette.success.copy(alpha = if (palette.isDark) 0.16f else 0.09f)
+            else -> palette.emerald.copy(alpha = if (palette.isDark) 0.12f else 0.05f)
         },
         animationSpec = tween(280),
         label = "ambient_glow"
@@ -814,13 +815,7 @@ private fun MinimalModeStrip(state: GameSessionUiState) {
             }
 
             else -> {
-                val tierFrac = when (state.currentTier) {
-                    1 -> (state.correctCount / 6f).coerceIn(0f, 1f)
-                    2 -> ((state.correctCount - 6) / 7f).coerceIn(0f, 1f)
-                    3 -> ((state.correctCount - 13) / 9f).coerceIn(0f, 1f)
-                    else -> 1f
-                }
-                val animFrac by animateFloatAsState(tierFrac, label = "t_bar")
+                val animFrac by animateFloatAsState(state.tierProgress, label = "t_bar")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1004,7 +999,7 @@ private fun SessionSummaryView(
                     }
                     Text(
                         text = "Arena ELO $sign${summary.eloDelta}$bountySuffix",
-                        color = if (summary.eloDelta >= 0) palette.emeraldDeep else palette.coralDeep,
+                        color = if (summary.eloDelta >= 0) palette.successDeep else palette.coralDeep,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )

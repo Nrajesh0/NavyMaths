@@ -67,8 +67,8 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
         else -> when (mascotId) {
             "mascot_mochi" -> MascotCoatColors(Color(0xFFFCE7F3), Color(0xFFF9A8D4), Color(0xFFFFFFFF), Color(0xFFF472B6))
             "mascot_kibo" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFF0F9FF), Color(0xFFFBBF24))
-            // Capy: Warm Toasted Caramel Capybara + Creamy Chest + Yuzu Tangerine
-            "mascot_pebble" -> MascotCoatColors(Color(0xFFD99B66), Color(0xFFA66C38), Color(0xFFFFF3E0), Color(0xFFF59E0B))
+            // Aero: Glossy Crimson Metallic Armor + Brushed Gold Faceplate + Glowing Cyan Arc-Core
+            "mascot_pebble" -> MascotCoatColors(Color(0xFFDC2626), Color(0xFF991B1B), Color(0xFFFBBF24), Color(0xFF38BDF8))
             // Byte: 8-Bit Arcade Cyan + Neon Lime
             "mascot_bloop" -> MascotCoatColors(Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFFECFEFF), Color(0xFFA3E635))
             // Lumi: Pastel Sakura Pink Axolotl + Electric Magenta Gills + Cyan Bioluminescence
@@ -83,7 +83,7 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
  * - Pip ("mascot_pip"): Kawaii vector Spark Fox with wagging tail & kinetic ear twitch
  * - Mochi ("mascot_mochi"): Pastel vector Cloud Bunny with dreamy float & floppy ear sway
  * - Kibo ("mascot_kibo"): Analytical vector Scholar Owl with spectacles & wise head tilt
- * - Capy ("mascot_pebble"): Unbothered Yuzu-Onsen Capybara with ear wiggles, balanced yuzu & cozy steam
+ * - Aero ("mascot_pebble"): Sleek metallic crimson-and-gold Arc-Suit Hero with live cyan jet thrusters & pulsing arc core
  * - Byte ("mascot_bloop"): True Quantized 8-Bit Pixel Bot with stepped NES bounce & live CRT visor
  * - Lumi ("mascot_astro"): Neon Bioluminescent Starlight Axolotl with 6 fluttering gill fronds & aquatic drift
  */
@@ -109,7 +109,7 @@ fun MascotAvatar2D(
             "mascot_pip" -> 1100
             "mascot_mochi" -> 1850
             "mascot_kibo" -> 2100
-            "mascot_pebble" -> 2350
+            "mascot_pebble" -> 1420
             "mascot_astro" -> 1500
             else -> 1650
         }
@@ -134,104 +134,91 @@ fun MascotAvatar2D(
         label = "mascot_fx"
     )
 
-    var isBlinking by remember { mutableStateOf(false) }
-    LaunchedEffect(mood, mascotId) {
-        while (true) {
-            delay(if (mascotId == "mascot_kibo") 3800 else 3000)
-            if (mood == PipMood.IDLE || mood == PipMood.FOCUSED) {
+    var isBlinking by remember(mascotId) { mutableStateOf(false) }
+    val rig = remember { MascotMotionRig() }
+    var trickMoodOverride by remember(mascotId) { mutableStateOf<PipMood?>(null) }
+    var activeTrickIndex by remember(mascotId) { mutableStateOf(-1) }
+    var isTrickActive by remember(mascotId) { mutableStateOf(false) }
+    val baselineTrickNonce = remember(mascotId) { trickNonce }
+
+    val activeMood = trickMoodOverride ?: mood
+
+    // Reset pose & mood cleanly whenever switching mascots
+    LaunchedEffect(mascotId) {
+        trickMoodOverride = null
+        isTrickActive = false
+        activeTrickIndex = -1
+        isBlinking = false
+        rig.snapToNeutral()
+    }
+
+    // Natural blinking that NEVER gets stuck closed if mood changes mid-blink
+    LaunchedEffect(activeMood, mascotId) {
+        isBlinking = false
+        if (activeMood != PipMood.IDLE && activeMood != PipMood.FOCUSED) return@LaunchedEffect
+        val blinkIntervalMs = when (mascotId) {
+            "mascot_kibo" -> 3900L
+            "mascot_pebble" -> 3350L
+            "mascot_bloop" -> 2700L
+            else -> 3100L
+        }
+        try {
+            while (true) {
+                delay(blinkIntervalMs)
                 isBlinking = true
-                delay(125)
+                delay(125L)
                 isBlinking = false
             }
+        } finally {
+            isBlinking = false
         }
     }
 
-    val jumpAnim = remember { Animatable(0f) }
-    val tiltAnim = remember { Animatable(0f) }
-    val scalePulse = remember { Animatable(1f) }
-    val burstProgress = remember { Animatable(1f) }
-    var activeTrickType by remember { mutableStateOf(-1) }
-
+    // Gameplay reaction bounces (only when not running a tap signature trick)
     LaunchedEffect(reactionNonce, mood) {
-        if (trickNonce > 0) return@LaunchedEffect
+        if (isTrickActive) return@LaunchedEffect
         when (mood) {
             PipMood.CHEER, PipMood.VICTORY, PipMood.FEVER -> {
-                jumpAnim.snapTo(0f)
-                jumpAnim.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
-                jumpAnim.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessLow))
+                rig.jumpAnim.snapTo(0f)
+                rig.jumpAnim.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
+                rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessLow))
             }
             PipMood.OOPS -> {
-                tiltAnim.snapTo(0f)
+                rig.tiltAnim.snapTo(0f)
                 for (deg in listOf(-9f, 9f, -5f, 4f, 0f)) {
-                    tiltAnim.animateTo(deg, tween(52))
+                    rig.tiltAnim.animateTo(deg, tween(52))
                 }
             }
             else -> {
-                jumpAnim.animateTo(0f, tween(180))
-                tiltAnim.animateTo(0f, tween(180))
+                rig.jumpAnim.animateTo(0f, tween(180))
+                rig.tiltAnim.animateTo(0f, tween(180))
             }
         }
     }
 
-    // 6 Interactive Tap Trick Animations (each mascot expresses its personality naturally)
-    LaunchedEffect(trickNonce) {
-        if (trickNonce <= 0) return@LaunchedEffect
-        val trickType = Math.floorMod(trickNonce - 1, 6)
-        activeTrickType = trickType
-        burstProgress.snapTo(0f)
-        when (trickType) {
-            0 -> {
-                jumpAnim.snapTo(0f)
-                scalePulse.snapTo(0.88f)
-                scalePulse.animateTo(1.10f, tween(125))
-                jumpAnim.animateTo(1.50f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
-                burstProgress.animateTo(1f, tween(420, easing = LinearEasing))
-                scalePulse.animateTo(1f, spring(dampingRatio = 0.55f))
-                jumpAnim.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
-            }
-            1 -> {
-                jumpAnim.snapTo(0f)
-                tiltAnim.snapTo(0f)
-                jumpAnim.animateTo(1.22f, tween(155))
-                tiltAnim.animateTo(360f, tween(410, easing = FastOutSlowInEasing))
-                burstProgress.animateTo(1f, tween(280))
-                tiltAnim.snapTo(0f)
-                jumpAnim.animateTo(0f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium))
-            }
-            2 -> {
-                tiltAnim.snapTo(0f)
-                for (deg in listOf(-15f, 15f, -12f, 12f, -6f, 6f, 0f)) {
-                    tiltAnim.animateTo(deg, tween(70))
-                }
-                burstProgress.animateTo(1f, tween(340))
-            }
-            3 -> {
-                jumpAnim.snapTo(0f)
-                scalePulse.animateTo(1.12f, tween(140))
-                jumpAnim.animateTo(0.85f, spring(dampingRatio = 0.5f))
-                burstProgress.animateTo(1f, tween(580, easing = LinearEasing))
-                scalePulse.animateTo(1f, tween(140))
-                jumpAnim.animateTo(0f, spring(dampingRatio = 0.6f))
-            }
-            4 -> {
-                repeat(2) {
-                    jumpAnim.animateTo(1.08f, tween(125, easing = FastOutSlowInEasing))
-                    jumpAnim.animateTo(0f, tween(125, easing = FastOutSlowInEasing))
-                }
-                burstProgress.animateTo(1f, tween(320))
-            }
-            else -> {
-                scalePulse.snapTo(0.78f)
-                scalePulse.animateTo(1.20f, spring(dampingRatio = 0.36f, stiffness = Spring.StiffnessMedium))
-                burstProgress.animateTo(1f, tween(420, easing = LinearEasing))
-                scalePulse.animateTo(1f, spring(dampingRatio = 0.5f))
-            }
+    // 4 Unique Species-Matched Tap Tricks per Mascot (24 bespoke animations total!)
+    // Guaranteed to restore normal open eyes when finished or cancelled.
+    LaunchedEffect(trickNonce, mascotId) {
+        if (trickNonce <= baselineTrickNonce) return@LaunchedEffect
+        val nextTrickIndex = Math.floorMod(trickNonce - 1, 4)
+        activeTrickIndex = nextTrickIndex
+        isTrickActive = true
+        try {
+            playMascotSignatureTrick(
+                mascotId = mascotId,
+                trickIndex = nextTrickIndex,
+                rig = rig,
+                onMoodChange = { trickMoodOverride = it }
+            )
+        } finally {
+            trickMoodOverride = null
+            isTrickActive = false
         }
     }
 
     val effectiveHat = when {
-        mood == PipMood.VICTORY && hatId == "hat_none" -> "hat_crown"
-        mood == PipMood.FOCUSED && hatId == "hat_none" -> "hat_visor"
+        activeMood == PipMood.VICTORY && hatId == "hat_none" -> "hat_crown"
+        activeMood == PipMood.FOCUSED && hatId == "hat_none" -> "hat_visor"
         else -> hatId
     }
 
@@ -243,24 +230,34 @@ fun MascotAvatar2D(
         val w = this.size.width
         val h = this.size.height
         val cx = w * 0.5f
+        val jumpVal = rig.jumpAnim.value
+        val shiftX = rig.shiftXAnim.value
+        val tiltDeg = rig.tiltAnim.value
+        val scaleX = rig.scaleXAnim.value
+        val scaleY = rig.scaleYAnim.value
+        val extraPose = rig.extraPoseAnim.value
+        val isTrickExcited = isTrickActive || rig.burstProgress.value < 0.98f
 
         // Background FX (Aurora / Orbit back layer)
-        drawMascotFxBehind(fxId, cx, h * 0.54f, w, h, fxPhase)
+        drawMascotFxBehind(fxId, cx + shiftX * w, h * 0.54f, w, h, fxPhase)
 
         // Dispatch by mascot art style & unique motion signature!
         when (mascotId) {
             "mascot_pebble" -> {
-                drawCapyChillCapybara(
+                drawAeroArcSuitHero(
                     coat = coat,
-                    mood = mood,
+                    mood = activeMood,
                     effectiveHat = effectiveHat,
                     isBlinking = isBlinking,
                     breath = breath,
                     fxPhase = fxPhase,
-                    jumpVal = jumpAnim.value,
-                    tiltDeg = tiltAnim.value,
-                    scaleVal = scalePulse.value,
-                    isTrickExcited = burstProgress.value < 0.98f,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )
@@ -268,14 +265,17 @@ fun MascotAvatar2D(
             "mascot_bloop" -> {
                 drawBytePixelBot(
                     coat = coat,
-                    mood = mood,
+                    mood = activeMood,
                     effectiveHat = effectiveHat,
                     isBlinking = isBlinking,
                     fxPhase = fxPhase,
-                    jumpVal = jumpAnim.value,
-                    tiltDeg = tiltAnim.value,
-                    scaleVal = scalePulse.value,
-                    isTrickExcited = burstProgress.value < 0.98f,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )
@@ -283,15 +283,18 @@ fun MascotAvatar2D(
             "mascot_astro" -> {
                 drawLumiStarlightAxolotl(
                     coat = coat,
-                    mood = mood,
+                    mood = activeMood,
                     effectiveHat = effectiveHat,
                     isBlinking = isBlinking,
                     breath = breath,
                     fxPhase = fxPhase,
-                    jumpVal = jumpAnim.value,
-                    tiltDeg = tiltAnim.value,
-                    scaleVal = scalePulse.value,
-                    isTrickExcited = burstProgress.value < 0.98f,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )
@@ -299,15 +302,18 @@ fun MascotAvatar2D(
             "mascot_kibo" -> {
                 drawKiboScholarOwl(
                     coat = coat,
-                    mood = mood,
+                    mood = activeMood,
                     effectiveHat = effectiveHat,
                     isBlinking = isBlinking,
                     breath = breath,
                     fxPhase = fxPhase,
-                    jumpVal = jumpAnim.value,
-                    tiltDeg = tiltAnim.value,
-                    scaleVal = scalePulse.value,
-                    isTrickExcited = burstProgress.value < 0.98f,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )
@@ -316,15 +322,18 @@ fun MascotAvatar2D(
                 drawVectorMascotTrio(
                     mascotId = mascotId,
                     coat = coat,
-                    mood = mood,
+                    mood = activeMood,
                     effectiveHat = effectiveHat,
                     isBlinking = isBlinking,
                     breath = breath,
                     fxPhase = fxPhase,
-                    jumpVal = jumpAnim.value,
-                    tiltDeg = tiltAnim.value,
-                    scaleVal = scalePulse.value,
-                    isTrickExcited = burstProgress.value < 0.98f,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )
@@ -332,95 +341,17 @@ fun MascotAvatar2D(
         }
 
         // Foreground Live Animated FX & Mood Sparkles
-        drawMascotFxFront(fxId, mood, cx, h * 0.52f, w, h, fxPhase)
+        drawMascotFxFront(fxId, activeMood, cx + shiftX * w, h * 0.52f, w, h, fxPhase)
 
-        // Interactive Tap Trick Particle Bursts (art-style aware!)
-        val bp = burstProgress.value
-        if (bp < 0.99f && activeTrickType >= 0) {
-            val alpha = (1f - bp).coerceIn(0f, 1f)
-            when {
-                mascotId == "mascot_bloop" -> {
-                    val px = (w / 18f).coerceAtLeast(1.5f)
-                    val pixelColors = listOf(Color(0xFF06B6D4), Color(0xFFA3E635), Color(0xFFFDE047), Color(0xFFEC4899))
-                    for (i in 0 until 8) {
-                        val angle = (i / 8.0) * 2.0 * PI
-                        val dist = w * (0.22f + bp * 0.28f)
-                        val sx = cx + (cos(angle) * dist).toFloat()
-                        val sy = h * 0.48f + (sin(angle) * dist * 0.85f).toFloat()
-                        drawRect(
-                            color = pixelColors[i % pixelColors.size].copy(alpha = alpha),
-                            topLeft = Offset(sx - px * 0.5f, sy - px * 0.5f),
-                            size = Size(px * 1.15f, px * 1.15f)
-                        )
-                    }
-                }
-                mascotId == "mascot_pebble" -> {
-                    val yuzuCols = listOf(Color(0xFFF59E0B), Color(0xFFFDE047), Color(0xFF4ADE80), Color(0xFF38BDF8))
-                    for (i in 0 until 6) {
-                        val angle = (i / 6.0) * 2.0 * PI + bp * 0.7
-                        val dist = w * (0.20f + bp * 0.27f)
-                        val sx = cx + (cos(angle) * dist).toFloat()
-                        val sy = h * 0.48f + (sin(angle) * dist * 0.85f).toFloat()
-                        val r = w * 0.044f * alpha
-                        drawCircle(yuzuCols[i % yuzuCols.size].copy(alpha = alpha), r, Offset(sx, sy))
-                        drawCircle(Color.White.copy(alpha = alpha * 0.75f), r * 0.35f, Offset(sx - r * 0.28f, sy - r * 0.28f))
-                    }
-                }
-                mascotId == "mascot_astro" -> {
-                    val glowCols = listOf(Color(0xFF22D3EE), Color(0xFFFF7EB6), Color(0xFFA855F7), Color(0xFFFDE047))
-                    for (i in 0 until 7) {
-                        val angle = (i / 7.0) * 2.0 * PI + bp * 0.9
-                        val dist = w * (0.21f + bp * 0.28f)
-                        val sx = cx + (cos(angle) * dist).toFloat()
-                        val sy = h * 0.47f + (sin(angle) * dist * 0.85f).toFloat()
-                        if (i % 2 == 0) {
-                            drawCircle(
-                                color = glowCols[i % glowCols.size].copy(alpha = alpha),
-                                radius = w * 0.045f * alpha,
-                                center = Offset(sx, sy),
-                                style = Stroke(width = (w * 0.014f).coerceAtLeast(1f))
-                            )
-                        } else {
-                            drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, glowCols[i % glowCols.size].copy(alpha = alpha))
-                        }
-                    }
-                }
-                activeTrickType == 3 -> {
-                    val heartCol = Color(0xFFFB7185).copy(alpha = alpha)
-                    listOf(-0.22f to 0.0f, 0.0f to -0.10f, 0.22f to 0.04f).forEach { (dxF, dyF) ->
-                        val hx = cx + w * dxF * (0.7f + bp * 0.6f)
-                        val hy = h * (0.34f + dyF - bp * 0.26f)
-                        val hr = w * 0.045f * (0.8f + bp * 0.35f)
-                        drawCircle(heartCol, hr, Offset(hx - hr * 0.55f, hy))
-                        drawCircle(heartCol, hr, Offset(hx + hr * 0.55f, hy))
-                        val hp = Path().apply {
-                            moveTo(hx - hr * 1.45f, hy + hr * 0.3f)
-                            lineTo(hx, hy + hr * 1.85f)
-                            lineTo(hx + hr * 1.45f, hy + hr * 0.3f)
-                            close()
-                        }
-                        drawPath(hp, heartCol)
-                    }
-                }
-                activeTrickType == 5 -> {
-                    drawCircle(
-                        color = Color(0xFF38BDF8).copy(alpha = alpha * 0.85f),
-                        radius = w * (0.20f + bp * 0.32f),
-                        center = Offset(cx, h * 0.54f),
-                        style = Stroke(width = w * 0.035f * alpha)
-                    )
-                }
-                else -> {
-                    val starColors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8), Color(0xFF22C977), Color(0xFFEC4899))
-                    for (i in 0 until 6) {
-                        val angle = (i / 6.0) * 2.0 * PI + 0.3
-                        val dist = w * (0.18f + bp * 0.30f)
-                        val sx = cx + (cos(angle) * dist).toFloat()
-                        val sy = h * 0.45f + (sin(angle) * dist * 0.85f).toFloat()
-                        drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, starColors[i % starColors.size].copy(alpha = alpha))
-                    }
-                }
-            }
+        // Bespoke Per-Mascot Interactive Tap Trick Bursts
+        if (activeTrickIndex >= 0) {
+            drawMascotTrickBurst(
+                mascotId = mascotId,
+                trickIndex = activeTrickIndex,
+                bp = rig.burstProgress.value,
+                w = w,
+                h = h
+            )
         }
     }
 }
@@ -437,26 +368,30 @@ private fun DrawScope.drawVectorMascotTrio(
     breath: Float,
     fxPhase: Float,
     jumpVal: Float,
+    shiftX: Float,
     tiltDeg: Float,
-    scaleVal: Float,
+    scaleX: Float,
+    scaleY: Float,
+    extraPose: Float,
     isTrickExcited: Boolean,
     w: Float,
     h: Float
 ) {
-    val cx = w * 0.5f
+    val idleDriftX = if (mascotId == "mascot_mochi") cos(fxPhase * 0.5f) * w * 0.022f else 0f
+    val cx = w * 0.5f + idleDriftX + shiftX * w
     val idleBob = when (mascotId) {
-        "mascot_mochi" -> -sin(fxPhase) * h * 0.032f
-        else -> -sin(breath * PI).toFloat() * h * 0.022f
+        "mascot_mochi" -> -sin(fxPhase) * h * 0.034f
+        else -> -sin(breath * PI).toFloat() * h * 0.024f
     }
     val idleTilt = when (mascotId) {
-        "mascot_mochi" -> cos(fxPhase) * 2.8f
-        else -> sin(fxPhase) * 2.0f
+        "mascot_mochi" -> cos(fxPhase) * 3.2f
+        else -> sin(fxPhase * 1.4f) * 2.2f
     }
     val jumpLift = jumpVal * h * 0.095f
     val dy = idleBob - jumpLift
-    val squashFactor = if (mascotId == "mascot_kibo") 0.016f else 0.032f
-    val squashX = (1f + (breath - 0.5f) * squashFactor - jumpVal * 0.045f) * scaleVal
-    val squashY = (1f - (breath - 0.5f) * squashFactor + jumpVal * 0.055f) * scaleVal
+    val squashFactor = if (mascotId == "mascot_mochi") 0.042f else 0.030f
+    val squashX = (1f + (breath - 0.5f) * squashFactor - jumpVal * 0.042f) * scaleX
+    val squashY = (1f - (breath - 0.5f) * squashFactor + jumpVal * 0.052f) * scaleY
 
     val shadowScale = (1f - jumpVal * 0.22f - (-idleBob / h).coerceAtLeast(0f) * 1.4f).coerceIn(0.45f, 1f)
     drawOval(
@@ -471,10 +406,13 @@ private fun DrawScope.drawVectorMascotTrio(
         val bodyLeft = cx - bodyW * 0.5f
         val bodyTop = h * 0.35f + dy
 
-        // Tail / Ears behind body
+        // Tail / Ears behind body (species-specific secondary motion!)
         when (mascotId) {
             "mascot_pip" -> {
-                val tailWag = sin(fxPhase * 2.4f) * 14f
+                // Turbo fox tail-whirl & electric twin ear-flare during Pip's tricks
+                val tailFreq = 2.4f + extraPose * 4.8f
+                val tailAmp = 14f + extraPose * 20f
+                val tailWag = sin(fxPhase * tailFreq) * tailAmp
                 rotate(degrees = 18f + tailWag, pivot = Offset(bodyLeft + bodyW * 0.82f, bodyTop + bodyH * 0.74f)) {
                     val tail = Path().apply {
                         moveTo(bodyLeft + bodyW * 0.78f, bodyTop + bodyH * 0.75f)
@@ -492,13 +430,16 @@ private fun DrawScope.drawVectorMascotTrio(
                     drawCircle(coat.belly, w * 0.055f, Offset(bodyLeft + bodyW * 1.13f, bodyTop + bodyH * 0.20f))
                 }
                 val earTwitch = (sin(fxPhase * 2.5f).coerceAtLeast(0.75f) - 0.75f) * 32f
-                drawPointedEar(
-                    Offset(cx - bodyW * 0.34f, bodyTop - h * 0.13f),
-                    Offset(cx - bodyW * 0.46f, bodyTop + bodyH * 0.22f),
-                    Offset(cx - bodyW * 0.11f, bodyTop + bodyH * 0.08f),
-                    coat.body, coat.accent
-                )
-                rotate(degrees = earTwitch, pivot = Offset(cx + bodyW * 0.28f, bodyTop + bodyH * 0.12f)) {
+                val earFlare = extraPose * 14f
+                rotate(degrees = -earFlare, pivot = Offset(cx - bodyW * 0.28f, bodyTop + bodyH * 0.12f)) {
+                    drawPointedEar(
+                        Offset(cx - bodyW * 0.34f, bodyTop - h * 0.13f),
+                        Offset(cx - bodyW * 0.46f, bodyTop + bodyH * 0.22f),
+                        Offset(cx - bodyW * 0.11f, bodyTop + bodyH * 0.08f),
+                        coat.body, coat.accent
+                    )
+                }
+                rotate(degrees = earTwitch + earFlare, pivot = Offset(cx + bodyW * 0.28f, bodyTop + bodyH * 0.12f)) {
                     drawPointedEar(
                         Offset(cx + bodyW * 0.34f, bodyTop - h * 0.13f),
                         Offset(cx + bodyW * 0.11f, bodyTop + bodyH * 0.08f),
@@ -508,8 +449,10 @@ private fun DrawScope.drawVectorMascotTrio(
                 }
             }
             "mascot_mochi" -> {
-                val earL = sin(fxPhase) * 8f
-                val earR = sin(fxPhase + 0.85f) * 8f
+                // Mochi's signature floppy bunny ears flap rapidly like an Ear-Copter on tap tricks!
+                val earCopter = sin(fxPhase * 8.0f) * 34f * extraPose
+                val earL = sin(fxPhase) * 8f + earCopter
+                val earR = sin(fxPhase + 0.85f) * 8f + earCopter
                 rotate(-12f - earL, pivot = Offset(cx - bodyW * 0.22f, bodyTop + h * 0.04f)) {
                     drawRoundRect(
                         color = coat.body,
@@ -623,27 +566,32 @@ private fun DrawScope.drawVectorMascotTrio(
         val rightEye = Offset(cx + eyeX, eyeY)
         val inkColor = Color(0xFF181E2C)
 
-        // Rosy cheeks
+        // Rosy cheeks (puffier & warmer when happy!)
+        val isHappyMood = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
+        val cheekColor = if (isHappyMood) Color(0xFFFB7185).copy(alpha = 0.62f) else coat.accent.copy(alpha = 0.42f)
+        val cheekW = if (isHappyMood) w * 0.122f else w * 0.105f
+        val cheekH = if (isHappyMood) h * 0.068f else h * 0.058f
+        val cheekY = if (isHappyMood) eyeY + h * 0.032f else eyeY + h * 0.040f
         drawOval(
-            color = coat.accent.copy(alpha = 0.42f),
-            topLeft = Offset(cx - bodyW * 0.40f, eyeY + h * 0.04f),
-            size = Size(w * 0.105f, h * 0.058f)
+            color = cheekColor,
+            topLeft = Offset(cx - bodyW * 0.42f, cheekY),
+            size = Size(cheekW, cheekH)
         )
         drawOval(
-            color = coat.accent.copy(alpha = 0.42f),
-            topLeft = Offset(cx + bodyW * 0.40f - w * 0.105f, eyeY + h * 0.04f),
-            size = Size(w * 0.105f, h * 0.058f)
+            color = cheekColor,
+            topLeft = Offset(cx + bodyW * 0.42f - cheekW, cheekY),
+            size = Size(cheekW, cheekH)
         )
 
         // Eyes
         when {
             mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                drawHappyArcEye(leftEye, w * 0.065f, inkColor)
-                drawHappyArcEye(rightEye, w * 0.065f, inkColor)
+                drawHappyArcEye(leftEye, w * 0.072f, inkColor)
+                drawHappyArcEye(rightEye, w * 0.072f, inkColor)
             }
             isBlinking -> {
-                drawLine(inkColor, Offset(leftEye.x - w * 0.05f, eyeY), Offset(leftEye.x + w * 0.05f, eyeY), w * 0.028f, StrokeCap.Round)
-                drawLine(inkColor, Offset(rightEye.x - w * 0.05f, eyeY), Offset(rightEye.x + w * 0.05f, eyeY), w * 0.028f, StrokeCap.Round)
+                drawLine(inkColor, Offset(leftEye.x - w * 0.05f, eyeY), Offset(leftEye.x + w * 0.05f, eyeY), w * 0.026f, StrokeCap.Round)
+                drawLine(inkColor, Offset(rightEye.x - w * 0.05f, eyeY), Offset(rightEye.x + w * 0.05f, eyeY), w * 0.026f, StrokeCap.Round)
             }
             mood == PipMood.OOPS -> {
                 val r = w * 0.036f
@@ -657,8 +605,11 @@ private fun DrawScope.drawVectorMascotTrio(
                 drawCircle(inkColor, eyeR, leftEye)
                 drawCircle(inkColor, eyeR, rightEye)
                 if (mood == PipMood.FEVER) {
-                    drawStarSpark(leftEye, eyeR * 0.72f, Color(0xFFFDE047))
-                    drawStarSpark(rightEye, eyeR * 0.72f, Color(0xFFFDE047))
+                    drawStarSpark(leftEye, eyeR * 0.78f, Color(0xFFFDE047))
+                    drawStarSpark(rightEye, eyeR * 0.78f, Color(0xFFFDE047))
+                    // Subtle joyful lower-cheek smile curve so starry eyes look thrilled, not staring
+                    drawOval(coat.body, Offset(leftEye.x - eyeR * 1.05f, leftEye.y + eyeR * 0.52f), Size(eyeR * 2.1f, eyeR * 0.85f))
+                    drawOval(coat.body, Offset(rightEye.x - eyeR * 1.05f, rightEye.y + eyeR * 0.52f), Size(eyeR * 2.1f, eyeR * 0.85f))
                 } else {
                     drawCircle(Color.White, eyeR * 0.36f, Offset(leftEye.x - eyeR * 0.25f, leftEye.y - eyeR * 0.25f))
                     drawCircle(Color.White, eyeR * 0.36f, Offset(rightEye.x - eyeR * 0.25f, rightEye.y - eyeR * 0.25f))
@@ -685,22 +636,21 @@ private fun DrawScope.drawVectorMascotTrio(
         val mouthY = noseY + h * 0.026f
         when (mood) {
             PipMood.CHEER, PipMood.VICTORY, PipMood.FEVER -> {
-                val smile = Path().apply {
-                    moveTo(cx - w * 0.068f, mouthY - h * 0.006f)
-                    quadraticTo(cx, mouthY + h * 0.072f, cx + w * 0.068f, mouthY - h * 0.006f)
-                    close()
-                }
-                drawPath(smile, Color(0xFFFB7185))
-                drawPath(smile, inkColor, style = Stroke((w * 0.018f).coerceAtLeast(1.2f), join = StrokeJoin.Round))
+                drawBigHappySmile(
+                    center = Offset(cx, mouthY),
+                    width = w * 0.165f,
+                    height = h * 0.088f,
+                    inkColor = inkColor
+                )
             }
             PipMood.OOPS -> {
                 drawCircle(inkColor, w * 0.028f, Offset(cx, mouthY + h * 0.014f), style = Stroke((w * 0.020f).coerceAtLeast(1.3f)))
             }
             else -> {
                 val wSmile = Path().apply {
-                    moveTo(cx - w * 0.056f, mouthY)
-                    quadraticTo(cx - w * 0.028f, mouthY + h * 0.028f, cx, mouthY + h * 0.004f)
-                    quadraticTo(cx + w * 0.028f, mouthY + h * 0.028f, cx + w * 0.056f, mouthY)
+                    moveTo(cx - w * 0.060f, mouthY - h * 0.004f)
+                    quadraticTo(cx - w * 0.030f, mouthY + h * 0.030f, cx, mouthY + h * 0.004f)
+                    quadraticTo(cx + w * 0.030f, mouthY + h * 0.030f, cx + w * 0.060f, mouthY - h * 0.004f)
                 }
                 drawPath(wSmile, inkColor, style = Stroke((w * 0.022f).coerceAtLeast(1.3f), cap = StrokeCap.Round))
             }
@@ -721,18 +671,21 @@ private fun DrawScope.drawKiboScholarOwl(
     breath: Float,
     fxPhase: Float,
     jumpVal: Float,
+    shiftX: Float,
     tiltDeg: Float,
-    scaleVal: Float,
+    scaleX: Float,
+    scaleY: Float,
+    extraPose: Float,
     isTrickExcited: Boolean,
     w: Float,
     h: Float
 ) {
-    val cx = w * 0.5f
+    val cx = w * 0.5f + shiftX * w
     val idleBob = (breath - 0.5f) * h * 0.014f
     val wiseTilt = sin(fxPhase * 0.5f) * 3.0f
     val dy = idleBob - jumpVal * h * 0.09f
-    val squashX = (1f + (breath - 0.5f) * 0.018f - jumpVal * 0.04f) * scaleVal
-    val squashY = (1f - (breath - 0.5f) * 0.018f + jumpVal * 0.05f) * scaleVal
+    val squashX = (1f + (breath - 0.5f) * 0.018f - jumpVal * 0.04f) * scaleX
+    val squashY = (1f - (breath - 0.5f) * 0.018f + jumpVal * 0.05f) * scaleY
 
     val shScale = (1f - jumpVal * 0.22f).coerceIn(0.45f, 1f)
     drawOval(
@@ -761,11 +714,13 @@ private fun DrawScope.drawKiboScholarOwl(
             coat.shade, coat.body
         )
 
-        // Layered fluttering owl wings
-        val wingFlap = if (mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited) {
-            28f + sin(fxPhase * 4f) * 10f
-        } else {
-            6f + breath * 4f
+        // Layered fluttering owl wings (dramatic scholar wing-spread driven by extraPose!)
+        val wingFlap = when {
+            extraPose > 0.05f -> 14f + extraPose * (42f + sin(fxPhase * 7.5f) * 18f)
+            mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited -> {
+                28f + sin(fxPhase * 4f) * 10f
+            }
+            else -> 6f + breath * 4f
         }
         rotate(degrees = wingFlap, pivot = Offset(bodyLeft + w * 0.03f, bodyTop + bodyH * 0.44f)) {
             drawOval(
@@ -818,14 +773,22 @@ private fun DrawScope.drawKiboScholarOwl(
         drawCircle(coat.belly.copy(alpha = 0.92f), bodyW * 0.24f, Offset(cx - eyeX * 0.86f, eyeY))
         drawCircle(coat.belly.copy(alpha = 0.92f), bodyW * 0.24f, Offset(cx + eyeX * 0.86f, eyeY))
 
+        // Warm rosy cheeks beneath Kibo's spectacles (glow brighter when happy!)
+        val isKiboHappy = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
+        val kiboBlushAlpha = if (isKiboHappy) 0.56f else 0.22f
+        val kiboBlushW = if (isKiboHappy) w * 0.095f else w * 0.078f
+        val kiboBlushH = if (isKiboHappy) h * 0.052f else h * 0.042f
+        drawOval(Color(0xFFFB7185).copy(alpha = kiboBlushAlpha), Offset(cx - bodyW * 0.40f, eyeY + h * 0.062f), Size(kiboBlushW, kiboBlushH))
+        drawOval(Color(0xFFFB7185).copy(alpha = kiboBlushAlpha), Offset(cx + bodyW * 0.40f - kiboBlushW, eyeY + h * 0.062f), Size(kiboBlushW, kiboBlushH))
+
         // Expressive eyes
         val leftEye = Offset(cx - eyeX, eyeY)
         val rightEye = Offset(cx + eyeX, eyeY)
         val inkColor = Color(0xFF181E2C)
         when {
             mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                drawHappyArcEye(leftEye, w * 0.062f, inkColor)
-                drawHappyArcEye(rightEye, w * 0.062f, inkColor)
+                drawHappyArcEye(leftEye, w * 0.068f, inkColor)
+                drawHappyArcEye(rightEye, w * 0.068f, inkColor)
             }
             isBlinking -> {
                 drawLine(inkColor, Offset(leftEye.x - w * 0.05f, eyeY), Offset(leftEye.x + w * 0.05f, eyeY), w * 0.026f, StrokeCap.Round)
@@ -846,8 +809,8 @@ private fun DrawScope.drawKiboScholarOwl(
                 drawCircle(inkColor, pupilR, leftEye)
                 drawCircle(inkColor, pupilR, rightEye)
                 if (mood == PipMood.FEVER) {
-                    drawStarSpark(leftEye, pupilR * 0.85f, Color(0xFFFDE047))
-                    drawStarSpark(rightEye, pupilR * 0.85f, Color(0xFFFDE047))
+                    drawStarSpark(leftEye, pupilR * 0.88f, Color(0xFFFDE047))
+                    drawStarSpark(rightEye, pupilR * 0.88f, Color(0xFFFDE047))
                 } else {
                     drawCircle(Color.White, pupilR * 0.36f, Offset(leftEye.x - pupilR * 0.25f, leftEye.y - pupilR * 0.25f))
                     drawCircle(Color.White, pupilR * 0.36f, Offset(rightEye.x - pupilR * 0.25f, rightEye.y - pupilR * 0.25f))
@@ -855,246 +818,69 @@ private fun DrawScope.drawKiboScholarOwl(
             }
         }
 
-        // Golden scholar spectacles
+        // Golden scholar spectacles (+ animated anime scholar lens glint during Kibo tricks!)
         val specR = w * 0.095f
         val specStroke = (w * 0.018f).coerceAtLeast(1.3f)
         drawCircle(Color(0xFFD97706), specR, leftEye, style = Stroke(specStroke))
         drawCircle(Color(0xFFD97706), specR, rightEye, style = Stroke(specStroke))
         drawLine(Color(0xFFD97706), Offset(leftEye.x + specR, eyeY), Offset(rightEye.x - specR, eyeY), specStroke, StrokeCap.Round)
+        if (extraPose > 0.1f) {
+            val glintAlpha = (extraPose * 0.75f).coerceIn(0f, 0.75f)
+            drawLine(
+                Color.White.copy(alpha = glintAlpha),
+                Offset(leftEye.x - specR * 0.45f, eyeY - specR * 0.55f),
+                Offset(leftEye.x + specR * 0.25f, eyeY + specR * 0.45f),
+                (w * 0.022f).coerceAtLeast(1.2f),
+                StrokeCap.Round
+            )
+            drawLine(
+                Color.White.copy(alpha = glintAlpha),
+                Offset(rightEye.x - specR * 0.45f, eyeY - specR * 0.55f),
+                Offset(rightEye.x + specR * 0.25f, eyeY + specR * 0.45f),
+                (w * 0.022f).coerceAtLeast(1.2f),
+                StrokeCap.Round
+            )
+        }
 
-        // Golden diamond owl beak
+        // Golden owl beak (opens in a joyful smiling chirp when happy!)
         val beakTop = eyeY + h * 0.024f
-        val beak = Path().apply {
-            moveTo(cx, beakTop)
-            lineTo(cx + w * 0.038f, beakTop + h * 0.036f)
-            lineTo(cx, beakTop + h * 0.072f)
-            lineTo(cx - w * 0.038f, beakTop + h * 0.036f)
-            close()
-        }
-        drawPath(beak, Color(0xFFF59E0B))
-        drawPath(beak, Color(0xFFB45309), style = Stroke((w * 0.012f).coerceAtLeast(1f), join = StrokeJoin.Round))
-
-        drawMascotHat(effectiveHat, "mascot_kibo", cx, bodyTop, bodyW, eyeY, w, h)
-    }
-}
-
-/**
- * 2. CAPY ("mascot_pebble"): Unbothered Yuzu-Onsen Capybara
- */
-private fun DrawScope.drawCapyChillCapybara(
-    coat: MascotCoatColors,
-    mood: PipMood,
-    effectiveHat: String,
-    isBlinking: Boolean,
-    breath: Float,
-    fxPhase: Float,
-    jumpVal: Float,
-    tiltDeg: Float,
-    scaleVal: Float,
-    isTrickExcited: Boolean,
-    w: Float,
-    h: Float
-) {
-    val cx = w * 0.5f
-    val dy = (breath - 0.5f) * h * 0.012f - jumpVal * h * 0.085f
-    val breathX = (1f + (breath - 0.5f) * 0.024f - jumpVal * 0.035f) * scaleVal
-    val breathY = (1f - (breath - 0.5f) * 0.024f + jumpVal * 0.045f) * scaleVal
-
-    val shScale = (1f - jumpVal * 0.22f).coerceIn(0.45f, 1f)
-    drawOval(
-        color = Color(0xFF0F172A).copy(alpha = 0.13f),
-        topLeft = Offset(cx - w * 0.30f * shScale, h * 0.875f),
-        size = Size(w * 0.60f * shScale, h * 0.08f * shScale)
-    )
-
-    // Cozy onsen steam curl beside Capy
-    val steamAlpha = (0.28f + 0.18f * sin(fxPhase)).coerceIn(0.12f, 0.5f)
-    val sWave = sin(fxPhase * 1.4f) * w * 0.02f
-    val steam = Path().apply {
-        moveTo(w * 0.85f, h * 0.36f)
-        quadraticTo(w * 0.89f + sWave, h * 0.26f, w * 0.84f - sWave, h * 0.16f)
-    }
-    drawPath(steam, Color(0xFFCBD5E1).copy(alpha = steamAlpha), style = Stroke((w * 0.020f).coerceAtLeast(1.2f), cap = StrokeCap.Round))
-
-    rotate(degrees = tiltDeg + sin(fxPhase * 0.5f) * 1.6f, pivot = Offset(cx, h * 0.58f)) {
-        val bodyW = w * 0.66f * breathX
-        val bodyH = h * 0.50f * breathY
-        val headTop = h * 0.31f + dy
-        val torsoBottom = headTop + bodyH + h * 0.08f
-
-        // 1. Little Dark Cocoa Capybara Paws (grounded at bottom)
-        val pawColor = Color(0xFF5C3A21)
-        drawRoundRect(
-            color = pawColor,
-            topLeft = Offset(cx - bodyW * 0.34f, torsoBottom - h * 0.055f),
-            size = Size(w * 0.14f, h * 0.075f),
-            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-        )
-        drawRoundRect(
-            color = pawColor,
-            topLeft = Offset(cx + bodyW * 0.34f - w * 0.14f, torsoBottom - h * 0.055f),
-            size = Size(w * 0.14f, h * 0.075f),
-            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f)
-        )
-
-        // 2. Plump Pear-Shaped Lower Loaf Torso
-        val torsoW = bodyW * 1.02f
-        val torsoH = bodyH * 0.68f
-        val torsoTop = headTop + bodyH * 0.42f
-        drawRoundRect(
-            color = coat.shade,
-            topLeft = Offset(cx - torsoW * 0.5f, torsoTop),
-            size = Size(torsoW, torsoH),
-            cornerRadius = CornerRadius(torsoW * 0.44f, torsoW * 0.44f)
-        )
-        drawRoundRect(
-            color = coat.body,
-            topLeft = Offset(cx - torsoW * 0.48f, torsoTop),
-            size = Size(torsoW * 0.96f, torsoH * 0.93f),
-            cornerRadius = CornerRadius(torsoW * 0.42f, torsoW * 0.42f)
-        )
-
-        // Warm Cream Chest Patch
-        drawOval(
-            color = coat.belly.copy(alpha = 0.90f),
-            topLeft = Offset(cx - torsoW * 0.25f, torsoTop + torsoH * 0.18f),
-            size = Size(torsoW * 0.50f, torsoH * 0.66f)
-        )
-
-        // Cute front paws resting on belly (or raised on Cheer/Victory!)
-        val frontPawY = if (mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited) {
-            torsoTop + torsoH * 0.06f
-        } else {
-            torsoTop + torsoH * 0.36f
-        }
-        drawRoundRect(
-            color = pawColor,
-            topLeft = Offset(cx - torsoW * 0.34f, frontPawY),
-            size = Size(w * 0.105f, h * 0.068f),
-            cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
-        )
-        drawRoundRect(
-            color = pawColor,
-            topLeft = Offset(cx + torsoW * 0.34f - w * 0.105f, frontPawY),
-            size = Size(w * 0.105f, h * 0.068f),
-            cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
-        )
-
-        // 3. Signature Small Rounded Capybara Ears
-        val earFlick = if (isTrickExcited || mood == PipMood.CHEER || mood == PipMood.FEVER) {
-            sin(fxPhase * 4f) * 14f
-        } else {
-            (sin(fxPhase * 2f).pow(3) * 7f).toFloat()
-        }
-        val earY = headTop + h * 0.02f
-        val earDistX = bodyW * 0.36f
-
-        rotate(degrees = -14f - earFlick, pivot = Offset(cx - earDistX, earY + h * 0.04f)) {
-            drawOval(pawColor, Offset(cx - earDistX - w * 0.075f, earY - h * 0.045f), Size(w * 0.135f, h * 0.115f))
-            drawOval(coat.shade, Offset(cx - earDistX - w * 0.048f, earY - h * 0.02f), Size(w * 0.082f, h * 0.07f))
-        }
-        rotate(degrees = 14f + earFlick, pivot = Offset(cx + earDistX, earY + h * 0.04f)) {
-            drawOval(pawColor, Offset(cx + earDistX - w * 0.06f, earY - h * 0.045f), Size(w * 0.135f, h * 0.115f))
-            drawOval(coat.shade, Offset(cx + earDistX - w * 0.034f, earY - h * 0.02f), Size(w * 0.082f, h * 0.07f))
-        }
-
-        // 4. Broad, Rounded-Rectangular Capybara Head
-        val headW = bodyW * 0.90f
-        val headH = bodyH * 0.56f
-        drawRoundRect(
-            color = coat.shade,
-            topLeft = Offset(cx - headW * 0.5f, headTop),
-            size = Size(headW, headH + h * 0.02f),
-            cornerRadius = CornerRadius(headW * 0.38f, headW * 0.38f)
-        )
-        drawRoundRect(
-            color = coat.body,
-            topLeft = Offset(cx - headW * 0.5f, headTop),
-            size = Size(headW, headH),
-            cornerRadius = CornerRadius(headW * 0.38f, headW * 0.38f)
-        )
-
-        val eyeY = headTop + headH * 0.44f
-        drawOval(Color(0xFFFB7185).copy(alpha = 0.38f), Offset(cx - headW * 0.43f, eyeY + h * 0.03f), Size(w * 0.095f, h * 0.052f))
-        drawOval(Color(0xFFFB7185).copy(alpha = 0.38f), Offset(cx + headW * 0.43f - w * 0.095f, eyeY + h * 0.03f), Size(w * 0.095f, h * 0.052f))
-
-        // 5. Iconic Prominent Rounded-Square Cocoa Capybara Snout
-        val snoutW = headW * 0.44f
-        val snoutH = headH * 0.58f
-        val snoutTop = headTop + headH * 0.34f
-        drawRoundRect(coat.shade, Offset(cx - snoutW * 0.5f, snoutTop), Size(snoutW, snoutH), CornerRadius(snoutW * 0.36f, snoutW * 0.36f))
-        drawRoundRect(pawColor, Offset(cx - snoutW * 0.46f, snoutTop + snoutH * 0.04f), Size(snoutW * 0.92f, snoutH * 0.88f), CornerRadius(snoutW * 0.34f, snoutW * 0.34f))
-
-        val nostrilY = snoutTop + snoutH * 0.30f
-        drawOval(Color(0xFF2B1810), Offset(cx - snoutW * 0.25f, nostrilY), Size(w * 0.032f, h * 0.024f))
-        drawOval(Color(0xFF2B1810), Offset(cx + snoutW * 0.25f - w * 0.032f, nostrilY), Size(w * 0.032f, h * 0.024f))
-        drawOval(Color.White.copy(alpha = 0.16f), Offset(cx - snoutW * 0.18f, snoutTop + snoutH * 0.10f), Size(snoutW * 0.36f, snoutH * 0.18f))
-
-        val mouthCenterY = snoutTop + snoutH * 0.62f
-        val mouthStroke = (w * 0.018f).coerceAtLeast(1.2f)
-        drawLine(Color(0xFF2B1810), Offset(cx, nostrilY + h * 0.018f), Offset(cx, mouthCenterY), mouthStroke, StrokeCap.Round)
-        val mouthPath = Path().apply {
-            moveTo(cx - snoutW * 0.20f, mouthCenterY + h * 0.018f)
-            quadraticTo(cx - snoutW * 0.08f, mouthCenterY + h * 0.002f, cx, mouthCenterY)
-            quadraticTo(cx + snoutW * 0.08f, mouthCenterY + h * 0.002f, cx + snoutW * 0.20f, mouthCenterY + h * 0.018f)
-        }
-        drawPath(mouthPath, Color(0xFF2B1810), style = Stroke(width = mouthStroke, cap = StrokeCap.Round))
-
-        // 6. Unbothered Relaxed Capybara Eyes
-        val eyeX = headW * 0.33f
-        val eyeDark = Color(0xFF1E140C)
-        when {
-            mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                drawHappyArcEye(Offset(cx - eyeX, eyeY), w * 0.048f, eyeDark)
-                drawHappyArcEye(Offset(cx + eyeX, eyeY), w * 0.048f, eyeDark)
-            }
-            isBlinking -> {
-                drawLine(eyeDark, Offset(cx - eyeX - w * 0.040f, eyeY), Offset(cx - eyeX + w * 0.040f, eyeY), w * 0.026f, StrokeCap.Round)
-                drawLine(eyeDark, Offset(cx + eyeX - w * 0.040f, eyeY), Offset(cx + eyeX + w * 0.040f, eyeY), w * 0.026f, StrokeCap.Round)
-            }
-            mood == PipMood.OOPS -> {
-                drawLine(eyeDark, Offset(cx - eyeX - w * 0.028f, eyeY - h * 0.018f), Offset(cx - eyeX + w * 0.028f, eyeY + h * 0.018f), w * 0.024f, StrokeCap.Round)
-                drawLine(eyeDark, Offset(cx - eyeX + w * 0.028f, eyeY - h * 0.018f), Offset(cx - eyeX - w * 0.028f, eyeY + h * 0.018f), w * 0.024f, StrokeCap.Round)
-                drawLine(eyeDark, Offset(cx + eyeX - w * 0.028f, eyeY - h * 0.018f), Offset(cx + eyeX + w * 0.028f, eyeY + h * 0.018f), w * 0.024f, StrokeCap.Round)
-                drawLine(eyeDark, Offset(cx + eyeX + w * 0.028f, eyeY - h * 0.018f), Offset(cx + eyeX - w * 0.028f, eyeY + h * 0.018f), w * 0.024f, StrokeCap.Round)
-            }
-            mood == PipMood.FEVER -> {
-                drawCircle(eyeDark, w * 0.042f, Offset(cx - eyeX, eyeY))
-                drawCircle(eyeDark, w * 0.042f, Offset(cx + eyeX, eyeY))
-                drawStarSpark(Offset(cx - eyeX, eyeY), w * 0.036f, Color(0xFFFDE047))
-                drawStarSpark(Offset(cx + eyeX, eyeY), w * 0.036f, Color(0xFFFDE047))
-            }
-            else -> {
-                val er = w * 0.038f
-                drawCircle(eyeDark, er, Offset(cx - eyeX, eyeY + h * 0.004f))
-                drawCircle(eyeDark, er, Offset(cx + eyeX, eyeY + h * 0.004f))
-                drawCircle(Color.White, er * 0.34f, Offset(cx - eyeX - er * 0.25f, eyeY))
-                drawCircle(Color.White, er * 0.34f, Offset(cx + eyeX - er * 0.25f, eyeY))
-                drawLine(eyeDark, Offset(cx - eyeX - er * 1.25f, eyeY - er * 0.58f), Offset(cx - eyeX + er * 1.25f, eyeY - er * 0.45f), (w * 0.024f).coerceAtLeast(1.4f), StrokeCap.Round)
-                drawLine(eyeDark, Offset(cx + eyeX - er * 1.25f, eyeY - er * 0.45f), Offset(cx + eyeX + er * 1.25f, eyeY - er * 0.58f), (w * 0.024f).coerceAtLeast(1.4f), StrokeCap.Round)
-            }
-        }
-
-        // 7. Equippable Hats (or default Yuzu Tangerine)
-        if (effectiveHat == "hat_none") {
-            val yuzuHop = if (isTrickExcited || mood == PipMood.CHEER || mood == PipMood.VICTORY) {
-                -abs(sin(fxPhase * 3f)) * h * 0.045f
-            } else {
-                sin(fxPhase * 2f) * h * 0.006f
-            }
-            val yuzuCenter = Offset(cx, headTop - h * 0.042f + yuzuHop)
-            drawOval(Color(0xFFF59E0B), Offset(yuzuCenter.x - w * 0.085f, yuzuCenter.y - h * 0.062f), Size(w * 0.17f, h * 0.135f))
-            drawOval(Color(0xFFFDE047).copy(alpha = 0.55f), Offset(yuzuCenter.x - w * 0.055f, yuzuCenter.y - h * 0.045f), Size(w * 0.065f, h * 0.045f))
-            val leaf = Path().apply {
-                moveTo(yuzuCenter.x, yuzuCenter.y - h * 0.058f)
-                quadraticTo(yuzuCenter.x + w * 0.055f, yuzuCenter.y - h * 0.11f, yuzuCenter.x + w * 0.085f, yuzuCenter.y - h * 0.065f)
-                quadraticTo(yuzuCenter.x + w * 0.045f, yuzuCenter.y - h * 0.042f, yuzuCenter.x, yuzuCenter.y - h * 0.058f)
+        if (isKiboHappy) {
+            // Rosy joyful open mouth behind upper beak
+            val openMouth = Path().apply {
+                moveTo(cx - w * 0.052f, beakTop + h * 0.032f)
+                quadraticTo(cx, beakTop + h * 0.112f, cx + w * 0.052f, beakTop + h * 0.032f)
                 close()
             }
-            drawPath(leaf, Color(0xFF22C55E))
+            drawPath(openMouth, Color(0xFFE11D48))
+            val tongue = Path().apply {
+                moveTo(cx - w * 0.030f, beakTop + h * 0.064f)
+                quadraticTo(cx, beakTop + h * 0.095f, cx + w * 0.030f, beakTop + h * 0.064f)
+                close()
+            }
+            drawPath(tongue, Color(0xFFFB7185))
+            drawPath(openMouth, Color(0xFFB45309), style = Stroke((w * 0.015f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
+            // Cheerfully lifted upper golden beak
+            val upperBeak = Path().apply {
+                moveTo(cx, beakTop - h * 0.008f)
+                lineTo(cx + w * 0.052f, beakTop + h * 0.034f)
+                quadraticTo(cx, beakTop + h * 0.024f, cx - w * 0.052f, beakTop + h * 0.034f)
+                close()
+            }
+            drawPath(upperBeak, Color(0xFFF59E0B))
+            drawPath(upperBeak, Color(0xFFB45309), style = Stroke((w * 0.013f).coerceAtLeast(1f), join = StrokeJoin.Round))
         } else {
-            drawMascotHat(effectiveHat, "mascot_pebble", cx, headTop, headW, eyeY, w, h)
+            val beak = Path().apply {
+                moveTo(cx, beakTop)
+                lineTo(cx + w * 0.038f, beakTop + h * 0.036f)
+                lineTo(cx, beakTop + h * 0.072f)
+                lineTo(cx - w * 0.038f, beakTop + h * 0.036f)
+                close()
+            }
+            drawPath(beak, Color(0xFFF59E0B))
+            drawPath(beak, Color(0xFFB45309), style = Stroke((w * 0.012f).coerceAtLeast(1f), join = StrokeJoin.Round))
         }
+
+        drawMascotHat(effectiveHat, "mascot_kibo", cx, bodyTop, bodyW, eyeY, w, h)
     }
 }
 
@@ -1108,15 +894,18 @@ private fun DrawScope.drawBytePixelBot(
     isBlinking: Boolean,
     fxPhase: Float,
     jumpVal: Float,
+    shiftX: Float,
     tiltDeg: Float,
-    scaleVal: Float,
+    scaleX: Float,
+    scaleY: Float,
+    extraPose: Float,
     isTrickExcited: Boolean,
     w: Float,
     h: Float
 ) {
-    val cx = w * 0.5f
-    val px = (w / 18f) * scaleVal
-    val py = (h / 18f) * scaleVal
+    val cx = w * 0.5f + shiftX * w
+    val px = (w / 18f) * scaleX
+    val py = (h / 18f) * scaleY
 
     val stepTick = ((fxPhase / PI).toInt() % 2)
     val pixelHop = if (mood == PipMood.FEVER || mood == PipMood.VICTORY) -stepTick * py * 0.85f else -stepTick * py * 0.45f
@@ -1140,10 +929,20 @@ private fun DrawScope.drawBytePixelBot(
         val ledOn = (fxPhase / (PI * 0.5)).toInt() % 2 == 0
         drawRect(coat.shade, Offset(cx - 0.5f * px, headTop - 2.3f * py), Size(px, 2.3f * py))
         drawRect(
-            color = if (ledOn || mood == PipMood.FEVER) Color(0xFFFDE047) else coat.accent,
+            color = if (ledOn || mood == PipMood.FEVER || extraPose > 0.2f) Color(0xFFFDE047) else coat.accent,
             topLeft = Offset(cx - 0.9f * px, headTop - 3.6f * py),
             size = Size(1.8f * px, 1.5f * py)
         )
+        // Radar ping halo around Byte's antenna during radar/glitch tricks
+        if (extraPose > 0.1f) {
+            val pingS = (2.2f + extraPose * 2.4f) * px
+            drawRect(
+                color = Color(0xFFA3E635).copy(alpha = (0.75f * extraPose).coerceIn(0f, 0.75f)),
+                topLeft = Offset(cx - pingS * 0.5f, headTop - 2.9f * py - pingS * 0.5f),
+                size = Size(pingS, pingS),
+                style = Stroke(width = (px * 0.38f).coerceAtLeast(1f))
+            )
+        }
 
         drawRect(coat.shade, Offset(bodyLeft - 1.1f * px, headTop + 2.2f * py), Size(1.1f * px, 2.6f * py))
         drawRect(coat.shade, Offset(bodyLeft + 10f * px, headTop + 2.2f * py), Size(1.1f * px, 2.6f * py))
@@ -1177,33 +976,53 @@ private fun DrawScope.drawBytePixelBot(
         drawRect(Color(0xFF090F1C), Offset(visorLeft, visorTop), Size(visorW, visorH))
 
         val eyeColor = if (mood == PipMood.OOPS) Color(0xFFFB7185) else coat.accent
-        val eyeY = visorTop + 1.1f * py
-        val eyeLx = cx - 2.4f * px
-        val eyeRx = cx + 1.2f * px
+        val eyeY = visorTop + 0.7f * py
+        val eyeLx = cx - 2.6f * px
+        val eyeRx = cx + 1.1f * px
+        val pixelBlush = Color(0xFFF472B6)
+        val smileY = visorTop + 2.45f * py
 
         when {
             mood == PipMood.FEVER -> {
-                for (b in 0 until 4) {
-                    val bars = (1 + ((stepTick + b) % 3)) * 0.75f
-                    drawRect(
-                        color = if (b % 2 == 0) Color(0xFFA3E635) else Color(0xFF38BDF8),
-                        topLeft = Offset(visorLeft + (0.8f + b * 1.8f) * px, visorTop + visorH - (0.5f + bars) * py),
-                        size = Size(1.2f * px, bars * py)
-                    )
-                }
+                // Excited glowing neon pixel star-eyes + wide happy pixel grin + pulsing pink cheeks!
+                val starCol = Color(0xFFFDE047)
+                // Left pixel star (+)
+                drawRect(starCol, Offset(eyeLx + 0.45f * px, eyeY - 0.1f * py), Size(0.65f * px, 1.55f * py))
+                drawRect(starCol, Offset(eyeLx - 0.05f * px, eyeY + 0.35f * py), Size(1.65f * px, 0.65f * py))
+                // Right pixel star (+)
+                drawRect(starCol, Offset(eyeRx + 0.45f * px, eyeY - 0.1f * py), Size(0.65f * px, 1.55f * py))
+                drawRect(starCol, Offset(eyeRx - 0.05f * px, eyeY + 0.35f * py), Size(1.65f * px, 0.65f * py))
+                // Pink pixel blush
+                drawRect(pixelBlush, Offset(visorLeft + 0.45f * px, smileY - 0.15f * py), Size(0.85f * px, 0.55f * py))
+                drawRect(pixelBlush, Offset(visorLeft + visorW - 1.30f * px, smileY - 0.15f * py), Size(0.85f * px, 0.55f * py))
+                // Wide pixel happy grin
+                drawRect(eyeColor, Offset(cx - 1.5f * px, smileY - 0.35f * py), Size(0.55f * px, 0.55f * py))
+                drawRect(eyeColor, Offset(cx + 0.95f * px, smileY - 0.35f * py), Size(0.55f * px, 0.55f * py))
+                drawRect(eyeColor, Offset(cx - 1.0f * px, smileY + 0.15f * py), Size(2.0f * px, 0.55f * py))
             }
             mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                drawRect(eyeColor, Offset(eyeLx - 0.4f * px, eyeY + 0.6f * py), Size(0.7f * px, 0.7f * py))
-                drawRect(eyeColor, Offset(eyeLx + 0.3f * px, eyeY), Size(0.7f * px, 0.7f * py))
-                drawRect(eyeColor, Offset(eyeLx + 1.0f * px, eyeY + 0.6f * py), Size(0.7f * px, 0.7f * py))
-
-                drawRect(eyeColor, Offset(eyeRx - 0.4f * px, eyeY + 0.6f * py), Size(0.7f * px, 0.7f * py))
-                drawRect(eyeColor, Offset(eyeRx + 0.3f * px, eyeY), Size(0.7f * px, 0.7f * py))
-                drawRect(eyeColor, Offset(eyeRx + 1.0f * px, eyeY + 0.6f * py), Size(0.7f * px, 0.7f * py))
+                // Crisp 8-bit happy squinting `^ ^` pixel eyes + pink pixel cheeks + joyful pixel smile!
+                // Left `^`
+                drawRect(eyeColor, Offset(eyeLx - 0.25f * px, eyeY + 0.75f * py), Size(0.65f * px, 0.65f * py))
+                drawRect(eyeColor, Offset(eyeLx + 0.35f * px, eyeY + 0.15f * py), Size(0.85f * px, 0.65f * py))
+                drawRect(eyeColor, Offset(eyeLx + 1.15f * px, eyeY + 0.75f * py), Size(0.65f * px, 0.65f * py))
+                // Right `^`
+                drawRect(eyeColor, Offset(eyeRx - 0.25f * px, eyeY + 0.75f * py), Size(0.65f * px, 0.65f * py))
+                drawRect(eyeColor, Offset(eyeRx + 0.35f * px, eyeY + 0.15f * py), Size(0.85f * px, 0.65f * py))
+                drawRect(eyeColor, Offset(eyeRx + 1.15f * px, eyeY + 0.75f * py), Size(0.65f * px, 0.65f * py))
+                // Glowing pink pixel cheeks
+                drawRect(pixelBlush, Offset(visorLeft + 0.45f * px, smileY - 0.20f * py), Size(0.90f * px, 0.55f * py))
+                drawRect(pixelBlush, Offset(visorLeft + visorW - 1.35f * px, smileY - 0.20f * py), Size(0.90f * px, 0.55f * py))
+                // Bright pixel smile (`◡`)
+                drawRect(eyeColor, Offset(cx - 1.45f * px, smileY - 0.25f * py), Size(0.55f * px, 0.50f * py))
+                drawRect(eyeColor, Offset(cx + 0.90f * px, smileY - 0.25f * py), Size(0.55f * px, 0.50f * py))
+                drawRect(eyeColor, Offset(cx - 0.95f * px, smileY + 0.20f * py), Size(1.90f * px, 0.55f * py))
             }
             isBlinking -> {
-                drawRect(eyeColor, Offset(eyeLx, eyeY + 0.7f * py), Size(1.5f * px, 0.6f * py))
-                drawRect(eyeColor, Offset(eyeRx, eyeY + 0.7f * py), Size(1.5f * px, 0.6f * py))
+                drawRect(eyeColor, Offset(eyeLx, eyeY + 0.75f * py), Size(1.5f * px, 0.55f * py))
+                drawRect(eyeColor, Offset(eyeRx, eyeY + 0.75f * py), Size(1.5f * px, 0.55f * py))
+                // Friendly subtle pixel smile even while blinking
+                drawRect(eyeColor.copy(alpha = 0.85f), Offset(cx - 0.75f * px, smileY + 0.15f * py), Size(1.50f * px, 0.45f * py))
             }
             mood == PipMood.OOPS -> {
                 drawRect(eyeColor, Offset(eyeLx, eyeY), Size(0.6f * px, 0.6f * py))
@@ -1217,12 +1036,18 @@ private fun DrawScope.drawBytePixelBot(
                 drawRect(eyeColor, Offset(eyeRx + 0.5f * px, eyeY + 0.5f * py), Size(0.6f * px, 0.6f * py))
                 drawRect(eyeColor, Offset(eyeRx, eyeY + 1.0f * py), Size(0.6f * px, 0.6f * py))
                 drawRect(eyeColor, Offset(eyeRx + 1.0f * px, eyeY + 1.0f * py), Size(0.6f * px, 0.6f * py))
+                // Tiny pixel `o` mouth
+                drawRect(eyeColor, Offset(cx - 0.45f * px, smileY), Size(0.90f * px, 0.65f * py))
             }
             else -> {
-                drawRect(eyeColor, Offset(eyeLx, eyeY), Size(1.4f * px, 1.7f * py))
-                drawRect(eyeColor, Offset(eyeRx, eyeY), Size(1.4f * px, 1.7f * py))
-                drawRect(Color.White, Offset(eyeLx + 0.2f * px, eyeY + 0.2f * py), Size(0.55f * px, 0.55f * py))
-                drawRect(Color.White, Offset(eyeRx + 0.2f * px, eyeY + 0.2f * py), Size(0.55f * px, 0.55f * py))
+                drawRect(eyeColor, Offset(eyeLx + 0.05f * px, eyeY + 0.05f * py), Size(1.4f * px, 1.55f * py))
+                drawRect(eyeColor, Offset(eyeRx + 0.05f * px, eyeY + 0.05f * py), Size(1.4f * px, 1.55f * py))
+                drawRect(Color.White, Offset(eyeLx + 0.25f * px, eyeY + 0.25f * py), Size(0.55f * px, 0.55f * py))
+                drawRect(Color.White, Offset(eyeRx + 0.25f * px, eyeY + 0.25f * py), Size(0.55f * px, 0.55f * py))
+                // Subtle warm friendly pixel smile at rest
+                drawRect(eyeColor.copy(alpha = 0.85f), Offset(cx - 0.95f * px, smileY - 0.05f * py), Size(0.45f * px, 0.40f * py))
+                drawRect(eyeColor.copy(alpha = 0.85f), Offset(cx + 0.50f * px, smileY - 0.05f * py), Size(0.45f * px, 0.40f * py))
+                drawRect(eyeColor.copy(alpha = 0.85f), Offset(cx - 0.55f * px, smileY + 0.25f * py), Size(1.10f * px, 0.42f * py))
             }
         }
 
@@ -1241,43 +1066,55 @@ private fun DrawScope.drawLumiStarlightAxolotl(
     breath: Float,
     fxPhase: Float,
     jumpVal: Float,
+    shiftX: Float,
     tiltDeg: Float,
-    scaleVal: Float,
+    scaleX: Float,
+    scaleY: Float,
+    extraPose: Float,
     isTrickExcited: Boolean,
     w: Float,
     h: Float
 ) {
-    val cx = w * 0.5f
+    val idleDriftX = sin(fxPhase * 0.5f) * w * 0.026f
+    val cx = w * 0.5f + idleDriftX + shiftX * w
     val swimFloat = sin(fxPhase) * h * 0.034f
     val dy = swimFloat - jumpVal * h * 0.09f
-    val scale = (1f + (breath - 0.5f) * 0.025f) * scaleVal
+    val scaleW = (1f + (breath - 0.5f) * 0.025f) * scaleX
+    val scaleH = (1f + (breath - 0.5f) * 0.025f) * scaleY
+    val scale = (scaleW + scaleH) * 0.5f
 
     val shScale = (1f - jumpVal * 0.25f - (-swimFloat / h).coerceAtLeast(0f) * 0.7f).coerceIn(0.45f, 1f)
     drawOval(
-        color = coat.accent.copy(alpha = 0.22f),
+        color = coat.accent.copy(alpha = 0.22f + extraPose * 0.16f),
         topLeft = Offset(cx - w * 0.25f * shScale, h * 0.875f),
         size = Size(w * 0.50f * shScale, h * 0.07f * shScale)
     )
 
+    // Radiant bioluminescent aura blooms stronger during Lumi's tricks!
+    val auraR = w * (0.44f + extraPose * 0.08f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(coat.shade.copy(alpha = 0.20f), coat.accent.copy(alpha = 0.08f), Color.Transparent),
+            colors = listOf(
+                coat.shade.copy(alpha = 0.20f + extraPose * 0.16f),
+                coat.accent.copy(alpha = 0.08f + extraPose * 0.14f),
+                Color.Transparent
+            ),
             center = Offset(cx, h * 0.52f + dy),
-            radius = w * 0.44f
+            radius = auraR
         ),
-        radius = w * 0.44f,
+        radius = auraR,
         center = Offset(cx, h * 0.52f + dy)
     )
 
-    rotate(degrees = tiltDeg + cos(fxPhase) * 2.4f, pivot = Offset(cx, h * 0.54f + dy)) {
-        val headW = w * 0.58f * scale
-        val headH = h * 0.36f * scale
+    rotate(degrees = tiltDeg + cos(fxPhase) * 2.6f, pivot = Offset(cx, h * 0.54f + dy)) {
+        val headW = w * 0.58f * scaleW
+        val headH = h * 0.36f * scaleH
         val headTop = h * 0.28f + dy
         val torsoTop = headTop + headH * 0.74f
         val torsoW = headW * 0.72f
-        val torsoH = h * 0.27f * scale
+        val torsoH = h * 0.27f * scaleH
 
-        val tailSwish = sin(fxPhase * 2f) * w * 0.06f
+        val tailSwish = sin(fxPhase * (2f + extraPose * 3.5f)) * w * (0.06f + extraPose * 0.05f)
         val tailOuter = Path().apply {
             moveTo(cx + torsoW * 0.10f, torsoTop + torsoH * 0.45f)
             cubicTo(
@@ -1293,18 +1130,18 @@ private fun DrawScope.drawLumiStarlightAxolotl(
             close()
         }
         drawPath(tailOuter, coat.shade.copy(alpha = 0.55f))
-        drawPath(tailOuter, coat.accent.copy(alpha = 0.45f), style = Stroke(width = (w * 0.014f).coerceAtLeast(1f)))
+        drawPath(tailOuter, coat.accent.copy(alpha = 0.45f + extraPose * 0.35f), style = Stroke(width = (w * 0.014f).coerceAtLeast(1f)))
 
-        val gillSpeed = if (isTrickExcited || mood == PipMood.FEVER || mood == PipMood.CHEER) 3.2f else 1.4f
+        val gillSpeed = if (extraPose > 0.1f) 5.5f else if (isTrickExcited || mood == PipMood.FEVER || mood == PipMood.CHEER) 3.2f else 1.4f
         val gillAnglesLeft = listOf(212f, 182f, 152f)
         val gillAnglesRight = listOf(-32f, -2f, 28f)
         val gillBaseY = headTop + headH * 0.46f
 
         fun drawGillFrond(anchor: Offset, baseDeg: Float, phaseOffset: Float, isLeft: Boolean) {
-            val flutter = sin(fxPhase * gillSpeed + phaseOffset) * 9.5f
+            val flutter = sin(fxPhase * gillSpeed + phaseOffset) * (9.5f + extraPose * 11f)
             val deg = baseDeg + if (isLeft) flutter else -flutter
             val rad = Math.toRadians(deg.toDouble())
-            val len = w * 0.165f * scale
+            val len = w * (0.165f + extraPose * 0.032f) * scale
             val tip = Offset(anchor.x + (cos(rad) * len).toFloat(), anchor.y + (sin(rad) * len).toFloat())
             val perpRad1 = rad + PI * 0.32
             val perpRad2 = rad - PI * 0.32
@@ -1343,18 +1180,22 @@ private fun DrawScope.drawLumiStarlightAxolotl(
         drawRoundRect(coat.body, Offset(cx - headW * 0.5f, headTop), Size(headW, headH * 0.96f), CornerRadius(headH * 0.50f, headH * 0.50f))
         drawOval(Color.White.copy(alpha = 0.34f), Offset(cx - headW * 0.26f, headTop + headH * 0.10f), Size(headW * 0.52f, headH * 0.20f))
 
+        val isLumiHappy = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
         val eyeY = headTop + headH * 0.48f
         val eyeX = headW * 0.25f
-        drawOval(coat.shade.copy(alpha = 0.35f), Offset(cx - headW * 0.38f, eyeY + h * 0.032f), Size(w * 0.095f, h * 0.048f))
-        drawOval(coat.shade.copy(alpha = 0.35f), Offset(cx + headW * 0.38f - w * 0.095f, eyeY + h * 0.032f), Size(w * 0.095f, h * 0.048f))
+        val lumiBlushAlpha = if (isLumiHappy) 0.62f else 0.35f
+        val lumiBlushW = if (isLumiHappy) w * 0.112f else w * 0.095f
+        val lumiBlushH = if (isLumiHappy) h * 0.058f else h * 0.048f
+        drawOval(coat.shade.copy(alpha = lumiBlushAlpha), Offset(cx - headW * 0.39f, eyeY + h * 0.028f), Size(lumiBlushW, lumiBlushH))
+        drawOval(coat.shade.copy(alpha = lumiBlushAlpha), Offset(cx + headW * 0.39f - lumiBlushW, eyeY + h * 0.028f), Size(lumiBlushW, lumiBlushH))
         drawCircle(coat.accent, w * 0.011f, Offset(cx - headW * 0.35f, eyeY + h * 0.052f))
         drawCircle(coat.accent, w * 0.011f, Offset(cx + headW * 0.35f, eyeY + h * 0.052f))
 
         val eyeDark = Color(0xFF1E1B4B)
         when {
             mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                drawHappyArcEye(Offset(cx - eyeX, eyeY), w * 0.052f, eyeDark)
-                drawHappyArcEye(Offset(cx + eyeX, eyeY), w * 0.052f, eyeDark)
+                drawHappyArcEye(Offset(cx - eyeX, eyeY), w * 0.062f, eyeDark)
+                drawHappyArcEye(Offset(cx + eyeX, eyeY), w * 0.062f, eyeDark)
             }
             isBlinking -> {
                 drawLine(eyeDark, Offset(cx - eyeX - w * 0.042f, eyeY), Offset(cx - eyeX + w * 0.042f, eyeY), w * 0.025f, StrokeCap.Round)
@@ -1375,19 +1216,34 @@ private fun DrawScope.drawLumiStarlightAxolotl(
                 drawCircle(Color.White, er * 0.36f, Offset(cx - eyeX - er * 0.24f, eyeY - er * 0.24f))
                 drawCircle(Color.White, er * 0.36f, Offset(cx + eyeX - er * 0.24f, eyeY - er * 0.24f))
                 if (mood == PipMood.FEVER) {
-                    drawStarSpark(Offset(cx - eyeX, eyeY), er * 0.65f, Color(0xFFFDE047))
-                    drawStarSpark(Offset(cx + eyeX, eyeY), er * 0.65f, Color(0xFFFDE047))
+                    drawStarSpark(Offset(cx - eyeX, eyeY), er * 0.68f, Color(0xFFFDE047))
+                    drawStarSpark(Offset(cx + eyeX, eyeY), er * 0.68f, Color(0xFFFDE047))
                 }
             }
         }
 
-        val smileY = eyeY + h * 0.044f
-        val smilePath = Path().apply {
-            moveTo(cx - w * 0.055f, smileY)
-            quadraticTo(cx - w * 0.027f, smileY + h * 0.026f, cx, smileY + h * 0.004f)
-            quadraticTo(cx + w * 0.027f, smileY + h * 0.026f, cx + w * 0.055f, smileY)
+        val smileY = eyeY + h * 0.036f
+        when {
+            isLumiHappy -> {
+                drawBigHappySmile(
+                    center = Offset(cx, smileY),
+                    width = w * 0.165f,
+                    height = h * 0.076f,
+                    inkColor = eyeDark
+                )
+            }
+            mood == PipMood.OOPS -> {
+                drawCircle(eyeDark, w * 0.024f, Offset(cx, smileY + h * 0.014f), style = Stroke((w * 0.018f).coerceAtLeast(1.2f)))
+            }
+            else -> {
+                val smilePath = Path().apply {
+                    moveTo(cx - w * 0.058f, smileY)
+                    quadraticTo(cx - w * 0.028f, smileY + h * 0.028f, cx, smileY + h * 0.004f)
+                    quadraticTo(cx + w * 0.028f, smileY + h * 0.028f, cx + w * 0.058f, smileY)
+                }
+                drawPath(smilePath, eyeDark, style = Stroke(width = (w * 0.020f).coerceAtLeast(1.2f), cap = StrokeCap.Round))
+            }
         }
-        drawPath(smilePath, eyeDark, style = Stroke(width = (w * 0.020f).coerceAtLeast(1.2f), cap = StrokeCap.Round))
 
         drawMascotHat(effectiveHat, "mascot_astro", cx, headTop, headW * 0.90f, eyeY, w, h)
     }
@@ -1557,10 +1413,44 @@ private fun DrawScope.drawPointedEar(
 
 internal fun DrawScope.drawHappyArcEye(center: Offset, radius: Float, color: Color) {
     val path = Path().apply {
-        moveTo(center.x - radius, center.y + radius * 0.25f)
-        quadraticTo(center.x, center.y - radius * 0.95f, center.x + radius, center.y + radius * 0.25f)
+        moveTo(center.x - radius, center.y + radius * 0.32f)
+        quadraticTo(center.x, center.y - radius * 1.15f, center.x + radius, center.y + radius * 0.32f)
     }
-    drawPath(path, color, style = Stroke(radius * 0.52f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = (radius * 0.34f).coerceAtLeast(1.8f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+}
+
+internal fun DrawScope.drawBigHappySmile(
+    center: Offset,
+    width: Float,
+    height: Float,
+    inkColor: Color
+) {
+    val halfW = width * 0.5f
+    val topY = center.y - height * 0.10f
+    val smilePath = Path().apply {
+        moveTo(center.x - halfW, topY)
+        quadraticTo(center.x, topY + height * 0.14f, center.x + halfW, topY)
+        quadraticTo(center.x + halfW * 0.85f, topY + height * 1.05f, center.x, topY + height * 1.05f)
+        quadraticTo(center.x - halfW * 0.85f, topY + height * 1.05f, center.x - halfW, topY)
+        close()
+    }
+    drawPath(smilePath, Color(0xFFBE123C))
+    val tonguePath = Path().apply {
+        moveTo(center.x - halfW * 0.54f, topY + height * 0.62f)
+        quadraticTo(center.x, topY + height * 0.36f, center.x + halfW * 0.54f, topY + height * 0.62f)
+        quadraticTo(center.x, topY + height * 1.04f, center.x - halfW * 0.54f, topY + height * 0.62f)
+        close()
+    }
+    drawPath(tonguePath, Color(0xFFFB7185))
+    drawPath(
+        path = smilePath,
+        color = inkColor,
+        style = Stroke(width = (width * 0.11f).coerceAtLeast(1.4f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
 }
 
 internal fun DrawScope.drawStarSpark(center: Offset, r: Float, color: Color) {
@@ -1664,15 +1554,32 @@ internal fun DrawScope.drawMascotHat(
             drawStarSpark(Offset(cx, headTop - h * 0.08f), w * 0.04f, Color(0xFFFDE047))
         }
         "hat_pebble_chef" -> {
-            val towelW = bodyW * 0.64f
-            val towelH = h * 0.085f
-            val towelTop = headTop - h * 0.045f
-            drawRoundRect(Color(0xFFE2E8F0), Offset(cx - towelW * 0.5f, towelTop + h * 0.01f), Size(towelW, towelH), CornerRadius(towelH * 0.45f, towelH * 0.45f))
-            drawRoundRect(Color(0xFFFFFFFF), Offset(cx - towelW * 0.5f, towelTop), Size(towelW, towelH * 0.88f), CornerRadius(towelH * 0.45f, towelH * 0.45f))
-            drawLine(Color(0xFF38BDF8), Offset(cx - towelW * 0.36f, towelTop + towelH * 0.44f), Offset(cx + towelW * 0.36f, towelTop + towelH * 0.44f), (w * 0.016f).coerceAtLeast(1f), StrokeCap.Round)
-            val yuzuY = towelTop - h * 0.055f
-            drawOval(Color(0xFFF59E0B), Offset(cx - w * 0.085f, yuzuY), Size(w * 0.17f, h * 0.13f))
-            drawCircle(Color(0xFF22C55E), w * 0.026f, Offset(cx + w * 0.035f, yuzuY))
+            // Aero Exclusive: Holo HUD Crest — sleek golden tech-crest fins + glowing cyan holographic HUD ring!
+            val baseY = headTop + h * 0.015f
+            val crestW = bodyW * 0.72f
+            val finStroke = (w * 0.015f).coerceAtLeast(1.1f)
+            // Swept golden mecha V-crest above forehead
+            val vCrest = Path().apply {
+                moveTo(cx - crestW * 0.48f, baseY - h * 0.075f)
+                lineTo(cx, baseY + h * 0.012f)
+                lineTo(cx + crestW * 0.48f, baseY - h * 0.075f)
+                lineTo(cx + crestW * 0.36f, baseY - h * 0.008f)
+                lineTo(cx, baseY + h * 0.036f)
+                lineTo(cx - crestW * 0.36f, baseY - h * 0.008f)
+                close()
+            }
+            drawPath(vCrest, Color(0xFFFBBF24))
+            drawPath(vCrest, Color(0xFF78350F), style = Stroke(finStroke, join = StrokeJoin.Round))
+            // Hovering glowing cyan holographic HUD arc-ring
+            val hudY = baseY - h * 0.095f
+            drawOval(
+                color = Color(0xFF38BDF8).copy(alpha = 0.85f),
+                topLeft = Offset(cx - crestW * 0.42f, hudY - h * 0.028f),
+                size = Size(crestW * 0.84f, h * 0.056f),
+                style = Stroke((w * 0.018f).coerceAtLeast(1.2f))
+            )
+            drawCircle(Color(0xFF38BDF8), w * 0.030f, Offset(cx, baseY + h * 0.004f))
+            drawCircle(Color(0xFFE0F2FE), w * 0.014f, Offset(cx, baseY + h * 0.004f))
         }
         "hat_bloop_tiara" -> {
             val px = (w / 18f)

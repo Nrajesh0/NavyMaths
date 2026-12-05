@@ -74,6 +74,7 @@ import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.CustomDrillConfig
 import com.example.domain.CustomDrillGenerator
+import com.example.domain.CustomDrillSession
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
@@ -109,7 +110,7 @@ fun CustomDrillLabScreen(
     val palette = LocalNumSparkPalette.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val rng = remember { Random.Default }
+    val drillSession = remember { CustomDrillSession() }
 
     var stage by remember { mutableStateOf(CustomLabStage.BUILDER) }
     var config by remember { mutableStateOf(CustomDrillGenerator.presets.first().config) }
@@ -118,7 +119,7 @@ fun CustomDrillLabScreen(
     // Live play state
     var runNonce by remember { mutableIntStateOf(0) }
     var remainingSec by remember { mutableIntStateOf(120) }
-    var question by remember { mutableStateOf(CustomDrillGenerator.generateQuestion(config, rng)) }
+    var question by remember { mutableStateOf(drillSession.nextQuestion(config)) }
     var questionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var typedInput by remember { mutableStateOf("") }
     var score by remember { mutableIntStateOf(0) }
@@ -135,8 +136,9 @@ fun CustomDrillLabScreen(
 
     fun launchDrill() {
         runNonce++
+        drillSession.reset()
         remainingSec = config.durationSeconds
-        question = CustomDrillGenerator.generateQuestion(config, rng)
+        question = drillSession.nextQuestion(config)
         questionStartMs = System.currentTimeMillis()
         typedInput = ""
         score = 0
@@ -348,7 +350,7 @@ fun CustomDrillLabScreen(
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = op.symbol,
-                                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    color = if (selected) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     style = MaterialTheme.typography.titleMedium.copy(
                                                         fontFamily = JetBrainsMonoFontFamily,
                                                         fontWeight = FontWeight.ExtraBold
@@ -560,24 +562,26 @@ fun CustomDrillLabScreen(
                     maxCombo = maxOf(maxCombo, combo)
                     val mult = if (combo >= 8) 3 else if (combo >= 4) 2 else 1
                     score += 18 * mult
-                    flashColor = palette.emerald
+                    flashColor = palette.success
                     mascotNonce++
                     if (combo == 4 || combo == 8) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
                     if (profile.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     typedInput = ""
-                    question = CustomDrillGenerator.generateQuestion(config, rng)
+                    question = drillSession.nextQuestion(config)
                     questionStartMs = System.currentTimeMillis()
-                } else if (!autoSubmit) {
+                } else {
                     attempts.add(OperationAttemptRecord(question.operation, false, elapsedMs))
-                    missed.add(
-                        MissedQuestionReview(
-                            expression = question.expression,
-                            correctAnswer = question.correctAnswer,
-                            userAnswer = candidate,
-                            hint = question.shortcutHint,
-                            operation = question.operation
+                    if (missed.none { it.expression == question.expression }) {
+                        missed.add(
+                            MissedQuestionReview(
+                                expression = question.expression,
+                                correctAnswer = question.correctAnswer,
+                                userAnswer = candidate,
+                                hint = question.shortcutHint,
+                                operation = question.operation
+                            )
                         )
-                    )
+                    }
                     wrongCount++
                     combo = 0
                     flashColor = palette.coral
@@ -771,8 +775,17 @@ fun CustomDrillLabScreen(
                                 SoundEffectEngine.playTap()
                                 val next = typedInput + d
                                 typedInput = next
-                                if (profile.autoSubmitEnabled && next == question.correctAnswer.toString()) {
-                                    submitAnswer(next, autoSubmit = true)
+                                if (profile.autoSubmitEnabled) {
+                                    val targetStr = question.correctAnswer.toString()
+                                    val needSignFirst = question.correctAnswer < 0 && !next.startsWith("-")
+                                    if (next == targetStr) {
+                                        submitAnswer(next, autoSubmit = true)
+                                    } else if (!needSignFirst && next.length >= targetStr.length) {
+                                        submitAnswer(next, autoSubmit = true)
+                                    } else if (needSignFirst && next.length >= targetStr.length) {
+                                        // User typed full digits without minus on a negative answer
+                                        submitAnswer(next, autoSubmit = true)
+                                    }
                                 }
                             }
                         },

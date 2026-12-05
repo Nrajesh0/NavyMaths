@@ -116,6 +116,20 @@ fun ExamDojoScreen(
     var feedbackState by remember { mutableStateOf<Boolean?>(null) }
     var mascotNonce by remember { mutableIntStateOf(0) }
     val rng = remember { Random.Default }
+    val usedPracticeExpressions = remember { mutableSetOf<String>() }
+
+    fun nextUniquePractice(lesson: ExamTrickLesson): ExamPracticeProblem {
+        var candidate = lesson.generatePractice(rng)
+        repeat(30) {
+            if (!usedPracticeExpressions.contains(candidate.expression)) {
+                usedPracticeExpressions.add(candidate.expression)
+                return candidate
+            }
+            candidate = lesson.generatePractice(rng)
+        }
+        usedPracticeExpressions.add(candidate.expression)
+        return candidate
+    }
 
     fun openLesson(lesson: ExamTrickLesson) {
         SoundEffectEngine.playLessonStep()
@@ -126,11 +140,12 @@ fun ExamDojoScreen(
 
     fun startPractice(lesson: ExamTrickLesson) {
         SoundEffectEngine.playTap()
+        usedPracticeExpressions.clear()
         practiceIndex = 0
         typedInput = ""
         showHint = false
         feedbackState = null
-        practiceProblem = lesson.generatePractice(rng)
+        practiceProblem = nextUniquePractice(lesson)
         stage = DojoStage.PRACTICE
     }
 
@@ -341,7 +356,7 @@ fun ExamDojoScreen(
                                     ) {
                                         Text(
                                             text = tag,
-                                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSel) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
                                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                                         )
@@ -360,7 +375,7 @@ fun ExamDojoScreen(
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     width = if (isMastered) 1.4.dp else 1.dp,
-                                    color = if (isMastered) palette.emerald.copy(alpha = 0.55f) else palette.border
+                                    color = if (isMastered) palette.success.copy(alpha = 0.55f) else palette.border
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -412,7 +427,7 @@ fun ExamDojoScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.CheckCircle,
                                                 contentDescription = "Mastered",
-                                                tint = palette.emerald,
+                                                tint = palette.success,
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         } else {
@@ -664,7 +679,7 @@ fun ExamDojoScreen(
                     val prob = practiceProblem ?: return@Column
                     val stageBorder by animateColorAsState(
                         targetValue = when (feedbackState) {
-                            true -> palette.emerald
+                            true -> palette.success
                             false -> palette.coral
                             null -> palette.border
                         },
@@ -687,7 +702,7 @@ fun ExamDojoScreen(
                                 activeLesson = null
                             } else {
                                 practiceIndex++
-                                practiceProblem = lesson.generatePractice(rng)
+                                practiceProblem = nextUniquePractice(lesson)
                             }
                         } else if (!autoCheck) {
                             feedbackState = false

@@ -146,7 +146,7 @@ fun GamesHubScreen(
                         .testTag("game_card_math_drop"),
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.4.dp, palette.emerald.copy(alpha = 0.45f))
+                    border = BorderStroke(1.2.dp, palette.emerald.copy(alpha = if (palette.isDark) 0.42f else 0.34f))
                 ) {
                     Box(
                         modifier = Modifier
@@ -154,8 +154,7 @@ fun GamesHubScreen(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        palette.emerald.copy(alpha = if (palette.isDark) 0.22f else 0.12f),
-                                        palette.sky.copy(alpha = if (palette.isDark) 0.16f else 0.08f),
+                                        palette.emerald.copy(alpha = if (palette.isDark) 0.18f else 0.09f),
                                         Color.Transparent
                                     )
                                 )
@@ -181,7 +180,7 @@ fun GamesHubScreen(
                                     Surface(shape = RoundedCornerShape(8.dp), color = palette.emerald) {
                                         Text(
                                             text = "FEATURED",
-                                            color = Color.White,
+                                            color = palette.onAccent,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 9.5.sp
@@ -234,11 +233,11 @@ fun GamesHubScreen(
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Rounded.PlayArrow, null, tint = palette.onAccent, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(3.dp))
                                             Text(
                                                 text = "Play",
-                                                color = Color.White,
+                                                color = palette.onAccent,
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
                                             )
                                         }
@@ -371,7 +370,7 @@ fun GamesHubScreen(
                         .testTag("game_card_split_duel"),
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.3.dp, palette.sky.copy(alpha = 0.45f))
+                    border = BorderStroke(1.dp, palette.border)
                 ) {
                     Box(
                         modifier = Modifier
@@ -379,8 +378,8 @@ fun GamesHubScreen(
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        palette.sky.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
-                                        palette.coral.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                        palette.sky.copy(alpha = if (palette.isDark) 0.12f else 0.06f),
+                                        palette.coral.copy(alpha = if (palette.isDark) 0.10f else 0.05f)
                                     )
                                 )
                             )
@@ -394,7 +393,7 @@ fun GamesHubScreen(
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = palette.skySoft,
-                                border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.28f)),
                                 modifier = Modifier.size(52.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -414,7 +413,7 @@ fun GamesHubScreen(
                                     Surface(shape = RoundedCornerShape(7.dp), color = palette.coral) {
                                         Text(
                                             text = "2P PARTY",
-                                            color = Color.White,
+                                            color = palette.onCoral,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 9.5.sp
@@ -452,7 +451,7 @@ fun GamesHubScreen(
                                     Icon(
                                         Icons.AutoMirrored.Rounded.ArrowForward,
                                         contentDescription = "Play Split Duel",
-                                        tint = Color.White,
+                                        tint = palette.contentColorFor(palette.sky),
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -554,8 +553,8 @@ private fun ArcadeGridTile(
         modifier = modifier.testTag(testTag),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.2.dp, accent.copy(alpha = if (palette.isDark) 0.40f else 0.34f)),
-        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp
+        border = BorderStroke(1.dp, palette.border),
+        shadowElevation = 0.dp
     ) {
         Box(
             modifier = Modifier
@@ -563,7 +562,7 @@ private fun ArcadeGridTile(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f),
+                            accent.copy(alpha = if (palette.isDark) 0.11f else 0.05f),
                             Color.Transparent
                         )
                     )
@@ -680,18 +679,21 @@ private fun LiveAnimatedDropThumbnail(
         label = "drop_fall"
     )
 
+    val palette = LocalNumSparkPalette.current
+    val boardBg = if (palette.isDark) MaterialTheme.colorScheme.background else palette.subtleSurface
+    val laneLine = if (palette.isDark) Color.White.copy(alpha = 0.09f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF0A1429),
-        border = BorderStroke(1.dp, sky.copy(alpha = 0.3f))
+        color = boardBg,
+        border = BorderStroke(1.dp, palette.border)
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
             val w = size.width
             val h = size.height
             val colW = w / 3f
-            drawLine(Color.White.copy(alpha = 0.08f), Offset(colW, 0f), Offset(colW, h * 0.88f), 1.5f)
-            drawLine(Color.White.copy(alpha = 0.08f), Offset(colW * 2f, 0f), Offset(colW * 2f, h * 0.88f), 1.5f)
+            drawLine(laneLine, Offset(colW, 0f), Offset(colW, h * 0.88f), 1.5f)
+            drawLine(laneLine, Offset(colW * 2f, 0f), Offset(colW * 2f, h * 0.88f), 1.5f)
 
             val y1 = ((fall + 0.05f) % 1f) * h * 0.66f
             val y2 = ((fall + 0.42f) % 1f) * h * 0.66f
@@ -700,7 +702,7 @@ private fun LiveAnimatedDropThumbnail(
             drawRoundRect(sky, Offset(2f, y1), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
             drawRoundRect(emerald, Offset(colW + 2f, y2), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
             drawRoundRect(amber, Offset(colW * 2f + 2f, y3), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
-            drawLine(Color(0xFFEF4444), Offset(0f, h * 0.90f), Offset(w, h * 0.90f), 3f)
+            drawLine(palette.coral, Offset(0f, h * 0.90f), Offset(w, h * 0.90f), 3f)
         }
     }
 }

@@ -65,7 +65,7 @@ import kotlin.math.sin
 /**
  * Full-screen celebratory reveal overlay.
  * - Each of the 6 mascots unlocks with its own bespoke signature reveal choreography
- *   (Pip Volt Dash, Mochi Sakura Bloom, Kibo Nocturne Blueprint, Capy Yuzu Onsen Ripple,
+ *   (Pip Volt Dash, Mochi Sakura Bloom, Kibo Nocturne Blueprint, Aero Arc-Core HUD,
  *   Byte 8-Bit CRT Boot, Lumi Bioluminescent Lagoon Wave).
  * - Non-mascot unlocks (cosmetics, chests, coin drops, titles) use a clean, restrained
  *   Studio Showcase Spotlight instead of repetitive sunburst rays.
@@ -113,10 +113,10 @@ fun UnlockCelebrationOverlay(
                     }
                 }
                 current.isMascot && current.mascotId == "mascot_pebble" -> {
-                    // Capy unbothered cozy water-plunge bounce!
-                    popScale.snapTo(0.42f)
-                    popScale.animateTo(1.06f, tween(340, easing = FastOutSlowInEasing))
-                    popScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
+                    // Aero supersonic jet-boost hero-landing entrance!
+                    popScale.snapTo(0.34f)
+                    popScale.animateTo(1.13f, spring(dampingRatio = 0.46f, stiffness = Spring.StiffnessMedium))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow))
                 }
                 current.isMascot && current.mascotId == "mascot_astro" -> {
                     // Lumi buoyant bioluminescent rise & gill flourish
@@ -187,7 +187,7 @@ fun UnlockCelebrationOverlay(
                         "mascot_pip" -> drawPipVoltDashReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_mochi" -> drawMochiSakuraBloomReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_kibo" -> drawKiboBlueprintReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
-                        "mascot_pebble" -> drawCapyYuzuOnsenReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_pebble" -> drawAeroArcSuitReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_bloop" -> drawByteCrtMatrixReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
@@ -533,8 +533,8 @@ private fun DrawScope.drawKiboBlueprintReveal(
     }
 }
 
-/** 4. Capy: Yuzu Onsen Ripple — warm amber/aqua hot-spring water ripples, bobbing yuzu citrus slices & rising steam puffs */
-private fun DrawScope.drawCapyYuzuOnsenReveal(
+/** 4. Aero: Arc-Core HUD — rotating cyan holographic targeting rings, pulsing Arc-Core glow & plasma sparks */
+private fun DrawScope.drawAeroArcSuitReveal(
     cx: Float,
     cy: Float,
     accent: Color,
@@ -543,56 +543,95 @@ private fun DrawScope.drawCapyYuzuOnsenReveal(
     loopAngle: Float,
     pulse: Float
 ) {
+    // Deep crimson & glowing cyan Arc-Core radial bloom
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.32f), Color(0xFF38BDF8).copy(alpha = 0.14f), Color.Transparent),
+            colors = listOf(
+                Color(0xFF38BDF8).copy(alpha = 0.36f),
+                Color(0xFFDC2626).copy(alpha = 0.22f),
+                Color.Transparent
+            ),
             center = Offset(cx, cy),
-            radius = 235.dp.toPx() * pulse
+            radius = 250.dp.toPx() * pulse
         ),
-        radius = 235.dp.toPx() * pulse,
+        radius = 250.dp.toPx() * pulse,
         center = Offset(cx, cy)
     )
 
-    // Concentric elliptical onsen water ripples expanding gently around Capy
-    val rippleShift = (loopAngle % 120f) / 120f
-    for (i in 0 until 3) {
-        val phase = (rippleShift + i / 3f) % 1f
-        val rx = (75.dp.toPx() + phase * 125.dp.toPx())
-        val ry = rx * 0.78f
-        drawOval(
-            color = (if (i % 2 == 0) Color(0xFF38BDF8) else Color(0xFFFBBF24)).copy(alpha = (1f - phase) * 0.42f),
-            topLeft = Offset(cx - rx, cy - ry),
-            size = Size(rx * 2f, ry * 2f),
-            style = Stroke(width = (3.2.dp.toPx() * (1f - phase * 0.5f)).coerceAtLeast(1f))
+    // Outer rotating holographic cyan HUD reticle with degree ticks
+    rotate(degrees = loopAngle * 0.7f, pivot = Offset(cx, cy)) {
+        val outerR = 152.dp.toPx()
+        drawCircle(
+            color = Color(0xFF38BDF8).copy(alpha = 0.44f),
+            radius = outerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.8.dp.toPx())
         )
-    }
-
-    // Floating yuzu citrus orbs & warm steam bubbles drifting around the hot spring
-    for (i in 0 until 10) {
-        val a = Math.toRadians(loopAngle * 0.65 + i * 36.0)
-        val dist = (104.dp.toPx() + (i % 3) * 28.dp.toPx()) * (0.95f + 0.06f * pulse)
-        val px = cx + (cos(a) * dist).toFloat()
-        val py = cy + (sin(a) * dist * 0.88f).toFloat()
-        if (i % 2 == 0) {
-            // Golden yuzu fruit with little green leaf
-            val r = 8.5.dp.toPx()
-            drawCircle(Color(0xFFF59E0B).copy(alpha = 0.85f), r, Offset(px, py))
-            drawCircle(Color(0xFFFDE047).copy(alpha = 0.65f), r * 0.42f, Offset(px - r * 0.25f, py - r * 0.25f))
-            drawCircle(Color(0xFF22C55E).copy(alpha = 0.9f), r * 0.34f, Offset(px + r * 0.45f, py - r * 0.72f))
-        } else {
-            // Soft rising onsen steam cloud puff
-            val r = (6 + (i % 3) * 2).dp.toPx()
-            drawCircle(Color.White.copy(alpha = 0.34f), r, Offset(px, py))
+        for (i in 0 until 24) {
+            val a = Math.toRadians(i * 15.0)
+            val major = i % 6 == 0
+            val tickLen = if (major) 14.dp.toPx() else 6.dp.toPx()
+            val p1 = Offset(cx + (cos(a) * (outerR - tickLen)).toFloat(), cy + (sin(a) * (outerR - tickLen)).toFloat())
+            val p2 = Offset(cx + (cos(a) * (outerR + if (major) 4.dp.toPx() else 0f)).toFloat(), cy + (sin(a) * (outerR + if (major) 4.dp.toPx() else 0f)).toFloat())
+            drawLine(
+                color = if (major) Color(0xFFFBBF24).copy(alpha = 0.90f) else Color(0xFF38BDF8).copy(alpha = 0.52f),
+                start = p1,
+                end = p2,
+                strokeWidth = if (major) 2.5.dp.toPx() else 1.3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
     }
 
-    if (wave < 0.98f) {
-        val r = 46.dp.toPx() + 220.dp.toPx() * wave
+    // Inner counter-rotating titanium-gold HUD ring
+    rotate(degrees = -loopAngle * 0.95f, pivot = Offset(cx, cy)) {
+        val innerR = 110.dp.toPx() * pulse
         drawCircle(
-            color = Color(0xFFFBBF24).copy(alpha = (1f - wave) * 0.82f),
+            color = Color(0xFFFBBF24).copy(alpha = 0.42f),
+            radius = innerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.6.dp.toPx())
+        )
+        for (k in 0 until 4) {
+            val startDeg = k * 90f + 16f
+            drawArc(
+                color = Color(0xFF7DD3FC).copy(alpha = 0.72f),
+                startAngle = startDeg,
+                sweepAngle = 58f,
+                useCenter = false,
+                topLeft = Offset(cx - innerR * 1.12f, cy - innerR * 1.12f),
+                size = Size(innerR * 2.24f, innerR * 2.24f),
+                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+    }
+
+    // Orbiting cyan repulsor plasma orbs & gold titanium sparks
+    for (i in 0 until 10) {
+        val a = Math.toRadians(loopAngle * 1.05 + i * 36.0)
+        val dist = (104.dp.toPx() + (i % 3) * 28.dp.toPx()) * (0.94f + 0.06f * pulse)
+        val px = cx + (cos(a) * dist).toFloat()
+        val py = cy + (sin(a) * dist * 0.86f).toFloat()
+        if (i % 2 == 0) {
+            val r = 6.5.dp.toPx()
+            drawCircle(Color(0xFF38BDF8).copy(alpha = 0.35f), r * 1.85f, Offset(px, py))
+            drawCircle(Color(0xFF38BDF8).copy(alpha = 0.94f), r, Offset(px, py))
+            drawCircle(Color(0xFFE0F2FE).copy(alpha = 0.92f), r * 0.48f, Offset(px, py))
+        } else {
+            val r = (4.8f + (i % 3) * 1.8f).dp.toPx()
+            drawCircle(Color(0xFFFBBF24).copy(alpha = 0.88f), r, Offset(px, py))
+            drawCircle(Color(0xFFFEF3C7).copy(alpha = 0.85f), r * 0.45f, Offset(px, py))
+        }
+    }
+
+    // Expanding supersonic cyan repulsor shockwave
+    if (wave < 0.98f) {
+        val r = 46.dp.toPx() + 235.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFF38BDF8).copy(alpha = (1f - wave) * 0.88f),
             radius = r,
             center = Offset(cx, cy),
-            style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
+            style = Stroke(width = (5.8.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
         )
     }
 }

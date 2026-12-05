@@ -796,7 +796,7 @@ private fun TourDailyGoalStep(
                                     Text(
                                         text = label,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }

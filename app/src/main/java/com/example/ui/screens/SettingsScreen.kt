@@ -269,7 +269,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Shades of white & black",
+                                        text = "Light & dark study palettes",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -319,7 +319,7 @@ fun SettingsScreen(
                                 ) {
                                     Icon(Icons.Rounded.LightMode, null, tint = palette.amber, modifier = Modifier.size(14.dp))
                                     Text(
-                                        text = "SHADES OF WHITE",
+                                        text = "LIGHT STUDY PALETTES",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 0.8.sp
@@ -354,7 +354,7 @@ fun SettingsScreen(
                                 ) {
                                     Icon(Icons.Rounded.DarkMode, null, tint = palette.sky, modifier = Modifier.size(14.dp))
                                     Text(
-                                        text = "SHADES OF BLACK",
+                                        text = "DARK FOCUS PALETTES",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             letterSpacing = 0.8.sp
@@ -428,7 +428,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Buttons, tabs & active highlights",
+                                        text = "Buttons & tabs (game green/red stay clear)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -525,7 +525,7 @@ fun SettingsScreen(
                                                             Icon(
                                                                 imageVector = Icons.Rounded.Check,
                                                                 contentDescription = "Selected",
-                                                                tint = Color.White,
+                                                                tint = if (palette.isDark) preset.onDarkPrimary else preset.onLightPrimary,
                                                                 modifier = Modifier.size(13.dp)
                                                             )
                                                         }
@@ -1102,10 +1102,11 @@ private fun SurfaceThemeTile(
                         contentAlignment = Alignment.Center
                     ) {
                         if (selected) {
+                            val checkLuma = 0.299f * accentColor.red + 0.587f * accentColor.green + 0.114f * accentColor.blue
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = "Selected",
-                                tint = Color.White,
+                                tint = if (checkLuma > 0.56f) Color(0xFF0A1220) else Color.White,
                                 modifier = Modifier.size(11.dp)
                             )
                         }

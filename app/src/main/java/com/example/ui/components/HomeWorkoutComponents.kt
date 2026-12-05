@@ -507,14 +507,14 @@ fun UnifiedDailyGoalsCard(
                             mission.claimed -> Icon(
                                 Icons.Rounded.CheckCircle,
                                 contentDescription = "Goal claimed",
-                                tint = palette.emerald,
+                                tint = palette.success,
                                 modifier = Modifier.size(24.dp)
                             )
                             completed -> ChunkyButton(
                                 text = "Claim",
                                 containerColor = palette.amber,
-                                lipColor = palette.amberDeep,
-                                contentColor = Color.White,
+                                lipColor = palette.amberLip,
+                                contentColor = palette.onAmber,
                                 height = 36.dp,
                                 onClick = {
                                     SoundEffectEngine.playVictory()

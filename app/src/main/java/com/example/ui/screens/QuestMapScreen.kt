@@ -248,6 +248,7 @@ fun QuestMapScreen(
                         Spacer(Modifier.height(4.dp))
                         val chStars = nodes.filter { it.chapter == node.chapter }
                             .sumOf { questProgress[it.id]?.starsEarned ?: 0 }
+                        val bannerFg = palette.contentColorFor(chapterFill)
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
@@ -263,23 +264,23 @@ fun QuestMapScreen(
                                 Column {
                                     Text(
                                         text = "CHAPTER ${node.chapter}  ·  ${node.difficulty.label.uppercase()}",
-                                        color = Color.White.copy(alpha = 0.85f),
+                                        color = bannerFg.copy(alpha = 0.84f),
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = node.chapterName,
-                                        color = Color.White,
+                                        color = bannerFg,
                                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
                                     )
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color.White.copy(alpha = 0.22f)
+                                    color = bannerFg.copy(alpha = 0.18f)
                                 ) {
                                     Text(
                                         text = "$chStars / 12★",
-                                        color = Color.White,
+                                        color = bannerFg,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
@@ -329,9 +330,10 @@ fun QuestMapScreen(
                             }
                             val lipColor = when {
                                 !unlocked -> palette.border
-                                node.isBoss -> palette.amberDeep
-                                else -> chapterDeep
+                                node.isBoss -> palette.amberLip
+                                else -> palette.lipColorFor(faceColor)
                             }
+                            val discIconTint = palette.contentColorFor(faceColor)
 
                             Box(modifier = Modifier.size(discSize, discSize + lipDepth)) {
                                 Box(
@@ -359,19 +361,19 @@ fun QuestMapScreen(
                                         node.isBoss -> Icon(
                                             Icons.Rounded.EmojiEvents,
                                             contentDescription = "Boss stage",
-                                            tint = Color.White,
+                                            tint = discIconTint,
                                             modifier = Modifier.size(32.dp)
                                         )
                                         stars > 0 -> Icon(
                                             Icons.Rounded.Check,
                                             contentDescription = "Completed",
-                                            tint = Color.White,
+                                            tint = discIconTint,
                                             modifier = Modifier.size(30.dp)
                                         )
                                         else -> Icon(
                                             Icons.Rounded.PlayArrow,
                                             contentDescription = "Start stage",
-                                            tint = Color.White,
+                                            tint = discIconTint,
                                             modifier = Modifier.size(32.dp)
                                         )
                                     }
@@ -468,7 +470,7 @@ fun QuestMapScreen(
                             CleanCard(
                                 borderColor = when {
                                     ready -> palette.amber
-                                    claimed -> palette.emerald.copy(alpha = 0.55f)
+                                    claimed -> palette.success.copy(alpha = 0.55f)
                                     else -> palette.border
                                 },
                                 contentPadding = PaddingValues(14.dp),
@@ -504,7 +506,7 @@ fun QuestMapScreen(
                                                 .background(
                                                     when {
                                                         ready -> palette.amberSoft
-                                                        claimed -> palette.emeraldSoft
+                                                        claimed -> palette.successSoft
                                                         else -> palette.subtleSurface
                                                     }
                                                 ),
@@ -552,7 +554,7 @@ fun QuestMapScreen(
                                                             .clip(RoundedCornerShape(50))
                                                             .background(
                                                                 when {
-                                                                    claimed -> palette.emerald
+                                                                    claimed -> palette.success
                                                                     ready -> palette.amber
                                                                     else -> chapterFill
                                                                 }
@@ -566,7 +568,7 @@ fun QuestMapScreen(
                                                         fontWeight = FontWeight.Bold
                                                     ),
                                                     color = when {
-                                                        claimed -> palette.emeraldDeep
+                                                        claimed -> palette.successDeep
                                                         ready -> palette.amberDeep
                                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                     }
@@ -578,7 +580,7 @@ fun QuestMapScreen(
                                     when {
                                         claimed -> Surface(
                                             shape = RoundedCornerShape(12.dp),
-                                            color = palette.emeraldSoft
+                                            color = palette.successSoft
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -588,12 +590,12 @@ fun QuestMapScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.CheckCircle,
                                                     contentDescription = "Opened chest",
-                                                    tint = palette.emerald,
+                                                    tint = palette.success,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
                                                     text = "Opened",
-                                                    color = palette.emeraldDeep,
+                                                    color = palette.successDeep,
                                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                                 )
                                             }
@@ -601,7 +603,8 @@ fun QuestMapScreen(
                                         ready -> ChunkyButton(
                                             text = "Open",
                                             containerColor = palette.amber,
-                                            lipColor = palette.amberDeep,
+                                            lipColor = palette.amberLip,
+                                            contentColor = palette.onAmber,
                                             height = 42.dp,
                                             testTag = "open_${chest.chestId}",
                                             onClick = handleOpenChest,
@@ -721,7 +724,7 @@ fun QuestMapScreen(
                     text = "Start Stage (${active.durationSeconds}s)",
                     leadingIcon = Icons.Rounded.PlayArrow,
                     containerColor = if (active.isBoss) palette.amber else palette.emerald,
-                    lipColor = if (active.isBoss) palette.amberDeep else palette.accentLip,
+                    lipColor = if (active.isBoss) palette.amberLip else palette.accentLip,
                     onClick = {
                         val nodeToStart = active
                         selectedNode = null

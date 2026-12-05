@@ -46,6 +46,7 @@ data class GameSessionUiState(
     val maxCombo: Int = 0,
     val currentTier: Int = 1,
     val peakTier: Int = 1,
+    val tierProgress: Float = 0f,
     val tierUpBannerText: String? = null,
     val feedbackFlash: FeedbackFlash = FeedbackFlash.NONE,
     val feedbackNonce: Int = 0,
@@ -171,6 +172,7 @@ class GameSessionViewModel(
             maxCombo = 0,
             currentTier = 1,
             peakTier = 1,
+            tierProgress = 0f,
             heartsRemaining = 3,
             survivalQuestionProgress = 1f,
             questNode = questNode,
@@ -297,7 +299,17 @@ class GameSessionViewModel(
             }
             val speedBonus = if (isFirstTry && responseMs < 1900L) 6 else if (isFirstTry && responseMs < 3300L) 3 else 0
             val pointsGained = (((10 + speedBonus) * state.difficulty.scoreMultiplier) * multiplier).roundToInt()
-            val newTier = generator.computeDynamicTier(newCorrect, newCombo, state.totalDurationSeconds)
+            // Never regress an unlocked Speed Tier mid-sprint (avoids jarring tier drops & duplicate banners)
+            val newTier = maxOf(
+                state.currentTier,
+                generator.computeDynamicTier(newCorrect, newCombo, state.totalDurationSeconds)
+            )
+            val newTierProgress = generator.computeTierProgress(
+                correctCount = newCorrect,
+                currentCombo = newCombo,
+                currentTier = newTier,
+                durationSeconds = state.totalDurationSeconds
+            )
             val leveledUpTier = newTier > state.currentTier
             val newPeakTier = maxOf(state.peakTier, newTier)
 
@@ -337,6 +349,7 @@ class GameSessionViewModel(
                     maxCombo = newMaxCombo,
                     currentTier = newTier,
                     peakTier = newPeakTier,
+                    tierProgress = newTierProgress,
                     tierUpBannerText = if (leveledUpTier) "Speed Tier $newTier Unlocked" else null,
                     feedbackFlash = FeedbackFlash.CORRECT,
                     feedbackNonce = it.feedbackNonce + 1,
@@ -363,15 +376,24 @@ class GameSessionViewModel(
             SoundEffectEngine.playWrong()
             val nextTries = if (timedOut) 0 else state.triesRemaining - 1
             if (nextTries > 0) {
+                val triesLabel = "$nextTries ${if (nextTries == 1) "try" else "tries"} left"
+                val wrongSnippet = lastWrongTyped?.takeIf { it.isNotBlank() }
+                val retryTierProgress = generator.computeTierProgress(
+                    correctCount = state.correctCount,
+                    currentCombo = 0,
+                    currentTier = state.currentTier,
+                    durationSeconds = state.totalDurationSeconds
+                )
                 _uiState.update {
                     it.copy(
                         typedInput = "",
                         triesRemaining = nextTries,
                         currentCombo = 0,
+                        tierProgress = retryTierProgress,
                         feedbackFlash = FeedbackFlash.RETRY,
                         feedbackNonce = it.feedbackNonce + 1,
                         lastPointsText = null,
-                        lastCorrectionText = "Not quite · $nextTries ${if (nextTries == 1) "try" else "tries"} left",
+                        lastCorrectionText = if (wrongSnippet != null) "$wrongSnippet? Not quite · $triesLabel" else "Not quite · $triesLabel",
                         pipReactionLine = "Try again — you've got this!"
                     )
                 }
@@ -436,6 +458,12 @@ class GameSessionViewModel(
             )
             questionShownAtMs = System.currentTimeMillis()
 
+            val postMissTierProgress = generator.computeTierProgress(
+                correctCount = state.correctCount,
+                currentCombo = 0,
+                currentTier = state.currentTier,
+                durationSeconds = state.totalDurationSeconds
+            )
             _uiState.update {
                 it.copy(
                     currentQuestion = nextQ,
@@ -443,6 +471,7 @@ class GameSessionViewModel(
                     triesRemaining = 3,
                     wrongCount = newWrong,
                     currentCombo = 0,
+                    tierProgress = postMissTierProgress,
                     heartsRemaining = newHearts,
                     feedbackFlash = FeedbackFlash.WRONG,
                     feedbackNonce = it.feedbackNonce + 1,

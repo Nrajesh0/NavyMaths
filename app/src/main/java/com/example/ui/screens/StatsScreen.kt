@@ -595,7 +595,7 @@ fun StatsScreen(
                                         horizontalPadding = 14.dp,
                                         containerColor = palette.emerald,
                                         lipColor = palette.accentLip,
-                                        contentColor = Color.White,
+                                        contentColor = palette.onAccent,
                                         onClick = {
                                             SoundEffectEngine.playTap()
                                             onTrainOperation(weakestOp)
@@ -644,11 +644,11 @@ fun StatsScreen(
                             }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (positive) palette.emeraldSoft else palette.coralSoft
+                                color = if (positive) palette.successSoft else palette.coralSoft
                             ) {
                                 Text(
                                     text = deltaStr,
-                                    color = if (positive) palette.emeraldDeep else palette.coralDeep,
+                                    color = if (positive) palette.successDeep else palette.coralDeep,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold
@@ -689,7 +689,7 @@ fun StatsScreen(
                                 ) {
                                     Text(
                                         text = metric.label,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) palette.contentColorFor(trendColor) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                                         ),
@@ -1256,12 +1256,12 @@ fun StatsScreen(
                                     selectedFilter = filter
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (selected) palette.sky else palette.subtleSurface,
+                                color = if (selected) palette.emerald else palette.subtleSurface,
                                 modifier = Modifier.testTag("runs_filter_${filter.name.lowercase()}")
                             ) {
                                 Text(
                                     text = filter.label,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (selected) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
                                     ),

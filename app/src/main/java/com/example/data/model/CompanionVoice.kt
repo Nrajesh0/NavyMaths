@@ -8,7 +8,7 @@ import java.util.Calendar
  * - Pip (Spark Fox): Hyper, kinetic speedster
  * - Mochi (Cloud Bunny): Warm, dreamy cheerleader
  * - Kibo (Scholar Owl): Dry, analytical tactician
- * - Capy (Chill Capybara): Unbothered, lo-fi yuzu-onsen legend with maximum cozy aura
+ * - Aero (Arc-Suit Hero): Confident, witty crimson-and-gold jet-suit ace powered by a cyan arc core
  * - Byte (8-Bit Bot): Chaotic retro arcade gamer
  * - Lumi (Starlight Axolotl): Neon bioluminescent axolotl with effortless main-character energy
  */
@@ -34,7 +34,7 @@ object CompanionVoice {
             return when (mascotId) {
                 "mascot_mochi" -> "$streak days together, $firstName! Soft & steady!"
                 "mascot_kibo" -> "$streak-day cadence, $firstName. Statistically rare."
-                "mascot_pebble" -> "$streak days locked in, $firstName. Zero stress, all aura."
+                "mascot_pebble" -> "$streak days at Mach speed, $firstName! Arc core at 100%!"
                 "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
                 "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
                 else -> "$streak-day streak, $firstName! Feet barely touching the ground!"
@@ -53,9 +53,9 @@ object CompanionVoice {
                 else -> "$greet, $firstName. Let's tighten reaction time."
             }
             "mascot_pebble" -> when (hour) {
-                in 5..11 -> "Morning soak, $firstName. Sip some tea, tap some math."
-                in 22..23, in 0..4 -> "Late night lo-fi vibes, $firstName. Keep it chill."
-                else -> "Yo $firstName. Yuzu balanced, brain unbothered."
+                in 5..11 -> "Morning flight check, $firstName! Thrusters online!"
+                in 22..23, in 0..4 -> "Midnight suit test, $firstName? HUD is crystal clear."
+                else -> "Suit powered up, $firstName! Ready to break the clock?"
             }
             "mascot_bloop" -> when (hour) {
                 in 5..11 -> "BOOTING UP!! MORNING ${firstName.uppercase()}!"
@@ -83,7 +83,7 @@ object CompanionVoice {
         return when (mascotId) {
             "mascot_mochi" -> "Yay, wardrobe time, $firstName! Pastel mood today?"
             "mascot_kibo" -> "Select precision gear, $firstName."
-            "mascot_pebble" -> "Cozy fit check, $firstName. Don't knock the yuzu off."
+            "mascot_pebble" -> "Armor bay open, $firstName! Which paint job are we flying?"
             "mascot_bloop" -> "CHARACTER SELECT!! PICK MY SKIN, ${firstName.uppercase()}!"
             "mascot_astro" -> "Glow-up check, $firstName! Let's pick an iconic look~"
             else -> if (hour in 5..11) "Morning makeover, $firstName! Make me look fast!"
@@ -113,10 +113,10 @@ object CompanionVoice {
                     "A clean aesthetic lowers cognitive drag."
                 )
                 "mascot_pebble" -> listOf(
-                    "Head empty, yuzu balanced, math solved.",
-                    "100% cozy aura, 0% panic.",
-                    "A warm towel adds +10 chill.",
-                    "We're just vibing at the top, $firstName."
+                    "Arc core humming at peak output!",
+                    "Crimson & gold never goes out of style, $firstName.",
+                    "Repulsors calibrated — zero recoil, pure speed.",
+                    "HUD says our next personal best is right ahead!"
                 )
                 "mascot_bloop" -> listOf(
                     "ZERO ANTI-ALIASING!! PURE PIXELS!!",
@@ -152,10 +152,10 @@ object CompanionVoice {
                     "Observe the last digit before multiplying."
                 )
                 "mascot_pebble" -> listOf(
-                    "Slow is smooth, smooth is 35 QPM.",
-                    "No sweat, $firstName. Just tap what feels right.",
-                    "Split big sums in half and keep floating.",
-                    "Unbothered. Moisturized. Crushing mental math."
+                    "Lock onto the pattern and fire the answer!",
+                    "Suit HUD tip: split big numbers left-to-right, $firstName.",
+                    "Zero hesitation — full throttle through every wave!",
+                    "Thrusters steady, mind sharp. Let's fly!"
                 )
                 "mascot_bloop" -> listOf(
                     "NO LAG DETECTED!! LET'S SPEEDRUN!",
@@ -200,10 +200,10 @@ object CompanionVoice {
                 "Focus remains unbroken."
             )
             "mascot_pebble" -> listOf(
-                "Boop accepted. Yuzu didn't even wobble.",
-                "Peak chill achieved, $firstName.",
-                "*happy capybara ear wiggle*",
-                "Zero thoughts, only dubs."
+                "Haha! Careful, you'll trigger the boot thrusters, $firstName!",
+                "Arc core boosted — feeling unstoppable!",
+                "*happy repulsor hum & HUD chime*",
+                "Systems green! Let's crush a new record!"
             )
             "mascot_bloop" -> listOf(
                 "BLEEP-BLOOP!! TURBO BOOST!!",
@@ -244,9 +244,9 @@ object CompanionVoice {
                 "Clean silhouette."
             )[Math.floorMod(nonce, 3)]
             "mascot_pebble" -> listOf(
-                "$itemName is pure cozy aura.",
-                "Maximum chill unlocked.",
-                "Looks effortless."
+                "$itemName looks like a brand-new Mark upgrade!",
+                "Titanium-grade drip! $itemName fits right in!",
+                "Ready for takeoff in $itemName!"
             )[Math.floorMod(nonce, 3)]
             "mascot_bloop" -> listOf(
                 "EQUIPPED [$itemName]!! +50 SWAG STATS!",
@@ -269,7 +269,7 @@ object CompanionVoice {
     fun unlockWelcomeLine(mascotId: String): String = when (mascotId) {
         "mascot_mochi" -> "\"Let's float through every combo!\""
         "mascot_kibo" -> "\"Precision precedes velocity.\""
-        "mascot_pebble" -> "\"Zero stress. Yuzu balanced. Let's roll.\""
+        "mascot_pebble" -> "\"Arc core online — let's fly past every limit!\""
         "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
         "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
         else -> "\"Clock's ticking — let's fly!\""

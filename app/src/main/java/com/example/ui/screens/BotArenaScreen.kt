@@ -286,7 +286,7 @@ fun BotArenaScreen(
                                 text = "Duel",
                                 containerColor = palette.emerald,
                                 lipColor = palette.accentLip,
-                                contentColor = Color.White,
+                                contentColor = palette.onAccent,
                                 height = 40.dp,
                                 onClick = { onChallengeBot(bot) },
                                 testTag = "challenge_bot_${bot.id}",

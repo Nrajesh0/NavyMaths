@@ -230,7 +230,7 @@ object ExamTricksCatalog {
             ),
             generatePractice = { rng ->
                 if (rng.nextInt(3) == 0) {
-                    val tens = rng.nextInt(2, 10)
+                    val tens = rng.nextInt(2, 12)
                     val n = tens * 10 + 5
                     ExamPracticeProblem(
                         expression = "${n}²",
@@ -238,14 +238,19 @@ object ExamTricksCatalog {
                         stepHint = "Ends in 5: $tens × ${tens + 1} = ${tens * (tens + 1)}, append 25 -> ${n * n}"
                     )
                 } else {
-                    val d = listOf(-9, -8, -7, -6, -4, -3, 3, 4, 6, 7, 8, 9).random(rng)
+                    val d = listOf(
+                        -14, -13, -12, -11, -9, -8, -7, -6, -4, -3, -2,
+                        2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14
+                    ).random(rng)
                     val n = 50 + d
-                    val left = 25 + d
-                    val right = (d * d).toString().padStart(2, '0')
+                    val dSq = d * d
+                    val carry = dSq / 100
+                    val left = 25 + d + carry
+                    val right = (dSq % 100).toString().padStart(2, '0')
                     ExamPracticeProblem(
                         expression = "${n}²",
                         answer = n * n,
-                        stepHint = "Offset $d from 50: 25+($d)=$left, ${abs(d)}²=$right -> ${n * n}"
+                        stepHint = "Offset $d from 50: 25+($d)=${25 + d}, ${abs(d)}²=$dSq -> $left|$right = ${n * n}"
                     )
                 }
             }
@@ -589,17 +594,35 @@ object ExamTricksCatalog {
                 )
             ),
             generatePractice = { rng ->
-                val pairs = listOf(
-                    10 to 20, 20 to 30, 10 to 30, 20 to 20, 30 to 30,
-                    10 to 10, 20 to 50, 10 to 40, 20 to 40, 30 to 40
-                )
-                val (a, b) = pairs.random(rng)
-                val net = a + b + (a * b) / 100
-                ExamPracticeProblem(
-                    expression = "+$a% then +$b% = ?%",
-                    answer = net,
-                    stepHint = "$a + $b + ($a×$b)/100 = ${a + b} + ${(a * b) / 100} = $net%"
-                )
+                if (rng.nextInt(3) != 0) {
+                    val pairs = listOf(
+                        10 to 10, 10 to 20, 10 to 30, 10 to 40, 10 to 50, 10 to 60,
+                        20 to 10, 20 to 20, 20 to 30, 20 to 40, 20 to 50, 20 to 60,
+                        25 to 20, 25 to 40, 25 to 60, 30 to 20, 30 to 30, 30 to 40,
+                        30 to 50, 40 to 25, 40 to 40, 40 to 50, 50 to 20, 50 to 40,
+                        15 to 20, 20 to 15, 35 to 20, 45 to 20
+                    )
+                    val (a, b) = pairs.random(rng)
+                    val net = a + b + (a * b) / 100
+                    ExamPracticeProblem(
+                        expression = "+$a% then +$b% = ?%",
+                        answer = net,
+                        stepHint = "$a + $b + ($a×$b)/100 = ${a + b} + ${(a * b) / 100} = $net%"
+                    )
+                } else {
+                    // Mixed rise then discount (always positive net %)
+                    val mixed = listOf(
+                        30 to 10, 40 to 10, 40 to 20, 50 to 10, 50 to 20,
+                        50 to 30, 60 to 20, 60 to 25, 75 to 20, 80 to 25, 80 to 30
+                    )
+                    val (up, down) = mixed.random(rng)
+                    val net = up - down - (up * down) / 100
+                    ExamPracticeProblem(
+                        expression = "+$up% then −$down% = ?%",
+                        answer = net,
+                        stepHint = "$up − $down − ($up×$down)/100 = ${up - down} − ${(up * down) / 100} = $net%"
+                    )
+                }
             }
         ),
 
@@ -745,7 +768,9 @@ object ExamTricksCatalog {
                         val cpSpPairs = listOf(
                             Triple(25, 20, 25), Triple(15, 12, 25), Triple(24, 20, 20),
                             Triple(18, 15, 20), Triple(30, 25, 20), Triple(15, 10, 50),
-                            Triple(28, 20, 40), Triple(33, 30, 10), Triple(26, 20, 30)
+                            Triple(28, 20, 40), Triple(33, 30, 10), Triple(26, 20, 30),
+                            Triple(35, 25, 40), Triple(36, 30, 20), Triple(45, 36, 25),
+                            Triple(22, 20, 10), Triple(32, 25, 28), Triple(48, 40, 20)
                         )
                         val (cpN, spN, pct) = cpSpPairs.random(rng)
                         ExamPracticeProblem(
@@ -758,7 +783,9 @@ object ExamTricksCatalog {
                         val markups = listOf(
                             Triple(20, 10, 8), Triple(25, 12, 10), Triple(30, 10, 17),
                             Triple(40, 10, 26), Triple(40, 20, 12), Triple(50, 20, 20),
-                            Triple(50, 10, 35), Triple(60, 25, 20), Triple(80, 25, 35)
+                            Triple(50, 10, 35), Triple(60, 25, 20), Triple(80, 25, 35),
+                            Triple(25, 20, 0), Triple(35, 20, 8), Triple(45, 20, 16),
+                            Triple(60, 15, 36), Triple(75, 20, 40), Triple(50, 30, 5)
                         )
                         val (m, d, net) = markups.random(rng)
                         ExamPracticeProblem(
@@ -773,7 +800,12 @@ object ExamTricksCatalog {
                             Triple("−20% drop -> raise ?% to reset", 25, "−1/5 down reverses by +1/4 = 25%"),
                             Triple("+100% rise -> cut ?% to reset", 50, "+1/1 up reverses by −1/2 = 50%"),
                             Triple("−50% drop -> raise ?% to reset", 100, "−1/2 down reverses by +1/1 = 100%"),
-                            Triple("−60% drop -> raise ?% to reset", 150, "−3/5 down reverses by +3/2 = 150%")
+                            Triple("−60% drop -> raise ?% to reset", 150, "−3/5 down reverses by +3/2 = 150%"),
+                            Triple("+150% rise -> cut ?% to reset", 60, "+3/2 up reverses by −3/5 = 60%"),
+                            Triple("−75% drop -> raise ?% to reset", 300, "−3/4 down reverses by +3/1 = 300%"),
+                            Triple("+300% rise -> cut ?% to reset", 75, "+3/1 up reverses by −3/4 = 75%"),
+                            Triple("−80% drop -> raise ?% to reset", 400, "−4/5 down reverses by +4/1 = 400%"),
+                            Triple("+400% rise -> cut ?% to reset", 80, "+4/1 up reverses by −4/5 = 80%")
                         )
                         val (q, ans, hint) = flips.random(rng)
                         ExamPracticeProblem(expression = q, answer = ans, stepHint = hint)
@@ -905,7 +937,13 @@ object ExamTricksCatalog {
                             intArrayOf(12, 36, 36, 9),
                             intArrayOf(18, 36, 36, 12),
                             intArrayOf(21, 28, 84, 12),
-                            intArrayOf(24, 40, 120, 15)
+                            intArrayOf(24, 40, 120, 15),
+                            intArrayOf(6, 12, 12, 4),
+                            intArrayOf(15, 60, 60, 12),
+                            intArrayOf(20, 60, 60, 15),
+                            intArrayOf(30, 60, 60, 20),
+                            intArrayOf(12, 60, 60, 10),
+                            intArrayOf(24, 72, 72, 18)
                         )
                         val c = cases.random(rng)
                         val a = c[0]; val b = c[1]; val lcm = c[2]; val ans = c[3]
@@ -922,7 +960,13 @@ object ExamTricksCatalog {
                             intArrayOf(12, 20, 30, 60, 10),
                             intArrayOf(15, 20, 60, 60, 10),
                             intArrayOf(20, 30, 60, 60, 15),
-                            intArrayOf(10, 20, 40, 40, 8)
+                            intArrayOf(10, 20, 40, 40, 8),
+                            intArrayOf(8, 12, 24, 24, 6),
+                            intArrayOf(10, 15, 30, 30, 6),
+                            intArrayOf(15, 30, 60, 60, 12),
+                            intArrayOf(16, 24, 48, 48, 12),
+                            intArrayOf(12, 18, 36, 36, 9),
+                            intArrayOf(20, 24, 120, 120, 12)
                         )
                         val p = pipes.random(rng)
                         val a = p[0]; val b = p[1]; val leak = p[2]; val lcm = p[3]; val ans = p[4]
@@ -937,7 +981,8 @@ object ExamTricksCatalog {
                         val speeds = listOf(
                             Triple(20, 30, 24), Triple(30, 60, 40), Triple(40, 60, 48),
                             Triple(20, 60, 30), Triple(15, 30, 20), Triple(30, 70, 42),
-                            Triple(30, 45, 36)
+                            Triple(30, 45, 36), Triple(12, 24, 16), Triple(24, 48, 32),
+                            Triple(40, 120, 60), Triple(50, 75, 60), Triple(60, 90, 72)
                         )
                         val (v1, v2, ans) = speeds.random(rng)
                         ExamPracticeProblem(

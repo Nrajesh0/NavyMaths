@@ -137,8 +137,13 @@ fun TrueFalseBlitzScreen(
     var restartKey by remember { mutableIntStateOf(0) }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var cardId by remember(restartKey) { mutableIntStateOf(1) }
+    val recentOps = remember(restartKey) { mutableListOf<OperationType>() }
+    val recentTruths = remember(restartKey) { mutableListOf<Boolean>() }
 
     fun nextCard(solved: Int): TrueFalseCard {
+        if (solved == 0 && recentOps.isEmpty()) {
+            generator.resetHistory()
+        }
         val tier = (1 + solved / 8).coerceAtMost(4)
         // Exclude OperationType.MISSING so we never render "a + ? = c" above "= shownResult"
         val cleanOps = listOf(
@@ -150,13 +155,45 @@ fun TrueFalseBlitzScreen(
             OperationType.PERCENT,
             OperationType.CHAINS
         )
-        val q = generator.nextQuestion(difficulty, cleanOps.random(rng), tier)
-        val isTrue = rng.nextBoolean()
+        val lastOp = recentOps.lastOrNull()
+        val prevOp = if (recentOps.size >= 2) recentOps[recentOps.size - 2] else null
+        val thirdOp = if (recentOps.size >= 3) recentOps[recentOps.size - 3] else null
+        val candidateOps = cleanOps.filter { op ->
+            if (op == lastOp) return@filter false
+            if (thirdOp != null && lastOp == thirdOp && op == prevOp) return@filter false
+            true
+        }.ifEmpty { cleanOps.filter { it != lastOp } }
+        val chosenOp = candidateOps.random(rng)
+        recentOps.add(chosenOp)
+        if (recentOps.size > 4) recentOps.removeAt(0)
+
+        val q = generator.nextQuestion(difficulty, chosenOp, tier)
+        // Prevent 4+ identical True or False streaks in a row
+        val isTrue = if (recentTruths.size >= 3 && recentTruths.takeLast(3).all { it }) {
+            false
+        } else if (recentTruths.size >= 3 && recentTruths.takeLast(3).all { !it }) {
+            true
+        } else {
+            rng.nextBoolean()
+        }
+        recentTruths.add(isTrue)
+        if (recentTruths.size > 4) recentTruths.removeAt(0)
+
         val shown = if (isTrue) {
             q.correctAnswer
         } else {
-            val offsets = listOf(-10, -2, -1, 1, 2, 10).filter { q.correctAnswer + it > 0 }
-            q.correctAnswer + offsets.random(rng)
+            // Operation-aware plausible decoys (preserve units digit frequently so quick parity tricks don't spoil it)
+            val ans = q.correctAnswer
+            val rawOffsets = when (q.operation) {
+                OperationType.SQUARES -> listOf(-20, -10, 10, 20, -30, 30, -2, 2, -4, 4)
+                OperationType.MUL -> listOf(-20, -10, 10, 20, -12, 12, -8, 8, -4, 4, -2, 2)
+                OperationType.DIV -> listOf(-3, -2, -1, 1, 2, 3, -10, 10)
+                OperationType.PERCENT -> listOf(-10, -5, -2, -1, 1, 2, 5, 10, 20, -20)
+                else -> listOf(-20, -11, -10, -9, -2, -1, 1, 2, 9, 10, 11, 20)
+            }
+            val validOffsets = rawOffsets.filter { ans + it > 0 && it != 0 }
+            val chosenOffset = (if (validOffsets.isNotEmpty()) validOffsets else listOf(1, 2, 10)).random(rng)
+            ans + chosenOffset
         }
         return TrueFalseCard(cardId++, q.expression, shown, isTrue, q.operation)
     }
@@ -209,7 +246,7 @@ fun TrueFalseBlitzScreen(
             val pts = (12 * difficulty.scoreMultiplier * mult).roundToInt()
             score += pts
             lastDeltaText = "+$pts"
-            feedbackColor = palette.emerald
+            feedbackColor = palette.success
             if (combo == 5 || combo == 10) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
             currentCard = nextCard(correctCount)
             cardShownAtMs = now
@@ -379,11 +416,11 @@ fun TrueFalseBlitzScreen(
                             lastDeltaText?.let { delta ->
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (delta.startsWith("+")) palette.emeraldSoft else palette.coralSoft
+                                    color = if (delta.startsWith("+")) palette.successSoft else palette.coralSoft
                                 ) {
                                     Text(
                                         text = delta,
-                                        color = if (delta.startsWith("+")) palette.emeraldDeep else palette.coralDeep,
+                                        color = if (delta.startsWith("+")) palette.successDeep else palette.coralDeep,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -469,7 +506,8 @@ fun TrueFalseBlitzScreen(
                     text = "FALSE",
                     leadingIcon = Icons.Rounded.Close,
                     containerColor = palette.coral,
-                    lipColor = Color(0xFFB91C1C),
+                    lipColor = palette.coralLip,
+                    contentColor = palette.onCoral,
                     height = 66.dp,
                     testTag = "tf_false_button",
                     onClick = { submitChoice(false) },
@@ -478,8 +516,9 @@ fun TrueFalseBlitzScreen(
                 ChunkyButton(
                     text = "TRUE",
                     leadingIcon = Icons.Rounded.Check,
-                    containerColor = palette.emerald,
-                    lipColor = palette.emeraldDeep,
+                    containerColor = palette.success,
+                    lipColor = palette.successLip,
+                    contentColor = palette.onSuccess,
                     height = 66.dp,
                     testTag = "tf_true_button",
                     onClick = { submitChoice(true) },
@@ -545,30 +584,62 @@ fun TargetMatrixScreen(
     var restartKey by remember { mutableIntStateOf(0) }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var puzzleId by remember(restartKey) { mutableIntStateOf(1) }
+    val seenMatrixKeys = remember(restartKey) { mutableSetOf<String>() }
+    val recentMatrixTargets = remember(restartKey) { mutableListOf<Int>() }
+    val recentMatrixModes = remember(restartKey) { mutableListOf<Boolean>() }
 
     fun generatePuzzle(round: Int): MatrixPuzzle {
-        val isMul = when (difficulty) {
-            Difficulty.EASY -> round > 3 && rng.nextFloat() < 0.30f
-            Difficulty.MEDIUM -> rng.nextFloat() < 0.45f
-            else -> rng.nextFloat() < 0.55f
+        val baseMulChance = when (difficulty) {
+            Difficulty.EASY -> if (round > 2) 0.35f else 0.0f
+            Difficulty.MEDIUM -> 0.45f
+            else -> 0.55f
         }
-        val (a, b) = if (isMul) {
-            when (difficulty) {
-                Difficulty.EASY -> rng.nextInt(3, 10) to rng.nextInt(3, 10)
-                Difficulty.MEDIUM -> rng.nextInt(4, 14) to rng.nextInt(3, 12)
-                else -> rng.nextInt(6, 19) to rng.nextInt(4, 15)
+        val isMul = when {
+            baseMulChance <= 0f -> false
+            recentMatrixModes.size >= 2 && recentMatrixModes.takeLast(2).all { it } -> false
+            recentMatrixModes.size >= 2 && recentMatrixModes.takeLast(2).all { !it } && baseMulChance > 0f -> true
+            else -> rng.nextFloat() < baseMulChance
+        }
+        recentMatrixModes.add(isMul)
+        if (recentMatrixModes.size > 3) recentMatrixModes.removeAt(0)
+
+        val ramp = (round / 4).coerceAtMost(4)
+        var bestA = 6
+        var bestB = 9
+        var bestTarget = 15
+        for (attempt in 0 until 40) {
+            val rawPair = if (isMul) {
+                when (difficulty) {
+                    Difficulty.EASY -> rng.nextInt(3, 10 + ramp) to rng.nextInt(3, 10 + ramp)
+                    Difficulty.MEDIUM -> rng.nextInt(4 + ramp, 14 + ramp * 2) to rng.nextInt(3, 12 + ramp)
+                    else -> rng.nextInt(6 + ramp, 19 + ramp * 2) to rng.nextInt(4, 15 + ramp)
+                }
+            } else {
+                when (difficulty) {
+                    Difficulty.EASY -> rng.nextInt(6 + ramp * 2, 26 + ramp * 5) to rng.nextInt(5 + ramp, 25 + ramp * 4)
+                    Difficulty.MEDIUM -> rng.nextInt(14 + ramp * 4, 58 + ramp * 8) to rng.nextInt(12 + ramp * 3, 48 + ramp * 7)
+                    else -> rng.nextInt(28 + ramp * 6, 96 + ramp * 12) to rng.nextInt(25 + ramp * 5, 88 + ramp * 10)
+                }
             }
-        } else {
-            when (difficulty) {
-                Difficulty.EASY -> rng.nextInt(6, 26) to rng.nextInt(5, 25)
-                Difficulty.MEDIUM -> rng.nextInt(14, 58) to rng.nextInt(12, 48)
-                else -> rng.nextInt(28, 96) to rng.nextInt(25, 88)
+            val a = rawPair.first
+            val b = rawPair.second
+            if (a == b) continue // Keep all 9 grid tiles strictly unique
+            val t = if (isMul) a * b else a + b
+            val key = "${if (isMul) "M" else "A"}:${minOf(a, b)}:${maxOf(a, b)}"
+            bestA = a
+            bestB = b
+            bestTarget = t
+            if (key !in seenMatrixKeys && (t !in recentMatrixTargets || attempt > 24)) {
+                seenMatrixKeys.add(key)
+                break
             }
         }
-        val target = if (isMul) a * b else a + b
-        val grid = mutableListOf(a, b)
-        val rangeLo = if (isMul) 2 else (minOf(a, b) - 12).coerceAtLeast(3)
-        val rangeHi = if (isMul) (maxOf(a, b) + 6) else (maxOf(a, b) + 16)
+        recentMatrixTargets.add(bestTarget)
+        if (recentMatrixTargets.size > 4) recentMatrixTargets.removeAt(0)
+
+        val grid = mutableListOf(bestA, bestB)
+        val rangeLo = if (isMul) 2 else (minOf(bestA, bestB) - 12).coerceAtLeast(3)
+        val rangeHi = if (isMul) (maxOf(bestA, bestB) + 6) else (maxOf(bestA, bestB) + 16)
         var tries = 0
         while (grid.size < 9 && tries < 60) {
             tries++
@@ -581,7 +652,7 @@ fun TargetMatrixScreen(
             fill++
         }
         grid.shuffle(rng)
-        return MatrixPuzzle(puzzleId++, isMul, target, grid)
+        return MatrixPuzzle(puzzleId++, isMul, bestTarget, grid)
     }
 
     var puzzle by remember(restartKey) { mutableStateOf(generatePuzzle(0)) }
@@ -773,7 +844,7 @@ fun TargetMatrixScreen(
                                     isSelected -> palette.amber
                                     else -> MaterialTheme.colorScheme.surface
                                 }
-                                val textCol = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                val textCol = if (isSelected) palette.contentColorFor(tileBg) else MaterialTheme.colorScheme.onSurface
                                 Surface(
                                     modifier = Modifier
                                         .weight(1f)
@@ -928,30 +999,68 @@ fun OperatorRushScreen(
     var restartKey by remember { mutableIntStateOf(0) }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var puzzleId by remember(restartKey) { mutableIntStateOf(1) }
+    val seenOpPuzzles = remember(restartKey) { mutableSetOf<String>() }
+    val recentOpAnswers = remember(restartKey) { mutableListOf<OperationType>() }
 
-    fun nextOpPuzzle(): OperatorPuzzle {
+    fun nextOpPuzzle(solved: Int = 0): OperatorPuzzle {
         val ops = listOf(OperationType.ADD, OperationType.SUB, OperationType.MUL, OperationType.DIV)
-        repeat(25) {
-            val op = ops.random(rng)
+        val ramp = (solved / 5).coerceAtMost(4)
+        // Cap consecutive identical operator answers at 2 so streaks aren't predictable
+        val blockedOp = if (recentOpAnswers.size >= 2 && recentOpAnswers.takeLast(2).distinct().size == 1) {
+            recentOpAnswers.last()
+        } else null
+        val allowedOps = if (blockedOp != null) ops.filter { it != blockedOp } else ops
+
+        var fallback: OperatorPuzzle? = null
+        repeat(45) { attempt ->
+            val op = allowedOps.random(rng)
             val (a, b, res) = when (op) {
                 OperationType.ADD -> {
-                    val x = when (difficulty) { Difficulty.EASY -> rng.nextInt(4, 25); Difficulty.MEDIUM -> rng.nextInt(14, 65); else -> rng.nextInt(25, 95) }
-                    val y = when (difficulty) { Difficulty.EASY -> rng.nextInt(3, 22); Difficulty.MEDIUM -> rng.nextInt(11, 55); else -> rng.nextInt(18, 85) }
+                    val x = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(4 + ramp * 2, 26 + ramp * 6)
+                        Difficulty.MEDIUM -> rng.nextInt(14 + ramp * 4, 66 + ramp * 10)
+                        else -> rng.nextInt(25 + ramp * 6, 98 + ramp * 14)
+                    }
+                    val y = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(3 + ramp, 22 + ramp * 5)
+                        Difficulty.MEDIUM -> rng.nextInt(11 + ramp * 3, 56 + ramp * 8)
+                        else -> rng.nextInt(18 + ramp * 5, 86 + ramp * 12)
+                    }
                     Triple(x, y, x + y)
                 }
                 OperationType.SUB -> {
-                    val x = when (difficulty) { Difficulty.EASY -> rng.nextInt(12, 35); Difficulty.MEDIUM -> rng.nextInt(25, 85); else -> rng.nextInt(45, 130) }
-                    val y = rng.nextInt(3, x - 2)
+                    val x = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(12 + ramp * 3, 36 + ramp * 7)
+                        Difficulty.MEDIUM -> rng.nextInt(25 + ramp * 5, 86 + ramp * 12)
+                        else -> rng.nextInt(45 + ramp * 8, 134 + ramp * 16)
+                    }
+                    val y = rng.nextInt(3, (x - 2).coerceAtLeast(4))
                     Triple(x, y, x - y)
                 }
                 OperationType.MUL -> {
-                    val x = when (difficulty) { Difficulty.EASY -> rng.nextInt(3, 11); Difficulty.MEDIUM -> rng.nextInt(5, 16); else -> rng.nextInt(7, 24) }
-                    val y = when (difficulty) { Difficulty.EASY -> rng.nextInt(3, 10); Difficulty.MEDIUM -> rng.nextInt(3, 12); else -> rng.nextInt(4, 14) }
+                    val x = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(3, 11 + ramp)
+                        Difficulty.MEDIUM -> rng.nextInt(5 + ramp / 2, 16 + ramp * 2)
+                        else -> rng.nextInt(7 + ramp, 24 + ramp * 2)
+                    }
+                    val y = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(3, 10 + ramp)
+                        Difficulty.MEDIUM -> rng.nextInt(3, 12 + ramp)
+                        else -> rng.nextInt(4, 15 + ramp)
+                    }
                     Triple(x, y, x * y)
                 }
                 else -> {
-                    val divisor = when (difficulty) { Difficulty.EASY -> rng.nextInt(2, 10); Difficulty.MEDIUM -> rng.nextInt(3, 13); else -> rng.nextInt(4, 16) }
-                    val quotient = when (difficulty) { Difficulty.EASY -> rng.nextInt(3, 11); Difficulty.MEDIUM -> rng.nextInt(4, 16); else -> rng.nextInt(6, 22) }
+                    val divisor = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(2, 10 + ramp)
+                        Difficulty.MEDIUM -> rng.nextInt(3, 13 + ramp)
+                        else -> rng.nextInt(4, 16 + ramp)
+                    }
+                    val quotient = when (difficulty) {
+                        Difficulty.EASY -> rng.nextInt(3, 12 + ramp)
+                        Difficulty.MEDIUM -> rng.nextInt(4, 17 + ramp * 2)
+                        else -> rng.nextInt(6, 23 + ramp * 2)
+                    }
                     Triple(divisor * quotient, divisor, quotient)
                 }
             }
@@ -964,12 +1073,27 @@ fun OperatorRushScreen(
                     else -> false
                 }
             }
-            if (matchingOps == 1) return OperatorPuzzle(puzzleId++, a, b, res, op)
+            if (matchingOps == 1) {
+                val sig = "${op.name}:$a:$b"
+                val candidate = OperatorPuzzle(puzzleId, a, b, res, op)
+                fallback = candidate
+                if (sig !in seenOpPuzzles || attempt > 30) {
+                    seenOpPuzzles.add(sig)
+                    recentOpAnswers.add(op)
+                    if (recentOpAnswers.size > 3) recentOpAnswers.removeAt(0)
+                    puzzleId++
+                    return candidate
+                }
+            }
         }
-        return OperatorPuzzle(puzzleId++, 14, 6, 84, OperationType.MUL)
+        val picked = fallback ?: OperatorPuzzle(puzzleId, 14, 6, 84, OperationType.MUL)
+        puzzleId++
+        recentOpAnswers.add(picked.answerOp)
+        if (recentOpAnswers.size > 3) recentOpAnswers.removeAt(0)
+        return picked
     }
 
-    var puzzle by remember(restartKey) { mutableStateOf(nextOpPuzzle()) }
+    var puzzle by remember(restartKey) { mutableStateOf(nextOpPuzzle(0)) }
     var puzzleShownAtMs by remember(restartKey) { mutableLongStateOf(System.currentTimeMillis()) }
     var remainingSec by remember(restartKey) { mutableIntStateOf(60) }
     var score by remember(restartKey) { mutableIntStateOf(0) }
@@ -1184,7 +1308,7 @@ fun OperatorRushScreen(
                             maxCombo = maxOf(maxCombo, combo)
                             val mult = if (combo >= 10) 3 else if (combo >= 5) 2 else 1
                             score += (12 * difficulty.scoreMultiplier * mult).roundToInt()
-                            flashColor = palette.emerald
+                            flashColor = palette.success
                             if (combo == 5 || combo == 10) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
                         } else {
                             wrongCount++
@@ -1192,7 +1316,7 @@ fun OperatorRushScreen(
                             flashColor = palette.coral
                             SoundEffectEngine.playWrong()
                         }
-                        puzzle = nextOpPuzzle()
+                        puzzle = nextOpPuzzle(correctCount)
                         puzzleShownAtMs = now
                     }
                 }
@@ -1200,8 +1324,9 @@ fun OperatorRushScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChunkyButton(
                         text = "+",
-                        containerColor = palette.emerald,
-                        lipColor = palette.emeraldDeep,
+                        containerColor = palette.success,
+                        lipColor = palette.successLip,
+                        contentColor = palette.onSuccess,
                         height = 68.dp,
                         testTag = "op_btn_add",
                         onClick = { pickOp(OperationType.ADD) },
@@ -1210,7 +1335,7 @@ fun OperatorRushScreen(
                     ChunkyButton(
                         text = "−",
                         containerColor = palette.sky,
-                        lipColor = palette.skyDeep,
+                        lipColor = palette.lipColorFor(palette.sky),
                         height = 68.dp,
                         testTag = "op_btn_sub",
                         onClick = { pickOp(OperationType.SUB) },
@@ -1221,7 +1346,7 @@ fun OperatorRushScreen(
                     ChunkyButton(
                         text = "×",
                         containerColor = palette.indigo,
-                        lipColor = Color(0xFF3730A3),
+                        lipColor = palette.lipColorFor(palette.indigo),
                         height = 68.dp,
                         testTag = "op_btn_mul",
                         onClick = { pickOp(OperationType.MUL) },
@@ -1230,7 +1355,8 @@ fun OperatorRushScreen(
                     ChunkyButton(
                         text = "÷",
                         containerColor = palette.amber,
-                        lipColor = palette.amberDeep,
+                        lipColor = palette.amberLip,
+                        contentColor = palette.onAmber,
                         height = 68.dp,
                         testTag = "op_btn_div",
                         onClick = { pickOp(OperationType.DIV) },

@@ -293,6 +293,9 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
     fun toggleSound(enabled: Boolean) {
         SoundEffectEngine.enabled = enabled
+        if (enabled) {
+            SoundEffectEngine.playCorrect(3)
+        }
         viewModelScope.launch { repository.updateSoundEnabled(enabled) }
     }
 

@@ -157,6 +157,7 @@ fun MathDropGameScreen(
     var isGameOver by remember(restartKey) { mutableStateOf(false) }
     var summary by remember(restartKey) { mutableStateOf<SessionSummaryResult?>(null) }
     var bannerText by remember(restartKey) { mutableStateOf("Type any block's answer to blast it!") }
+    var lastSpawnOp by remember(restartKey) { mutableStateOf<OperationType?>(null) }
 
     BackHandler {
         if (isGameOver) onExit() else isPaused = !isPaused
@@ -167,16 +168,27 @@ fun MathDropGameScreen(
         val availableLanes = listOf(0, 1, 2).filter { it !in occupiedTop }
         val lane = if (availableLanes.isNotEmpty()) availableLanes.random(rng) else rng.nextInt(3)
         val tier = (1 + solvedCount / 8).coerceAtMost(4)
-        // Use compact operations that fit cleanly inside narrow 1/3-width falling tiles
-        val compactOps = listOf(
-            OperationType.ADD,
-            OperationType.SUB,
-            OperationType.MUL,
-            OperationType.DIV,
-            OperationType.SQUARES
+        // Weighted compact operations that fit cleanly inside 1/3-width tiles; never repeat same op back-to-back
+        val weightedOps = buildList {
+            repeat(3) { add(OperationType.ADD) }
+            repeat(3) { add(OperationType.SUB) }
+            repeat(3) { add(OperationType.MUL) }
+            repeat(2) { add(OperationType.DIV) }
+            add(OperationType.SQUARES)
+            if (difficulty != Difficulty.EASY && tier >= 2) {
+                add(OperationType.PERCENT)
+            }
+        }
+        val opCandidates = weightedOps.filter { it != lastSpawnOp }.ifEmpty { weightedOps }
+        val pickedOp = opCandidates.random(rng)
+        lastSpawnOp = pickedOp
+        val activeAnswers = blocks.map { it.question.correctAnswer }.toSet()
+        val q = generator.nextQuestion(
+            difficulty = difficulty,
+            operationFilter = pickedOp,
+            tier = tier,
+            excludedAnswers = activeAnswers
         )
-        val pickedOp = compactOps.random(rng)
-        val q = generator.nextQuestion(difficulty, pickedOp, tier)
         val baseSpeed = when (difficulty) {
             Difficulty.EASY -> 0.085f
             Difficulty.MEDIUM -> 0.102f
@@ -333,7 +345,7 @@ fun MathDropGameScreen(
 
         if (matchIndex != null) {
             val blasted = blocks.removeAt(matchIndex)
-            val blastColor = if (blasted.isGolden) palette.amber else palette.emerald
+            val blastColor = if (blasted.isGolden) palette.amber else palette.success
             emitExplosion(blasted.lane, blasted.yFraction, blastColor)
             val responseMs = ((elapsedSec - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
             attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
@@ -356,7 +368,7 @@ fun MathDropGameScreen(
                     lane = blasted.lane,
                     yFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
                     text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
-                    color = blastColor,
+                    color = if (blasted.isGolden) palette.amberDeep else palette.successDeep,
                     life = 1f
                 )
             )
@@ -455,16 +467,18 @@ fun MathDropGameScreen(
                 }
             }
 
-            // Falling Playfield Arena (Rich Deep Navy Void + Laser Floor + Floating Popups)
+            // Falling Playfield Arena (Harmonized with active Light/Dark paper theme)
+            val arenaBg = if (palette.isDark) MaterialTheme.colorScheme.surface else palette.subtleSurface
+            val laneDividerColor = if (palette.isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF0A1428),
+                color = arenaBg,
                 border = BorderStroke(
                     width = if (freezeSeconds > 0f) 2.dp else 1.2.dp,
-                    color = if (freezeSeconds > 0f) palette.sky else palette.border.copy(alpha = 0.55f)
+                    color = if (freezeSeconds > 0f) palette.sky else palette.border
                 )
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -475,20 +489,20 @@ fun MathDropGameScreen(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        drawLine(Color.White.copy(alpha = 0.06f), Offset(w / 3f, 0f), Offset(w / 3f, h * 0.89f), 1.5f)
-                        drawLine(Color.White.copy(alpha = 0.06f), Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h * 0.89f), 1.5f)
+                        drawLine(laneDividerColor, Offset(w / 3f, 0f), Offset(w / 3f, h * 0.89f), 1.5f)
+                        drawLine(laneDividerColor, Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h * 0.89f), 1.5f)
 
                         if (freezeSeconds > 0f) {
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    listOf(Color(0xFF38BDF8).copy(alpha = 0.16f), Color.Transparent)
+                                    listOf(palette.sky.copy(alpha = if (palette.isDark) 0.18f else 0.14f), Color.Transparent)
                                 )
                             )
                         }
 
                         drawRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color(0xFFEF4444).copy(alpha = 0.25f)),
+                                colors = listOf(Color.Transparent, palette.coral.copy(alpha = if (palette.isDark) 0.25f else 0.16f)),
                                 startY = h * 0.76f,
                                 endY = h * 0.90f
                             ),
@@ -496,7 +510,7 @@ fun MathDropGameScreen(
                             size = androidx.compose.ui.geometry.Size(w, h * 0.14f)
                         )
                         drawLine(
-                            color = Color(0xFFEF4444),
+                            color = palette.coral,
                             start = Offset(0f, h * 0.89f),
                             end = Offset(w, h * 0.89f),
                             strokeWidth = 4.5f
@@ -515,14 +529,20 @@ fun MathDropGameScreen(
                     blocks.forEach { block ->
                         val isDanger = block.yFraction > 0.64f
                         val tileBg = when {
-                            block.isGolden -> Color(0xFFF59E0B)
-                            isDanger -> Color(0xFFDC2626)
-                            else -> Color(0xFF152645)
+                            block.isGolden -> palette.amber
+                            isDanger -> palette.coral
+                            palette.isDark -> palette.subtleSurface
+                            else -> MaterialTheme.colorScheme.surface
                         }
                         val tileBorder = when {
-                            block.isGolden -> Color(0xFFFDE68A)
-                            isDanger -> Color(0xFFFCA5A5)
-                            else -> Color(0xFF38BDF8).copy(alpha = 0.65f)
+                            block.isGolden -> palette.amberLip
+                            isDanger -> palette.coralLip
+                            else -> palette.emerald.copy(alpha = if (palette.isDark) 0.65f else 0.55f)
+                        }
+                        val tileTextCol = when {
+                            block.isGolden -> palette.onAmber
+                            isDanger -> palette.onCoral
+                            else -> MaterialTheme.colorScheme.onSurface
                         }
                         val yOffset = (fieldH - 58.dp) * block.yFraction.coerceIn(-0.04f, 0.91f)
                         val xOffset = laneW * block.lane + 6.dp
@@ -535,12 +555,12 @@ fun MathDropGameScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = tileBg,
                             border = BorderStroke(1.5.dp, tileBorder),
-                            shadowElevation = 5.dp
+                            shadowElevation = if (palette.isDark) 4.dp else 2.dp
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
                                 Text(
                                     text = block.question.expression,
-                                    color = Color.White,
+                                    color = tileTextCol,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
@@ -592,11 +612,12 @@ fun MathDropGameScreen(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Rounded.AcUnit, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                val freezeFg = palette.contentColorFor(palette.sky)
+                                Icon(Icons.Rounded.AcUnit, null, tint = freezeFg, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     text = "TIME FROZEN",
-                                    color = Color.White,
+                                    color = freezeFg,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)
                                 )
                             }
@@ -628,7 +649,7 @@ fun MathDropGameScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = bannerText,
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
                             )
@@ -638,7 +659,7 @@ fun MathDropGameScreen(
                                 Icon(Icons.Rounded.LocalFireDepartment, null, tint = palette.amber, modifier = Modifier.size(15.dp))
                                 Text(
                                     text = "${combo}×",
-                                    color = palette.amber,
+                                    color = palette.amberDeep,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold

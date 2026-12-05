@@ -139,7 +139,25 @@ fun HomeScreen(
             blue = (rawMascotAccent.blue * 0.58f + 0.42f).coerceIn(0f, 1f),
             alpha = 1f
         )
-    } else rawMascotAccent
+    } else {
+        // Darken vibrant pastel/mint mascot accents so labels stay razor-sharp on Warm Paper & Light surfaces
+        Color(
+            red = (rawMascotAccent.red * 0.60f).coerceIn(0f, 1f),
+            green = (rawMascotAccent.green * 0.60f).coerceIn(0f, 1f),
+            blue = (rawMascotAccent.blue * 0.60f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    }
+    val mascotStageBg = run {
+        val alpha = if (palette.isDark) 0.16f else 0.11f
+        val base = MaterialTheme.colorScheme.surface
+        Color(
+            red = (rawMascotAccent.red * alpha + base.red * (1f - alpha)).coerceIn(0f, 1f),
+            green = (rawMascotAccent.green * alpha + base.green * (1f - alpha)).coerceIn(0f, 1f),
+            blue = (rawMascotAccent.blue * alpha + base.blue * (1f - alpha)).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    }
     val dailyGiftReady = profile.lastMascotGiftDay != todayEpochDay
 
     // Identify weakest operation for 1-tap Smart Drill (falls back to 60s Mixed Warm-Up)
@@ -210,20 +228,21 @@ fun HomeScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 0. INTEGRATED TRAIN HEADER (Greeting + Level + Streak + Coins + Settings)
+            // 0. REFINED TRAIN HEADER (Stacked Greeting + Level Subtitle | Uniform 36dp Status Pills + Gear)
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(top = 4.dp),
+                        .padding(top = 6.dp, bottom = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        modifier = Modifier.weight(1f)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         Text(
                             text = "Hi, ${profile.displayName}",
@@ -233,22 +252,27 @@ fun HomeScreen(
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = palette.emeraldSoft
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
                                 text = "Lv $level",
                                 color = palette.emeraldDeep,
-                                style = MaterialTheme.typography.labelSmall.copy(
+                                style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                 maxLines = 1
+                            )
+                            Text(
+                                text = "· $equippedTitle",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -268,246 +292,226 @@ fun HomeScreen(
                     }
                 }
             }
-            // 1. SIGNATURE INTERACTIVE COMPANION HERO CARD (Main Attraction!)
+
+            // 1. SIGNATURE INTERACTIVE COMPANION HERO CARD (Decluttered, Tactile & Readable)
             item {
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.2.dp, mascotAccent.copy(alpha = if (palette.isDark) 0.38f else 0.25f)),
+                CleanCard(
+                    cornerRadius = 24.dp,
+                    contentPadding = PaddingValues(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        mascotAccent.copy(alpha = if (palette.isDark) 0.16f else 0.10f),
-                                        palette.indigo.copy(alpha = if (palette.isDark) 0.10f else 0.04f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(16.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Interactive Tap Medallion for Active Mascot
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = mascotStageBg,
+                                border = BorderStroke(1.dp, rawMascotAccent.copy(alpha = if (palette.isDark) 0.28f else 0.20f)),
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .testTag("home_mascot_avatar")
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) { triggerCompanionReaction() }
                             ) {
-                                // Interactive Tap Stage for Active Mascot (6 Unique Tricks!)
-                                Box(
-                                    modifier = Modifier
-                                        .size(96.dp)
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(mascotAccent.copy(alpha = if (palette.isDark) 0.16f else 0.12f))
-                                        .testTag("home_mascot_avatar")
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { triggerCompanionReaction() },
-                                    contentAlignment = Alignment.Center
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     MascotAvatar2D(
                                         mascotId = profile.equippedMascotId,
-                                        mood = if (trickNonce > 0) PipMood.CHEER else PipMood.IDLE,
+                                        mood = PipMood.IDLE,
                                         hatId = profile.equippedHatId,
                                         colorId = profile.equippedColorId,
                                         fxId = profile.equippedFxId,
-                                        size = 86.dp,
+                                        size = 80.dp,
                                         trickNonce = trickNonce
                                     )
                                 }
+                            }
 
-                                Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(14.dp))
 
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${activeMascot.name} · $equippedTitle",
-                                        style = MaterialTheme.typography.titleMedium.copy(
+                                        text = activeMascot.name,
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             fontFamily = NunitoFontFamily,
                                             fontWeight = FontWeight.ExtraBold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
-
-                                    // Active Mascot Perk + Bond Level Pill Row
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Spacer(Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = mascotStageBg
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = mascotAccent.copy(alpha = 0.16f)
-                                        ) {
-                                            Text(
-                                                text = activeMascot.perkLabel,
-                                                color = mascotAccent,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 10.5.sp
-                                                ),
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                maxLines = 1
-                                            )
-                                        }
                                         Text(
-                                            text = "Bond Lv $bondLevel",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = activeMascot.perkLabel,
+                                            color = mascotAccent,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 10.5.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                             maxLines = 1
                                         )
                                     }
+                                }
 
-                                    // Clean Dual Progress (Player XP + Companion Bond)
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        LinearProgressIndicator(
-                                            progress = { levelProgress },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50)),
-                                            color = palette.emerald,
-                                            trackColor = palette.subtleSurface,
-                                            strokeCap = StrokeCap.Round
-                                        )
-                                        LinearProgressIndicator(
-                                            progress = { bondProgress },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(4.dp)
-                                                .clip(RoundedCornerShape(50)),
-                                            color = mascotAccent,
-                                            trackColor = palette.subtleSurface,
-                                            strokeCap = StrokeCap.Round
-                                        )
-                                    }
+                                // Clean Single-Track XP Progress (No Material3 trailing stop dots!)
+                                LinearProgressIndicator(
+                                    progress = { levelProgress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    color = palette.emerald,
+                                    trackColor = palette.subtleSurface,
+                                    strokeCap = StrokeCap.Round,
+                                    gapSize = 0.dp,
+                                    drawStopIndicator = {}
+                                )
 
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
                                         text = "${(levelProgress * 100).toInt()}% to Lv ${level + 1}",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "Bond Lv $bondLevel",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = mascotAccent,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        // Soft Integrated Speech Strip (Zero nested box borders)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.subtleSurface.copy(alpha = if (palette.isDark) 0.72f else 0.58f))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(16.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(mascotAccent)
+                            )
+                            AnimatedContent(
+                                targetState = speechLine,
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "speech_anim",
+                                modifier = Modifier.weight(1f)
+                            ) { line ->
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        // Harmonized Action Strip (Warm Gift Pill + Active Accent Drill Pill)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    triggerCompanionReaction()
+                                    onHighFiveMascot()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("companion_high_five_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (dailyGiftReady) palette.amberSoft else palette.subtleSurface
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WavingHand,
+                                        contentDescription = "High-five mascot",
+                                        tint = if (dailyGiftReady) palette.amberDeep else mascotAccent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (dailyGiftReady) "High-Five +25" else "Cheer Buddy",
+                                        color = if (dailyGiftReady) palette.amberDeep else MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         maxLines = 1
                                     )
                                 }
                             }
 
-                            // Living Companion Speech Bubble
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = palette.subtleSurface.copy(alpha = 0.9f),
-                                border = BorderStroke(1.dp, mascotAccent.copy(alpha = if (palette.isDark) 0.24f else 0.16f)),
-                                modifier = Modifier.fillMaxWidth()
+                                onClick = {
+                                    SoundEffectEngine.playTap()
+                                    onStartSmartDrill(smartTargetOp)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .testTag("smart_drill_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.emeraldSoft
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(mascotAccent)
+                                    Icon(
+                                        imageVector = Icons.Rounded.TrackChanges,
+                                        contentDescription = "Smart drill",
+                                        tint = palette.emeraldDeep,
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                    AnimatedContent(
-                                        targetState = speechLine,
-                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                        label = "speech_anim",
-                                        modifier = Modifier.weight(1f)
-                                    ) { line ->
-                                        Text(
-                                            text = line,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Evenly Balanced Companion Action Strip (High-Five + Smart Drill)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Surface(
-                                    onClick = {
-                                        triggerCompanionReaction()
-                                        onHighFiveMascot()
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .testTag("companion_high_five_btn"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (dailyGiftReady) palette.amberSoft else palette.subtleSurface,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (dailyGiftReady) palette.amber.copy(alpha = 0.55f) else palette.border
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (smartTargetOp == OperationType.MIXED) "60s Warm-Up"
+                                        else "Fix: ${smartTargetOp.label}",
+                                        color = palette.emeraldDeep,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(horizontal = 10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.WavingHand,
-                                            contentDescription = "High-five mascot",
-                                            tint = if (dailyGiftReady) palette.amber else mascotAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (dailyGiftReady) "High-Five +25" else "Cheer Buddy",
-                                            color = if (dailyGiftReady) palette.amberDeep else MaterialTheme.colorScheme.onSurface,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    onClick = {
-                                        SoundEffectEngine.playTap()
-                                        onStartSmartDrill(smartTargetOp)
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .testTag("smart_drill_button"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = palette.skySoft,
-                                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.35f))
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(horizontal = 10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.TrackChanges,
-                                            contentDescription = "Smart drill",
-                                            tint = palette.sky,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (smartTargetOp == OperationType.MIXED) "60s Warm-Up"
-                                            else "Fix: ${smartTargetOp.label}",
-                                            color = palette.skyDeep,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -535,7 +539,7 @@ fun HomeScreen(
 
             // 2. SPEED SPRINT LAUNCHER CARD
             item {
-                CleanCard(contentPadding = PaddingValues(16.dp)) {
+                CleanCard(cornerRadius = 24.dp, contentPadding = PaddingValues(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -550,13 +554,13 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.subtleSurface
+                            shape = RoundedCornerShape(9.dp),
+                            color = palette.emeraldSoft
                         ) {
                             Text(
                                 text = "Adaptive",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.emeraldDeep,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
@@ -591,7 +595,7 @@ fun HomeScreen(
                         }
                     )
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(11.dp))
 
                     // Crisp Scrollable 10-Operation Strip (Mix, +, −, ×, ÷, x², %, √³, ?=, 2-Step)
                     LazyRow(
@@ -606,10 +610,11 @@ fun HomeScreen(
                                     onSelectOperation(op)
                                 },
                                 modifier = Modifier
-                                    .height(38.dp)
+                                    .height(36.dp)
                                     .testTag("op_${op.name.lowercase()}"),
-                                shape = RoundedCornerShape(11.dp),
-                                color = if (selected) palette.emerald else palette.subtleSurface
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) palette.emerald else MaterialTheme.colorScheme.background,
+                                border = if (selected) null else BorderStroke(1.dp, palette.border.copy(alpha = 0.65f))
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -617,7 +622,7 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = op.symbol,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                             fontSize = if (op.symbol.length >= 3) 12.sp else 14.sp
@@ -635,7 +640,7 @@ fun HomeScreen(
                     ChunkyButton(
                         text = "Start ${quickConfig.durationSeconds / 60} min ${quickConfig.difficulty.label}$opTag",
                         leadingIcon = Icons.Rounded.PlayArrow,
-                        height = 50.dp,
+                        height = 52.dp,
                         onClick = {
                             SoundEffectEngine.playTap()
                             onStartSpeedDrill()
@@ -657,7 +662,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_exam_dojo_card"),
-                            borderColor = palette.indigo.copy(alpha = 0.30f),
+                            borderColor = palette.border,
                             contentPadding = PaddingValues(15.dp),
                             onClick = {
                                 SoundEffectEngine.playTap()
@@ -683,10 +688,10 @@ fun HomeScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Surface(shape = RoundedCornerShape(8.dp), color = palette.indigoSoft) {
+                                Surface(shape = RoundedCornerShape(8.dp), color = palette.subtleSurface) {
                                     Text(
                                         text = "$completedLessonCount/$totalLessonCount",
-                                        color = palette.indigoDeep,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -704,7 +709,7 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "8 Exam tricks",
+                                text = "$totalLessonCount Exam tricks",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -716,7 +721,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_custom_lab_card"),
-                            borderColor = palette.sky.copy(alpha = 0.32f),
+                            borderColor = palette.border,
                             contentPadding = PaddingValues(15.dp),
                             onClick = {
                                 SoundEffectEngine.playTap()
@@ -732,20 +737,20 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(palette.skySoft),
+                                        .background(palette.emeraldSoft),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Rounded.Tune,
                                         contentDescription = null,
-                                        tint = palette.sky,
+                                        tint = palette.emeraldDeep,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Surface(shape = RoundedCornerShape(8.dp), color = palette.skySoft) {
+                                Surface(shape = RoundedCornerShape(8.dp), color = palette.subtleSurface) {
                                     Text(
                                         text = "LAB",
-                                        color = palette.skyDeep,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -780,7 +785,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("start_survival_card"),
-                        borderColor = palette.coral.copy(alpha = 0.25f),
+                        borderColor = palette.border,
                         contentPadding = PaddingValues(15.dp),
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -848,7 +853,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("start_daily_challenge_card"),
-                        borderColor = palette.amber.copy(alpha = 0.30f),
+                        borderColor = palette.border,
                         contentPadding = PaddingValues(15.dp),
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -1034,14 +1039,14 @@ fun HomeScreen(
                                             mission.claimed -> Icon(
                                                 Icons.Rounded.CheckCircle,
                                                 contentDescription = "Goal claimed",
-                                                tint = palette.emerald,
+                                                tint = palette.success,
                                                 modifier = Modifier.size(26.dp)
                                             )
                                             completed -> ChunkyButton(
                                                 text = "Claim",
                                                 containerColor = palette.amber,
-                                                lipColor = palette.amberDeep,
-                                                contentColor = Color.White,
+                                                lipColor = palette.amberLip,
+                                                contentColor = palette.onAmber,
                                                 height = 38.dp,
                                                 onClick = {
                                                     SoundEffectEngine.playVictory()
