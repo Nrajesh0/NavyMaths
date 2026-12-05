@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +27,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,16 +57,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.SoundEffectEngine
 import com.example.data.local.QuestProgressEntity
 import com.example.data.model.ChapterChest
 import com.example.data.model.GameCatalog
 import com.example.data.model.QuestNode
 import com.example.data.model.QuestRuleType
-import com.example.audio.SoundEffectEngine
+import com.example.ui.components.AnimatedQuestChest
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.components.QuestChestOpeningOverlay
+import com.example.ui.components.QuestChestState
 import com.example.ui.components.SettingsGearButton
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
@@ -89,6 +95,8 @@ fun QuestMapScreen(
     val totalStars = questProgress.values.sumOf { it.starsEarned }
     val maxStars = nodes.size * 3
     var selectedNode by remember { mutableStateOf<QuestNode?>(null) }
+    var openingChest by remember { mutableStateOf<Triple<ChapterChest, Color, Color>?>(null) }
+    val lockedChestShakes = remember { mutableStateMapOf<String, Int>() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -441,11 +449,44 @@ fun QuestMapScreen(
                                 .sumOf { questProgress[it.id]?.starsEarned ?: 0 }
                             val claimed = claimedChestIds.contains(chest.chestId)
                             val ready = !claimed && chStars >= chest.requiredStars
+                            val chestState = when {
+                                claimed -> QuestChestState.CLAIMED
+                                ready -> QuestChestState.READY
+                                else -> QuestChestState.LOCKED
+                            }
+                            val shakeNonce = lockedChestShakes[chest.chestId] ?: 0
+                            val starProgress by animateFloatAsState(
+                                targetValue = (chStars.toFloat() / chest.requiredStars.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                animationSpec = tween(durationMillis = 480),
+                                label = "chest_star_progress_${chest.chestId}"
+                            )
+                            val handleOpenChest = {
+                                onClaimChest(chest)
+                                openingChest = Triple(chest, chapterFill, chapterDeep)
+                            }
 
                             CleanCard(
-                                borderColor = if (ready) palette.amber else palette.border,
+                                borderColor = when {
+                                    ready -> palette.amber
+                                    claimed -> palette.emerald.copy(alpha = 0.55f)
+                                    else -> palette.border
+                                },
                                 contentPadding = PaddingValues(14.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("quest_chest_card_${chest.chestId}")
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        enabled = !claimed
+                                    ) {
+                                        if (ready) {
+                                            handleOpenChest()
+                                        } else {
+                                            SoundEffectEngine.playTap()
+                                            lockedChestShakes[chest.chestId] = shakeNonce + 1
+                                        }
+                                    }
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -456,56 +497,141 @@ fun QuestMapScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (ready || claimed) palette.amberSoft else palette.subtleSurface,
-                                            modifier = Modifier.size(46.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(
+                                                    when {
+                                                        ready -> palette.amberSoft
+                                                        claimed -> palette.emeraldSoft
+                                                        else -> palette.subtleSurface
+                                                    }
+                                                ),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = if (claimed) Icons.Rounded.CheckCircle else Icons.Rounded.CardGiftcard,
-                                                    contentDescription = "Chapter treasure chest",
-                                                    tint = if (claimed) palette.emerald else if (ready) palette.amber else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
+                                            AnimatedQuestChest(
+                                                state = chestState,
+                                                accentColor = chapterFill,
+                                                accentDeep = chapterDeep,
+                                                shakeNonce = shakeNonce,
+                                                size = 58.dp
+                                            )
                                         }
                                         Spacer(Modifier.width(12.dp))
-                                        Column {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = chest.chapterName,
-                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
+                                            Spacer(Modifier.height(2.dp))
                                             Text(
-                                                text = "+${chest.rewardCoins} coins · +${chest.rewardXp} XP · Need ${chest.requiredStars}★ ($chStars/${chest.requiredStars})",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                text = "+${chest.rewardCoins} coins · +${chest.rewardXp} XP",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = if (ready) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            Spacer(Modifier.height(6.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(6.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(palette.subtleSurface)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxHeight()
+                                                            .fillMaxWidth(starProgress)
+                                                            .clip(RoundedCornerShape(50))
+                                                            .background(
+                                                                when {
+                                                                    claimed -> palette.emerald
+                                                                    ready -> palette.amber
+                                                                    else -> chapterFill
+                                                                }
+                                                            )
+                                                    )
+                                                }
+                                                Text(
+                                                    text = if (claimed) "Claimed" else "$chStars/${chest.requiredStars}★",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = when {
+                                                        claimed -> palette.emeraldDeep
+                                                        ready -> palette.amberDeep
+                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     when {
-                                        claimed -> Text(
-                                            text = "Opened",
-                                            color = palette.emeraldDeep,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                                        )
+                                        claimed -> Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = palette.emeraldSoft
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.CheckCircle,
+                                                    contentDescription = "Opened chest",
+                                                    tint = palette.emerald,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = "Opened",
+                                                    color = palette.emeraldDeep,
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                                )
+                                            }
+                                        }
                                         ready -> ChunkyButton(
                                             text = "Open",
                                             containerColor = palette.amber,
                                             lipColor = palette.amberDeep,
-                                            height = 38.dp,
+                                            height = 42.dp,
                                             testTag = "open_${chest.chestId}",
-                                            onClick = { onClaimChest(chest) },
-                                            modifier = Modifier.width(80.dp)
+                                            onClick = handleOpenChest,
+                                            modifier = Modifier.width(84.dp)
                                         )
-                                        else -> Icon(
-                                            Icons.Rounded.Lock,
-                                            contentDescription = "Locked chest",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        else -> Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = palette.subtleSurface
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Lock,
+                                                    contentDescription = "Locked chest",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = "${chest.requiredStars}★",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -513,6 +639,16 @@ fun QuestMapScreen(
                     }
                 }
             }
+        }
+
+        val activeOpening = openingChest
+        if (activeOpening != null) {
+            QuestChestOpeningOverlay(
+                chest = activeOpening.first,
+                accentColor = activeOpening.second,
+                accentDeep = activeOpening.third,
+                onDismiss = { openingChest = null }
+            )
         }
     }
 

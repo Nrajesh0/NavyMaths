@@ -127,9 +127,7 @@ data class MascotDefinition(
     val perkLabel: String,
     val costCoins: Int,
     val defaultColorHex: Long,
-    val accentHex: Long,
-    val isTrial: Boolean = false,
-    val styleTag: String = ""
+    val accentHex: Long
 )
 
 enum class RewardCategory(val label: String) {

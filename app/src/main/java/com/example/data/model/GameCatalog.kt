@@ -64,43 +64,6 @@ object GameCatalog {
             costCoins = 4200,
             defaultColorHex = 0xFFFF7EB6,
             accentHex = 0xFFEC4899
-        ),
-        // 3 Experimental Trial Mascots — Evil Archfiend, Chibi Storm-Jade Dragon, and Celestial 5-Tailed Kitsune Spirit
-        MascotDefinition(
-            id = "mascot_nyx",
-            name = "Nyx",
-            speciesLabel = "Hellfire Archfiend",
-            personality = "Charismatic crimson-cloaked archfiend with bone-carved skull mask, articulated bat wings, and barbed tail",
-            perkLabel = "+20% Surge XP",
-            costCoins = 0,
-            defaultColorHex = 0xFF1A092B,
-            accentHex = 0xFFF43F5E,
-            isTrial = true,
-            styleTag = "Hollow Ink · Evil"
-        ),
-        MascotDefinition(
-            id = "mascot_shen",
-            name = "Shen",
-            speciesLabel = "Storm-Jade Wyrmling",
-            personality = "Regal cel-shaded storm dragon with emerald scales, golden ventral armor plates, and a live thunder orb",
-            perkLabel = "+20% Precision Bonus",
-            costCoins = 0,
-            defaultColorHex = 0xFF0D9488,
-            accentHex = 0xFFEAB308,
-            isTrial = true,
-            styleTag = "Cel-Anime · Dragon"
-        ),
-        MascotDefinition(
-            id = "mascot_kuro",
-            name = "Aether",
-            speciesLabel = "Astral Nine-Tail",
-            personality = "Celestial spirit kitsune with five billowing starlight-nebula tails, Okami flame markings, and astral prism",
-            perkLabel = "+15% Bot Duel Coins",
-            costCoins = 0,
-            defaultColorHex = 0xFF312E81,
-            accentHex = 0xFF38BDF8,
-            isTrial = true,
-            styleTag = "Okami Brush · Myth"
         )
     )
 
@@ -352,9 +315,6 @@ object GameCatalog {
         RewardItem("hat_pebble_chef", "Yuzu Onsen Towel", "Capy Exclusive · Warm spa towel & yuzu orange", RewardCategory.HAT, 750, 0xFFD97706, "chef", exclusiveMascotId = "mascot_pebble"),
         RewardItem("hat_bloop_tiara", "Pixel Crown", "Byte Exclusive · 8-bit golden arcade crown", RewardCategory.HAT, 950, 0xFF0891B2, "tiara", exclusiveMascotId = "mascot_bloop"),
         RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 1600, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
-        RewardItem("hat_nyx_eclipse", "Abyssal Thorn Crown", "Nyx Trial Signature · Cursed obsidian crown & blood eclipse", RewardCategory.HAT, 0, 0xFFF43F5E, "eclipse", exclusiveMascotId = "mascot_nyx"),
-        RewardItem("hat_shen_celestial", "Imperial Cloud Halo", "Shen Trial Signature · Auspicious golden cloud & jade pearl", RewardCategory.HAT, 0, 0xFFEAB308, "celestial", exclusiveMascotId = "mascot_shen"),
-        RewardItem("hat_kuro_kitsune", "Astral Seraph Diadem", "Aether Trial Signature · Winged golden starlight crest", RewardCategory.HAT, 0, 0xFF38BDF8, "kitsune", exclusiveMascotId = "mascot_kuro"),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),
@@ -366,7 +326,7 @@ object GameCatalog {
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
-        RewardItem("color_sky", "Cloud Sky", "Signature Potato cerulean blue coat", RewardCategory.COLOR, 0, 0xFF38BDF8, "sky"),
+        RewardItem("color_sky", "Cloud Sky", "Cool cerulean sky studio finish", RewardCategory.COLOR, 0, 0xFF38BDF8, "sky"),
         RewardItem("color_peach", "Warm Peach", "Sunny apricot pastel coat", RewardCategory.COLOR, 320, 0xFFFB923C, "peach"),
         RewardItem("color_lavender", "Soft Lilac", "Dreamy modern lavender coat", RewardCategory.COLOR, 520, 0xFFA78BFA, "lavender"),
         RewardItem("color_gold", "Championship Gold", "Precious warm honey-gold finish", RewardCategory.COLOR, 980, 0xFFFBBF24, "gold"),

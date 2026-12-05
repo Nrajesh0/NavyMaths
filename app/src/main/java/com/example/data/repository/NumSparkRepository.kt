@@ -82,6 +82,14 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val existing = dao.getProfileOnce()
         if (existing == null) {
             dao.upsertProfile(UserProfileEntity())
+        } else {
+            val removedMascots = setOf("mascot_nyx", "mascot_shen", "mascot_kuro")
+            val removedHats = setOf("hat_nyx_eclipse", "hat_shen_celestial", "hat_kuro_kitsune")
+            val cleanMascot = if (existing.equippedMascotId in removedMascots) "mascot_pip" else existing.equippedMascotId
+            val cleanHat = if (existing.equippedHatId in removedHats) "hat_none" else existing.equippedHatId
+            if (cleanMascot != existing.equippedMascotId || cleanHat != existing.equippedHatId) {
+                dao.upsertProfile(existing.copy(equippedMascotId = cleanMascot, equippedHatId = cleanHat))
+            }
         }
         listOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none").forEach {
             dao.insertUnlockedReward(UnlockedRewardEntity(it))
@@ -236,12 +244,6 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
             "mascot_astro" -> {
-                xpEarned = (xpEarned * 1.20).roundToInt()
-                coinsEarned = (coinsEarned * 1.20).roundToInt()
-            }
-            "mascot_kuro" -> if (mode == GameMode.BOT_DUEL) coinsEarned = (coinsEarned * 1.15).roundToInt()
-            "mascot_nyx" -> if (mode == GameMode.SURVIVAL) xpEarned = (xpEarned * 1.20).roundToInt()
-            "mascot_shen" -> if (accuracy >= 90) {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
