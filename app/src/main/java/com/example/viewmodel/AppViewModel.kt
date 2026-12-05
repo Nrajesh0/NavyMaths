@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DailyMissionEntity
+import com.example.data.local.ModeRecordSummary
 import com.example.data.local.OperationStatEntity
 import com.example.data.local.QuestProgressEntity
 import com.example.data.local.SessionHistoryEntity
@@ -48,6 +49,12 @@ data class UnlockCelebrationEvent(
 
 class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
+    val loadedProfile: StateFlow<UserProfileEntity?> = repository.profile.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
     val profile: StateFlow<UserProfileEntity> = repository.profile.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -60,6 +67,18 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         initialValue = emptyList()
     )
 
+    val modeRecords: StateFlow<Map<String, ModeRecordSummary>> = repository.modeRecords.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyMap()
+    )
+
+    val beatenBotNames: StateFlow<Set<String>> = repository.beatenBotNames.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptySet()
+    )
+
     val questProgress: StateFlow<Map<String, QuestProgressEntity>> = repository.questProgress.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -69,7 +88,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     val unlockedRewardIds: StateFlow<Set<String>> = repository.unlockedRewardIds.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = setOf("mascot_pip", "title_spark", "hat_none", "color_default", "fx_none")
+        initialValue = setOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none")
     )
 
     val claimedChestIds: StateFlow<Set<String>> = repository.claimedChestIds.stateIn(
@@ -110,6 +129,12 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
     private val _unlockEvent = MutableStateFlow<UnlockCelebrationEvent?>(null)
     val unlockEvent: StateFlow<UnlockCelebrationEvent?> = _unlockEvent.asStateFlow()
+
+    private val _showStreakBannerThisSession = MutableStateFlow(true)
+    val showStreakBannerThisSession: StateFlow<Boolean> = _showStreakBannerThisSession.asStateFlow()
+
+    private val _showAppTour = MutableStateFlow(false)
+    val showAppTour: StateFlow<Boolean> = _showAppTour.asStateFlow()
 
     val todayEpochDay: Long get() = repository.currentEpochDay()
 
@@ -234,13 +259,13 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
     fun buyPrestigeStar() {
         viewModelScope.launch {
-            val (ok, msg) = repository.buyPrestigeStar()
+            val (ok, msg, newStars) = repository.buyPrestigeStar()
             if (ok) {
                 SoundEffectEngine.playUnlockFanfare()
                 val p = profile.value
                 _unlockEvent.value = UnlockCelebrationEvent(
-                    id = "prestige_star_${p.prestigeStars + 1}",
-                    title = "Mastery Star ★${p.prestigeStars + 1}",
+                    id = "prestige_star_${newStars}_${System.currentTimeMillis()}",
+                    title = "Mastery Star ★$newStars",
                     subtitle = "Permanent Prestige Badge & +60 Companion Bond",
                     rarityLabel = "PRESTIGE MILESTONE",
                     perkLabel = "Displayed on Your Profile",
@@ -292,6 +317,18 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         }
     }
 
+    fun dismissStreakBanner() {
+        _showStreakBannerThisSession.value = false
+    }
+
+    fun startAppTour() {
+        _showAppTour.value = true
+    }
+
+    fun dismissAppTour() {
+        _showAppTour.value = false
+    }
+
     fun redeemCode(code: String) {
         viewModelScope.launch {
             val msg = repository.redeemCode(code)
@@ -300,23 +337,21 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 val p = profile.value
                 _unlockEvent.value = UnlockCelebrationEvent(
                     id = "redeem_${code.trim().uppercase()}_${System.currentTimeMillis()}",
-                    title = "POTATO Activated!",
-                    subtitle = "Max vault coins, every companion, studio gear & all quest chapters unlocked!",
-                    rarityLabel = "SECRET CODE UNLOCKED",
-                    perkLabel = "Full Access Sandbox Ready",
+                    title = "99,999 Coins",
+                    subtitle = "Code ${code.trim().uppercase()} redeemed",
+                    rarityLabel = "COIN DROP",
+                    perkLabel = null,
                     mascotId = p.equippedMascotId,
-                    hatId = "hat_crown",
+                    hatId = p.equippedHatId,
                     colorId = p.equippedColorId,
-                    fxId = "fx_aurora",
-                    accentHex = 0xFFF59E0B,
+                    fxId = p.equippedFxId,
+                    accentHex = 0xFF38BDF8,
                     isMascot = false,
-                    ctaLabel = "Let's Explore!",
-                    customNote = "Tap your buddy to celebrate — everything in NavyMaths is now unlocked!",
-                    highlightBadges = listOf("99,999 Coins", "6 Mascots", "All Gear", "All Quests")
+                    ctaLabel = "Awesome!"
                 )
             } else {
                 SoundEffectEngine.playTap()
-                _toastMessage.value = "Invalid code. Try again!"
+                _toastMessage.value = "Invalid code."
             }
         }
     }
@@ -324,7 +359,109 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     fun updateDisplayName(name: String) {
         viewModelScope.launch {
             repository.updateDisplayName(name)
-            _toastMessage.value = "Updated name!"
+            _toastMessage.value = "Name updated"
+        }
+    }
+
+    fun completeOnboarding(
+        displayName: String,
+        dailyGoalMinutes: Int,
+        recommendedDifficulty: Difficulty,
+        reminderEnabled: Boolean,
+        reminderHour: Int,
+        reminderMinute: Int
+    ) {
+        _quickConfig.value = _quickConfig.value.copy(difficulty = recommendedDifficulty)
+        viewModelScope.launch {
+            val firstTime = repository.completeOnboarding(
+                displayName = displayName,
+                dailyGoalMinutes = dailyGoalMinutes,
+                reminderEnabled = reminderEnabled,
+                reminderHour = reminderHour,
+                reminderMinute = reminderMinute
+            )
+            if (firstTime) {
+                SoundEffectEngine.playUnlockFanfare()
+                _showAppTour.value = true
+            } else {
+                SoundEffectEngine.playVictory()
+            }
+        }
+    }
+
+    fun replayGuidedTour() {
+        viewModelScope.launch {
+            repository.resetOnboardingForReplay()
+        }
+    }
+
+    fun updateDailyGoalMinutes(minutes: Int) {
+        viewModelScope.launch {
+            repository.updateDailyGoalMinutes(minutes)
+            _toastMessage.value = "Goal set to $minutes min/day"
+        }
+    }
+
+    fun updateReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            repository.updateReminderSettings(enabled, hour, minute)
+        }
+    }
+
+    fun claimDailyMilestoneChest(tier: Int, title: String, rewardCoins: Int, rewardXp: Int) {
+        viewModelScope.launch {
+            val ok = repository.claimDailyMilestoneChest(tier, rewardCoins, rewardXp)
+            if (ok) {
+                SoundEffectEngine.playChestOpen()
+                val p = profile.value
+                _unlockEvent.value = UnlockCelebrationEvent(
+                    id = "daily_chest_${todayEpochDay}_$tier",
+                    title = title,
+                    subtitle = "+$rewardCoins Coins · +$rewardXp XP",
+                    rarityLabel = "DAILY CHEST",
+                    perkLabel = "+12 Bond XP",
+                    mascotId = p.equippedMascotId,
+                    hatId = p.equippedHatId,
+                    colorId = p.equippedColorId,
+                    fxId = p.equippedFxId,
+                    accentHex = if (tier == 3) 0xFFF59E0B else 0xFF38BDF8,
+                    isMascot = false,
+                    ctaLabel = "Collect"
+                )
+            }
+        }
+    }
+
+    fun markSplitDuelPlayed() {
+        viewModelScope.launch {
+            repository.markDailyWorkoutStep(4)
+        }
+    }
+
+    fun completeExamLesson(lessonId: String, lessonTitle: String, rewardCoins: Int, rewardXp: Int) {
+        viewModelScope.launch {
+            val firstTime = repository.completeExamLesson(lessonId, rewardCoins, rewardXp)
+            if (firstTime) {
+                SoundEffectEngine.playUnlockFanfare()
+                val p = profile.value
+                _unlockEvent.value = UnlockCelebrationEvent(
+                    id = "dojo_$lessonId",
+                    title = lessonTitle,
+                    subtitle = "+$rewardCoins Coins · +$rewardXp XP",
+                    rarityLabel = "TRICK MASTERED",
+                    perkLabel = null,
+                    mascotId = p.equippedMascotId,
+                    hatId = p.equippedHatId,
+                    colorId = p.equippedColorId,
+                    fxId = p.equippedFxId,
+                    accentHex = 0xFF0EA5E9,
+                    isMascot = false,
+                    ctaLabel = "Done"
+                )
+            } else {
+                SoundEffectEngine.playVictory()
+                _toastMessage.value = "+15 Coins · +20 XP"
+            }
         }
     }
 

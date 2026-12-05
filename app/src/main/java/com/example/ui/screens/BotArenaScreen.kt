@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.SessionHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.BotOpponent
@@ -46,12 +50,16 @@ import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
 import java.util.Locale
+
+@OptIn(ExperimentalLayoutApi::class)
 
 @Composable
 fun BotArenaScreen(
     profile: UserProfileEntity,
     recentSessions: List<SessionHistoryEntity>,
+    beatenBotNames: Set<String>,
     todayEpochDay: Long,
     onChallengeBot: (BotOpponent) -> Unit,
     onBack: () -> Unit,
@@ -80,6 +88,14 @@ fun BotArenaScreen(
         palette.indigo,
         palette.amber,
         palette.coral,
+        palette.amberDeep
+    )
+    val botTextColors = listOf(
+        palette.emeraldDeep,
+        palette.skyDeep,
+        palette.indigoDeep,
+        palette.amberDeep,
+        palette.coralDeep,
         palette.amberDeep
     )
 
@@ -154,7 +170,7 @@ fun BotArenaScreen(
                             ) {
                                 Text(
                                     text = rankTitle,
-                                    color = palette.indigo,
+                                    color = palette.indigoDeep,
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -195,71 +211,120 @@ fun BotArenaScreen(
 
             itemsIndexed(GameCatalog.bots, key = { _, b -> b.id }) { idx, bot ->
                 val accent = botColors[idx % botColors.size]
-                val beaten = botMatches.any { it.botName == bot.name && it.wonBotMatch }
+                val textAccent = botTextColors[idx % botTextColors.size]
+                val beaten = beatenBotNames.contains(bot.name)
                 val dailyClaimed = beatenTodayIds.contains(bot.id)
                 val repeatCoins = (bot.rewardCoins * 0.25).toInt().coerceAtLeast(10)
 
-                CleanCard(contentPadding = PaddingValues(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BotAvatar2D(
-                            accentColor = accent,
-                            variantIndex = idx,
-                            size = 56.dp
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                CleanCard(contentPadding = PaddingValues(15.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BotAvatar2D(
+                                accentColor = accent,
+                                variantIndex = idx,
+                                size = 54.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = bot.name,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = NunitoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = accent.copy(alpha = if (palette.isDark) 0.22f else 0.13f)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(
-                                        text = bot.playStyle.badge,
-                                        color = if (palette.isDark) Color.White else accent,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = accent.copy(alpha = if (palette.isDark) 0.22f else 0.13f)
+                                    ) {
+                                        Text(
+                                            text = bot.playStyle.badge,
+                                            color = if (palette.isDark) Color.White else textAccent,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.5.sp
+                                            ),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = palette.subtleSurface
+                                    ) {
+                                        Text(
+                                            text = "ELO ${bot.elo}",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.5.sp
+                                            ),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "ELO ${bot.elo} · ${bot.difficulty.label} · ${String.format(Locale.US, "~%.1fs/q", bot.avgSecondsPerQuestion)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = if (!dailyClaimed) {
-                                    "+${bot.rewardCoins} daily bounty · ${bot.durationSeconds}s"
-                                } else {
-                                    "Daily claimed · +$repeatCoins repeat · ${if (beaten) "Beaten" else ""}"
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (!dailyClaimed) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
+                            Spacer(Modifier.width(10.dp))
+                            ChunkyButton(
+                                text = "Duel",
+                                containerColor = palette.emerald,
+                                lipColor = palette.accentLip,
+                                contentColor = Color.White,
+                                height = 40.dp,
+                                onClick = { onChallengeBot(bot) },
+                                testTag = "challenge_bot_${bot.id}",
+                                modifier = Modifier.width(78.dp)
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
-                        ChunkyButton(
-                            text = "Duel",
-                            containerColor = palette.emerald,
-                            lipColor = palette.emeraldDeep,
-                            contentColor = Color.White,
-                            height = 40.dp,
-                            onClick = { onChallengeBot(bot) },
-                            testTag = "challenge_bot_${bot.id}",
-                            modifier = Modifier.width(84.dp)
-                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${bot.difficulty.label} · ${String.format(Locale.US, "~%.1fs/q", bot.avgSecondsPerQuestion)} · ${bot.durationSeconds}s",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (!dailyClaimed) {
+                                    val suffix = if (beaten) " · Beaten" else ""
+                                    "+${bot.rewardCoins} daily$suffix"
+                                } else {
+                                    val suffix = if (beaten) " · Beaten" else ""
+                                    "+$repeatCoins repeat$suffix"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (!dailyClaimed) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }

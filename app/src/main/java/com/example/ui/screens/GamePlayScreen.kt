@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.HorizontalDivider
@@ -75,7 +76,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import com.example.util.ShareResultHelper
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -860,6 +863,7 @@ private fun SessionSummaryView(
     onDone: () -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val context = LocalContext.current
     val isVictory = when (summary.mode) {
         GameMode.QUEST -> summary.questCleared
         GameMode.BOT_DUEL -> summary.wonBotMatch
@@ -983,7 +987,7 @@ private fun SessionSummaryView(
                         }
                         Text("vs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(summary.botName, style = MaterialTheme.typography.labelMedium, color = palette.indigo)
+                            Text(summary.botName, style = MaterialTheme.typography.labelMedium, color = palette.indigoDeep)
                             Text(
                                 "${summary.botScore}",
                                 style = MaterialTheme.typography.headlineLarge.copy(fontFamily = JetBrainsMonoFontFamily),
@@ -1000,7 +1004,7 @@ private fun SessionSummaryView(
                     }
                     Text(
                         text = "Arena ELO $sign${summary.eloDelta}$bountySuffix",
-                        color = if (summary.eloDelta >= 0) palette.emeraldDeep else palette.coral,
+                        color = if (summary.eloDelta >= 0) palette.emeraldDeep else palette.coralDeep,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
@@ -1024,7 +1028,7 @@ private fun SessionSummaryView(
                 SummaryCardMetric(
                     "Speed",
                     String.format(Locale.US, "%.1f QPM", summary.qpm),
-                    palette.indigo,
+                    palette.indigoDeep,
                     Modifier.weight(1f)
                 )
                 SummaryCardMetric(
@@ -1148,7 +1152,7 @@ private fun SessionSummaryView(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.SemiBold
                                         ),
-                                        color = palette.coral
+                                        color = palette.coralDeep
                                     )
                                 }
                             }
@@ -1170,13 +1174,39 @@ private fun SessionSummaryView(
 
             Spacer(Modifier.height(22.dp))
 
-            ChunkyButton(
-                text = "Play Again",
-                leadingIcon = Icons.Rounded.Refresh,
-                onClick = onPlayAgain,
-                testTag = "summary_play_again",
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ChunkyButton(
+                    text = "Play Again",
+                    leadingIcon = Icons.Rounded.Refresh,
+                    onClick = onPlayAgain,
+                    testTag = "summary_play_again",
+                    modifier = Modifier.weight(1f)
+                )
+                ChunkyButton(
+                    text = "Share",
+                    leadingIcon = Icons.Rounded.Share,
+                    containerColor = palette.sky,
+                    lipColor = palette.skyDeep,
+                    onClick = {
+                        ShareResultHelper.shareScoreCard(
+                            context = context,
+                            modeLabel = summary.mode.label,
+                            score = summary.score,
+                            accuracyPercent = summary.accuracyPercent,
+                            solvedCount = summary.correctCount,
+                            qpm = summary.qpm,
+                            maxCombo = summary.maxCombo,
+                            medalLabel = summary.dailyChallengeMedal?.let { "$it Medal" }
+                                ?: summary.botName?.let { if (summary.wonBotMatch) "Beat $it" else "vs $it" }
+                        )
+                    },
+                    testTag = "summary_share_button",
+                    modifier = Modifier.weight(0.68f)
+                )
+            }
             Spacer(Modifier.height(10.dp))
             ChunkyButton(
                 text = "Done",

@@ -24,6 +24,12 @@ interface NumSparkDao {
     @Query("SELECT * FROM session_history ORDER BY timestampMillis DESC LIMIT 60")
     fun observeRecentSessions(): Flow<List<SessionHistoryEntity>>
 
+    @Query("SELECT mode, MAX(score) as bestScore, COUNT(*) as runCount, MAX(maxCombo) as bestCombo, MAX(accuracyPercent) as bestAccuracy, MAX(qpm) as bestQpm FROM session_history GROUP BY mode")
+    fun observeModeRecords(): Flow<List<ModeRecordSummary>>
+
+    @Query("SELECT DISTINCT botName FROM session_history WHERE wonBotMatch = 1 AND botName IS NOT NULL")
+    fun observeBeatenBotNames(): Flow<List<String>>
+
     @Query("SELECT epochDay, SUM(totalAnswered) as totalSolved FROM session_history WHERE epochDay >= :sinceEpochDay GROUP BY epochDay")
     fun observeDailyActivitySince(sinceEpochDay: Long): Flow<List<DailyActivityCount>>
 
@@ -39,14 +45,17 @@ interface NumSparkDao {
     @Query("SELECT * FROM unlocked_rewards")
     fun observeUnlockedRewards(): Flow<List<UnlockedRewardEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM unlocked_rewards WHERE rewardId = :rewardId)")
+    suspend fun isRewardUnlocked(rewardId: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertUnlockedReward(reward: UnlockedRewardEntity)
+    suspend fun insertUnlockedReward(reward: UnlockedRewardEntity): Long
 
     @Query("SELECT * FROM claimed_chests")
     fun observeClaimedChests(): Flow<List<ClaimedChestEntity>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertClaimedChest(chest: ClaimedChestEntity)
+    suspend fun insertClaimedChest(chest: ClaimedChestEntity): Long
 
     @Query("SELECT * FROM daily_missions WHERE epochDay = :periodId AND periodType = :periodType ORDER BY missionKey ASC")
     fun observeMissions(periodId: Long, periodType: String): Flow<List<DailyMissionEntity>>

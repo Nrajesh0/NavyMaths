@@ -1,15 +1,12 @@
 package com.example.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Explore
@@ -32,17 +29,14 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,42 +47,32 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.example.R
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.Difficulty
+import com.example.data.model.ExamTricksCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.OperationType
 import com.example.data.repository.NumSparkRepository
-import com.example.ui.components.CoinsChip
-import com.example.ui.components.StreakChip
+import com.example.ui.components.GuidedAppTourOverlay
 import com.example.ui.components.UnlockCelebrationOverlay
 import com.example.ui.screens.BotArenaScreen
+import com.example.ui.screens.CustomDrillLabScreen
+import com.example.ui.screens.ExamDojoScreen
 import com.example.ui.screens.GamePlayScreen
 import com.example.ui.screens.GamesHubScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MathDropGameScreen
+import com.example.ui.screens.OnboardingTourScreen
 import com.example.ui.screens.OperatorRushScreen
 import com.example.ui.screens.QuestMapScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplitDuelGameScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.TargetMatrixScreen
 import com.example.ui.screens.TrueFalseBlitzScreen
 import com.example.ui.screens.VaultProfileScreen
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NumSparkTheme
-import com.example.ui.theme.NunitoFontFamily
 import com.example.ui.theme.SurfaceThemePreset
 import com.example.viewmodel.AppViewModel
 import com.example.viewmodel.GameSessionViewModel
@@ -101,6 +85,9 @@ private const val ROUTE_VAULT = "vault"
 
 private const val ROUTE_BOT_ARENA = "sub/bot_arena"
 private const val ROUTE_SETTINGS = "sub/settings"
+private const val ROUTE_EXAM_DOJO = "sub/exam_dojo"
+private const val ROUTE_CUSTOM_LAB = "sub/custom_lab"
+private const val ROUTE_SPLIT_DUEL = "arcade/split_duel"
 private const val ROUTE_GAME_DROP = "arcade/drop/{difficulty}"
 private const val ROUTE_GAME_TF = "arcade/tf/{difficulty}"
 private const val ROUTE_GAME_MATRIX = "arcade/matrix/{difficulty}"
@@ -128,8 +115,11 @@ fun NumSparkApp(
     onDarkThemeChanged: (Boolean) -> Unit = {}
 ) {
     val appViewModel: AppViewModel = viewModel(factory = AppViewModel.Factory(repository))
+    val loadedProfile by appViewModel.loadedProfile.collectAsStateWithLifecycle()
     val profile by appViewModel.profile.collectAsStateWithLifecycle()
     val recentSessions by appViewModel.recentSessions.collectAsStateWithLifecycle()
+    val modeRecords by appViewModel.modeRecords.collectAsStateWithLifecycle()
+    val beatenBotNames by appViewModel.beatenBotNames.collectAsStateWithLifecycle()
     val questProgress by appViewModel.questProgress.collectAsStateWithLifecycle()
     val unlockedRewards by appViewModel.unlockedRewardIds.collectAsStateWithLifecycle()
     val claimedChests by appViewModel.claimedChestIds.collectAsStateWithLifecycle()
@@ -140,6 +130,8 @@ fun NumSparkApp(
     val quickConfig by appViewModel.quickConfig.collectAsStateWithLifecycle()
     val toastMessage by appViewModel.toastMessage.collectAsStateWithLifecycle()
     val unlockEvent by appViewModel.unlockEvent.collectAsStateWithLifecycle()
+    val showStreakBanner by appViewModel.showStreakBannerThisSession.collectAsStateWithLifecycle()
+    val showAppTour by appViewModel.showAppTour.collectAsStateWithLifecycle()
 
     val activeSurfacePreset = SurfaceThemePreset.fromId(
         id = profile.surfaceThemeId,
@@ -154,10 +146,8 @@ fun NumSparkApp(
         SoundEffectEngine.enabled = profile.soundEnabled
     }
 
-    val bestScoreByMode = remember(recentSessions) {
-        recentSessions.groupBy { it.mode }.mapValues { (_, list) ->
-            list.maxOfOrNull { it.score } ?: 0
-        }
+    val bestScoreByMode = remember(modeRecords) {
+        modeRecords.mapValues { (_, summary) -> summary.bestScore }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -193,7 +183,15 @@ fun NumSparkApp(
             )
         }
 
+        val openSettings: () -> Unit = {
+            SoundEffectEngine.playTap()
+            navController.navigate(ROUTE_SETTINGS)
+        }
+
         fun navigateTab(route: String) {
+            if (route != ROUTE_HOME) {
+                appViewModel.dismissStreakBanner()
+            }
             navController.navigate(route) {
                 popUpTo(navController.graph.findStartDestination().id) {
                     saveState = true
@@ -211,18 +209,6 @@ fun NumSparkApp(
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    if (!isFullScreenRoute) {
-                        MinimalTopBar(
-                            streak = profile.currentStreak,
-                            coins = profile.sparkCoins,
-                            onOpenSettings = {
-                                SoundEffectEngine.playTap()
-                                navController.navigate(ROUTE_SETTINGS)
-                            }
-                        )
-                    }
-                },
                 bottomBar = {
                     if (!isFullScreenRoute && !useRail) {
                         Column {
@@ -294,13 +280,23 @@ fun NumSparkApp(
                         modifier = Modifier.weight(1f)
                     ) {
                         composable(ROUTE_HOME) {
+                            val completedLessons = remember(profile.completedLessonIds) {
+                                ExamTricksCatalog.parseCompletedIds(profile.completedLessonIds).size
+                            }
                             HomeScreen(
                                 profile = profile,
                                 quickConfig = quickConfig,
                                 dailyMissions = dailyMissions,
                                 weeklyMissions = weeklyMissions,
                                 operationStats = operationStats,
+                                heatmapActivity = heatmapActivity,
+                                claimedChestIds = claimedChests,
+                                completedLessonCount = completedLessons,
+                                totalLessonCount = ExamTricksCatalog.lessons.size,
                                 todayEpochDay = appViewModel.todayEpochDay,
+                                showStreakPulse = showStreakBanner && !showAppTour && (loadedProfile?.onboardingCompleted == true),
+                                onDismissStreakPulse = appViewModel::dismissStreakBanner,
+                                onOpenSettings = openSettings,
                                 onSelectDifficulty = appViewModel::selectDifficulty,
                                 onSelectDuration = appViewModel::selectDuration,
                                 onSelectOperation = appViewModel::selectOperation,
@@ -336,8 +332,30 @@ fun NumSparkApp(
                                         operation = targetOp
                                     )
                                 },
+                                onOpenExamDojo = { navController.navigate(ROUTE_EXAM_DOJO) },
+                                onOpenCustomLab = { navController.navigate(ROUTE_CUSTOM_LAB) },
+                                onOpenGamesTab = { navigateTab(ROUTE_GAMES) },
+                                onClaimDailyChest = appViewModel::claimDailyMilestoneChest,
                                 onHighFiveMascot = appViewModel::highFiveMascot,
                                 onClaimMission = appViewModel::claimMission
+                            )
+                        }
+
+                        composable(ROUTE_EXAM_DOJO) {
+                            ExamDojoScreen(
+                                profile = profile,
+                                onCompleteLesson = appViewModel::completeExamLesson,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_CUSTOM_LAB) {
+                            CustomDrillLabScreen(
+                                profile = profile,
+                                onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
+                                onRecordSession = appViewModel::recordArcadeSession,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -358,19 +376,30 @@ fun NumSparkApp(
                                         paramId = node.id
                                     )
                                 },
-                                onClaimChest = appViewModel::claimChapterChest
+                                onClaimChest = appViewModel::claimChapterChest,
+                                onOpenSettings = openSettings
                             )
                         }
 
                         composable(ROUTE_GAMES) {
                             GamesHubScreen(
                                 profile = profile,
-                                recentSessions = recentSessions,
+                                modeRecords = modeRecords,
                                 onOpenBotArena = { navController.navigate(ROUTE_BOT_ARENA) },
                                 onLaunchMathDrop = { diff -> navController.navigate("arcade/drop/${diff.name}") },
                                 onLaunchTrueFalse = { diff -> navController.navigate("arcade/tf/${diff.name}") },
                                 onLaunchTargetMatrix = { diff -> navController.navigate("arcade/matrix/${diff.name}") },
-                                onLaunchOperatorRush = { diff -> navController.navigate("arcade/operator/${diff.name}") }
+                                onLaunchOperatorRush = { diff -> navController.navigate("arcade/operator/${diff.name}") },
+                                onLaunchSplitDuel = { navController.navigate(ROUTE_SPLIT_DUEL) },
+                                onOpenSettings = openSettings
+                            )
+                        }
+
+                        composable(ROUTE_SPLIT_DUEL) {
+                            SplitDuelGameScreen(
+                                hapticsEnabled = profile.hapticsEnabled,
+                                onMatchComplete = appViewModel::markSplitDuelPlayed,
+                                onExit = { navController.popBackStack() }
                             )
                         }
 
@@ -378,6 +407,7 @@ fun NumSparkApp(
                             BotArenaScreen(
                                 profile = profile,
                                 recentSessions = recentSessions,
+                                beatenBotNames = beatenBotNames,
                                 todayEpochDay = appViewModel.todayEpochDay,
                                 onChallengeBot = { bot ->
                                     launchGame(
@@ -488,6 +518,7 @@ fun NumSparkApp(
                             StatsScreen(
                                 profile = profile,
                                 recentSessions = recentSessions,
+                                modeRecords = modeRecords,
                                 operationStats = operationStats,
                                 heatmapActivity = heatmapActivity,
                                 todayEpochDay = appViewModel.todayEpochDay,
@@ -498,7 +529,8 @@ fun NumSparkApp(
                                         durationSeconds = 60,
                                         operation = targetOp
                                     )
-                                }
+                                },
+                                onOpenSettings = openSettings
                             )
                         }
 
@@ -510,7 +542,8 @@ fun NumSparkApp(
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
                                 onBuyStreakFreeze = appViewModel::buyStreakFreeze,
                                 onBuyPrestigeStar = appViewModel::buyPrestigeStar,
-                                onUpdateDisplayName = appViewModel::updateDisplayName
+                                onUpdateDisplayName = appViewModel::updateDisplayName,
+                                onOpenSettings = openSettings
                             )
                         }
 
@@ -522,6 +555,16 @@ fun NumSparkApp(
                                 onToggleAutoSubmit = appViewModel::toggleAutoSubmit,
                                 onToggleSound = appViewModel::toggleSound,
                                 onToggleHaptics = appViewModel::toggleHaptics,
+                                onUpdateDailyGoalMinutes = appViewModel::updateDailyGoalMinutes,
+                                onUpdateReminderSettings = appViewModel::updateReminderSettings,
+                                onStartAppTour = {
+                                    navController.popBackStack()
+                                    appViewModel.startAppTour()
+                                },
+                                onReplayGuidedTour = {
+                                    navController.popBackStack()
+                                    appViewModel.replayGuidedTour()
+                                },
                                 onRedeemCode = appViewModel::redeemCode,
                                 onBack = { navController.popBackStack() }
                             )
@@ -594,80 +637,29 @@ fun NumSparkApp(
                 }
             }
 
+            // Full-Screen Modern Mascot-Guided Onboarding Tour (shown only after Room emits profile)
+            val currentLoaded = loadedProfile
+            if (currentLoaded != null && !currentLoaded.onboardingCompleted) {
+                OnboardingTourScreen(
+                    profile = currentLoaded,
+                    onComplete = appViewModel::completeOnboarding
+                )
+            }
+
+            // Live 5-tab Mascot Walkthrough Overlay
+            GuidedAppTourOverlay(
+                visible = showAppTour,
+                profile = profile,
+                onNavigateTab = ::navigateTab,
+                onFinish = appViewModel::dismissAppTour
+            )
+
             // Full-Screen Celebratory Unlock Showcase Overlay (Sunburst + Confetti + Fanfare)
             UnlockCelebrationOverlay(
                 event = unlockEvent,
                 hapticsEnabled = profile.hapticsEnabled,
                 onDismiss = appViewModel::dismissUnlockEvent
             )
-        }
-    }
-}
-
-@Composable
-private fun MinimalTopBar(
-    streak: Int,
-    coins: Int,
-    onOpenSettings: () -> Unit
-) {
-    val palette = LocalNumSparkPalette.current
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.navymaths_brand_mark),
-                    contentDescription = "NavyMaths logo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                )
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    text = "NavyMaths",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = NunitoFontFamily,
-                        fontWeight = FontWeight.ExtraBold
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                StreakChip(streak = streak)
-                CoinsChip(coins = coins)
-                Surface(
-                    onClick = onOpenSettings,
-                    shape = CircleShape,
-                    color = palette.subtleSurface,
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier
-                        .size(38.dp)
-                        .testTag("open_settings_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Settings",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
         }
     }
 }

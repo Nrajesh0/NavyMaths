@@ -4,9 +4,13 @@ import java.util.Calendar
 
 /**
  * Offline personality-driven companion voice engine.
- * Gives each of the 6 mascots natural, contextual, AI-like greetings, ambient thoughts,
- * outfit reactions, and playful replies without ever instructing users to tap
- * or narrating animation names.
+ * Each of the 6 mascots speaks with an unmistakable temperament and style:
+ * - Pip (Spark Fox): Hyper, kinetic speedster
+ * - Mochi (Cloud Bunny): Warm, dreamy cheerleader
+ * - Kibo (Scholar Owl): Dry, analytical tactician
+ * - Capy (Chill Capybara): Unbothered, lo-fi yuzu-onsen legend with maximum cozy aura
+ * - Byte (8-Bit Bot): Chaotic retro arcade gamer
+ * - Lumi (Starlight Axolotl): Neon bioluminescent axolotl with effortless main-character energy
  */
 object CompanionVoice {
 
@@ -14,7 +18,7 @@ object CompanionVoice {
         in 5..11 -> "Morning"
         in 12..16 -> "Hey"
         in 17..21 -> "Evening"
-        else -> "Hey night owl"
+        else -> "Late night"
     }
 
     fun homeGreeting(
@@ -26,41 +30,46 @@ object CompanionVoice {
     ): String {
         val greet = timeOfDayGreeting(hour)
         val firstName = userName.trim().ifEmpty { "friend" }
-        val streakLine = when {
-            streak >= 7 -> "$greet, $firstName! $streak days straight — your brain's basically turbo-charged."
-            streak >= 2 -> "$greet, $firstName! $streak-day streak going strong. Ready for a quick warm-up?"
-            totalSolved == 0 -> "$greet, $firstName! Ready to see how fast our brains can go?"
-            else -> null
+        if (streak >= 5 && totalSolved % 3 == 0) {
+            return when (mascotId) {
+                "mascot_mochi" -> "$streak days together, $firstName! Soft & steady!"
+                "mascot_kibo" -> "$streak-day cadence, $firstName. Statistically rare."
+                "mascot_pebble" -> "$streak days locked in, $firstName. Zero stress, all aura."
+                "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
+                "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
+                else -> "$streak-day streak, $firstName! Feet barely touching the ground!"
+            }
         }
-        if (streakLine != null && (totalSolved % 2 == 0)) return streakLine
 
         return when (mascotId) {
             "mascot_mochi" -> when (hour) {
-                in 5..11 -> "Good morning, $firstName! Wanna wake up with a cozy sprint?"
-                in 22..23, in 0..4 -> "Still up, $firstName? Let's do one chill round together."
-                else -> "Hiii $firstName! Missed you — ready to chase a combo?"
+                in 5..11 -> "Soft morning, $firstName~ Ready for a cozy round?"
+                in 22..23, in 0..4 -> "Midnight clouds, $firstName. One gentle sprint?"
+                else -> "Hiii $firstName! I saved us a lucky streak!"
             }
             "mascot_kibo" -> when (hour) {
-                in 5..11 -> "Morning, $firstName. Quiet mind, crisp numbers — let's begin."
-                in 17..23, in 0..4 -> "Evening, $firstName. Prime hours for razor-sharp mental math."
-                else -> "Hey $firstName. Your mental tempo looks sharp today."
+                in 5..11 -> "$greet, $firstName. Sharp mind, zero wasted taps."
+                in 22..23, in 0..4 -> "Late hours suit clear logic, $firstName."
+                else -> "$greet, $firstName. Let's tighten reaction time."
             }
             "mascot_pebble" -> when (hour) {
-                in 5..11 -> "Morning, $firstName! Grab something cozy and let's roll."
-                else -> "Yo $firstName! Good to see you — one quick round?"
+                in 5..11 -> "Morning soak, $firstName. Sip some tea, tap some math."
+                in 22..23, in 0..4 -> "Late night lo-fi vibes, $firstName. Keep it chill."
+                else -> "Yo $firstName. Yuzu balanced, brain unbothered."
             }
             "mascot_bloop" -> when (hour) {
-                in 5..11 -> "Blub morning, $firstName! Brain bubbles are fully charged!"
-                else -> "Hiii $firstName! Wanna splash through some fast math?"
+                in 5..11 -> "BOOTING UP!! MORNING ${firstName.uppercase()}!"
+                in 22..23, in 0..4 -> "LATE NIGHT ARCADE GRIND, ${firstName.uppercase()}!"
+                else -> "PLAYER 1 READY!! LET'S SHRED THIS CLOCK!"
             }
             "mascot_astro" -> when (hour) {
-                in 20..23, in 0..4 -> "Good evening, $firstName. The stars are lined up for a PB."
-                else -> "Hey $firstName! Ready to bend spacetime with speed?"
+                in 20..23, in 0..4 -> "Neon glow hours, $firstName! Let's cook a new PB~"
+                else -> "Heyyy $firstName! Gills glowing, brain flowing!"
             }
             else -> when (hour) {
-                in 5..11 -> "Morning, $firstName! My whiskers say today's a personal best."
-                in 22..23, in 0..4 -> "Late-night math session, $firstName? I'm wide awake!"
-                else -> "Hey $firstName! Ready to crush a few numbers?"
+                in 5..11 -> "Up already, $firstName?! Let's race the sunrise!"
+                in 22..23, in 0..4 -> "Still awake, $firstName? Quick blitz before sleep!"
+                else -> "C'mon $firstName! That clock isn't gonna beat itself!"
             }
         }
     }
@@ -72,13 +81,13 @@ object CompanionVoice {
     ): String {
         val firstName = userName.trim().ifEmpty { "friend" }
         return when (mascotId) {
-            "mascot_mochi" -> "Hiii $firstName! Picking out something cute today?"
-            "mascot_kibo" -> "Hey $firstName. Looking for a sharper look?"
-            "mascot_pebble" -> "Yo $firstName! What vibe are we going with today?"
-            "mascot_bloop" -> "Hi $firstName! Ooh, are we trying on new styles?"
-            "mascot_astro" -> "Hey $firstName! Ready for a cosmic glow-up?"
-            else -> if (hour in 5..11) "Morning, $firstName! Feeling a fresh look today?"
-            else "Hey $firstName! Switching up our style today?"
+            "mascot_mochi" -> "Yay, wardrobe time, $firstName! Pastel mood today?"
+            "mascot_kibo" -> "Select precision gear, $firstName."
+            "mascot_pebble" -> "Cozy fit check, $firstName. Don't knock the yuzu off."
+            "mascot_bloop" -> "CHARACTER SELECT!! PICK MY SKIN, ${firstName.uppercase()}!"
+            "mascot_astro" -> "Glow-up check, $firstName! Let's pick an iconic look~"
+            else -> if (hour in 5..11) "Morning makeover, $firstName! Make me look fast!"
+            else "Ooh, gear swap! Pick something electric, $firstName!"
         }
     }
 
@@ -92,101 +101,85 @@ object CompanionVoice {
         val pool = if (inStudio) {
             when (mascotId) {
                 "mascot_mochi" -> listOf(
-                    "Wait… do I look good in pastel or gold?",
-                    "Hehe, I love hanging out here with you, $firstName.",
-                    "A new aura would make our combos feel extra sparkly!",
-                    "Wonder who else is waiting to join our squad…",
-                    "You've got great taste, honestly."
+                    "Do fluffy ears go with everything?",
+                    "Cloud colors feel extra lucky today~",
+                    "Thanks for hanging out, $firstName.",
+                    "Sparkles + pastel = peak vibes!"
                 )
                 "mascot_kibo" -> listOf(
-                    "Style and precision go hand in hand.",
-                    "Take your time, $firstName. Every detail counts.",
-                    "Mental check: 16²? …256. Just keeping sharp.",
-                    "A clean look helps keep the mind calm.",
-                    "Ready whenever you want to head back to training."
+                    "29² = 841. Mental recall intact.",
+                    "Form follows clarity.",
+                    "Take your measure, $firstName.",
+                    "A clean aesthetic lowers cognitive drag."
                 )
                 "mascot_pebble" -> listOf(
-                    "Anything cozy gets a 10/10 from me.",
-                    "No rush, $firstName — I'm just vibing.",
-                    "Honestly, a beanie makes every math problem easier.",
-                    "Feels nice taking a breather between sprints.",
-                    "You think we'll hit a new streak today?"
+                    "Head empty, yuzu balanced, math solved.",
+                    "100% cozy aura, 0% panic.",
+                    "A warm towel adds +10 chill.",
+                    "We're just vibing at the top, $firstName."
                 )
                 "mascot_bloop" -> listOf(
-                    "Ooh, shiny things!! My favorite!",
-                    "Blub… what if we match our aura to the theme?",
-                    "Hi again, $firstName! Still thinking about 25 × 25.",
-                    "Everything looks cooler with sparkles, right?",
-                    "I'm ready to show off a new look in Arcade!"
+                    "ZERO ANTI-ALIASING!! PURE PIXELS!!",
+                    "8-BIT DRIP INCREASES FPS BY +40%!",
+                    "HEY $firstName, GOT ANY COINS FOR SKINS?",
+                    "SCANLINES LOOKING EXTRA CRISPY!"
                 )
                 "mascot_astro" -> listOf(
-                    "Cosmic elegance never goes out of style.",
-                    "Every constellation has its own aura, $firstName.",
-                    "Quick thought: 49² is just 2401. Clean, right?",
-                    "We look unstoppable already.",
-                    "Whenever you're ready, the arena awaits."
+                    "Bioluminescence hits different in dark mode~",
+                    "47² = 2209. Effortless.",
+                    "Wait, this color combo is actually iconic, $firstName!",
+                    "Bubble check: immaculate."
                 )
                 else -> listOf(
-                    "Hey $firstName, think I can pull off a crown?",
-                    "Quick check — 18 × 5? …90! Still got it.",
-                    "I kinda love just hanging out here with you.",
-                    "New gear always gives +100 confidence.",
-                    "Ready to test our luck in a sprint soon?"
+                    "Wait — does a visor make me 10% faster?",
+                    "18 × 5 = 90! Bet I said it first!",
+                    "Okay okay, less dressing, more sprinting!",
+                    "Lightning bolt stays crisp, $firstName!"
                 )
             }
         } else {
             when (mascotId) {
                 "mascot_mochi" -> listOf(
-                    "Psst, $firstName — quick warm-up: what's 14 + 29?",
-                    "I've got a good feeling about our next round!",
-                    "Even a 1-minute sprint keeps your reflexes glowing.",
-                    "Hey! Remember: calm breath, fast fingers.",
-                    "Let's snag a few coins together today!"
+                    "Tiny breath in, crisp tap out~",
+                    "Even 60 seconds blooms a streak!",
+                    "You've got soft-speed magic, $firstName.",
+                    "Ready whenever your thumbs are!"
                 )
                 "mascot_kibo" -> listOf(
-                    "Quick mental check: 25 × 12 = 300. Effortless.",
-                    "Add left-to-right — tens first, ones second.",
-                    "Consistency beats speed alone. You're building both.",
-                    "Ready for a clean 95%+ accuracy run, $firstName?",
-                    "Numbers feel lighter once you spot the pattern."
+                    "19 × 21 = 400 − 1 = 399. Instant.",
+                    "Compute left-to-right; carry less.",
+                    "Aim for 96% accuracy first. Speed follows.",
+                    "Observe the last digit before multiplying."
                 )
                 "mascot_pebble" -> listOf(
-                    "One cozy sprint and we're already ahead of yesterday.",
-                    "Hey $firstName, no pressure — just smooth rhythm.",
-                    "Half the secret is trusting your first instinct!",
-                    "Wanna sneak in a quick Arcade game too?",
-                    "Proud of you for showing up today."
+                    "Slow is smooth, smooth is 35 QPM.",
+                    "No sweat, $firstName. Just tap what feels right.",
+                    "Split big sums in half and keep floating.",
+                    "Unbothered. Moisturized. Crushing mental math."
                 )
                 "mascot_bloop" -> listOf(
-                    "Ooh! Quick riddle: 15²? …225! Blub!",
-                    "I'm hyped — pick any mode and I'm right beside you!",
-                    "Fever Mode feels SO good once a streak kicks in.",
-                    "Hey $firstName! Bet we beat your last score.",
-                    "Math Drop is calling our name later!"
+                    "NO LAG DETECTED!! LET'S SPEEDRUN!",
+                    "625 / 25 = 25!! CRIT HIT!",
+                    "SMASH THAT FEVER BAR TO 100%!",
+                    "INSERT FOCUS -> OUTPUT HIGH SCORE!"
                 )
                 "mascot_astro" -> listOf(
-                    "Mental spark: 48² → (25−2)00 + 4 = 2304.",
-                    "Every fast answer rewires your intuition, $firstName.",
-                    "Shall we push into Expert territory today?",
-                    "Focus locked. Let's make the clock blink first.",
-                    "A 5-streak ignites pure momentum."
+                    "48² = 2304! We didn't even blink~",
+                    "Catch the wave and let the combos stack, $firstName!",
+                    "Every tricky number has a shortcut hiding inside.",
+                    "Your brain is literally glowing right now!"
                 )
                 else -> listOf(
-                    "Quick spark, $firstName: 17 × 4? Bet you nailed 68!",
-                    "I'm warmed up whenever you are!",
-                    "Left-to-right addition feels like a cheat code.",
-                    "One 2-minute sprint and your brain's in flow state.",
-                    "Let's see how high we can push that streak today!"
+                    "17 × 4 = 68! Boom! Your turn!",
+                    "Warm-up? Who needs a warm-up, GO!",
+                    "Left-to-right addition shaves half a second!",
+                    "Tap fast, trust the first flash!"
                 )
             }
         }
         return pool[Math.floorMod(seed, pool.size)]
     }
 
-    /**
-     * Playful first-person reply when the user discovers interacting with the mascot.
-     * Never narrates the animation name and never asks the user to tap.
-     */
     fun playfulReply(
         mascotId: String,
         userName: String,
@@ -195,52 +188,40 @@ object CompanionVoice {
         val firstName = userName.trim().ifEmpty { "friend" }
         val pool = when (mascotId) {
             "mascot_mochi" -> listOf(
-                "Hehe, hey $firstName! That tickles!",
-                "Hi hi!! You caught me daydreaming about combos!",
-                "Aww, you're the best, $firstName!",
-                "Wait—are we doing a sprint right now? I'm ready!",
-                "Sending you maximum lucky math vibes!",
-                "Okay, now I'm officially hyped!"
+                "Eep! That tickles, $firstName~",
+                "Sending marshmallow luck!",
+                "You make math feel cozy!",
+                "10/10 head-pat!"
             )
             "mascot_kibo" -> listOf(
-                "Aha! Sharp reflexes, $firstName.",
-                "Hey! Just running a quick calculation in my head.",
-                "You've got great energy today.",
-                "Ready when you are — let's outpace the clock.",
-                "Hoo—that caught me off guard! I like it.",
-                "Focus is at 100%. Let's go!"
+                "Hoo. Reflexes verified, $firstName.",
+                "Maintain composure.",
+                "Noted. Ready for timed drills.",
+                "Focus remains unbroken."
             )
             "mascot_pebble" -> listOf(
-                "Haha, hey $firstName! High-five!",
-                "Whoa, careful — I'm full of cozy energy!",
-                "You always know how to hype me up.",
-                "Alright alright, I'm awake! Let's crush a round!",
-                "Best team on the planet right here.",
-                "Hehe, feeling unstoppable now!"
+                "Boop accepted. Yuzu didn't even wobble.",
+                "Peak chill achieved, $firstName.",
+                "*happy capybara ear wiggle*",
+                "Zero thoughts, only dubs."
             )
             "mascot_bloop" -> listOf(
-                "Blub!! Hey $firstName, that tickled!",
-                "Wooo! Instant speed boost activated!",
-                "Hi!! Did someone say math party?!",
-                "Hehe, you're fun to hang out with!",
-                "Splash! My brain is 1000% ready!",
-                "Ooh, I'm buzzing with energy now!"
+                "BLEEP-BLOOP!! TURBO BOOST!!",
+                "BUTTON MASHING DETECTED!!",
+                "9999 COMBO ENERGY!!",
+                "OVERCLOCKED AND READY!!"
             )
             "mascot_astro" -> listOf(
-                "Haha, greetings $firstName! Cosmic energy received.",
-                "Whoa—stardust everywhere! I'm fired up!",
-                "You've got serious grandmaster aura today.",
-                "Ready to break a record together?",
-                "My sensors say you're about to go on a tear!",
-                "That's the spark! Let's launch!"
+                "Bloop~ gills at full neon!",
+                "Stoppp, you're making me glow brighter, $firstName!",
+                "Certified main-character boop!",
+                "Let's go make the leaderboard sparkle!"
             )
             else -> listOf(
-                "Hey $firstName! Hehe, that tickles!",
-                "Oh! Hi there — ready to race the clock?",
-                "Whoa, energy check passed! Let's go!",
-                "You're kinda unstoppable today, you know that?",
-                "Wait—bet you can't beat your best streak right now!",
-                "Haha, okay I'm officially hyped!"
+                "Whoa!! Fast reflexes, $firstName!",
+                "Tag! You're it — race you to 30 QPM!",
+                "ZAP! Full battery!",
+                "Can't catch me!"
             )
         }
         return pool[Math.floorMod((nonce - 1).coerceAtLeast(0), pool.size)]
@@ -251,34 +232,46 @@ object CompanionVoice {
         itemName: String,
         nonce: Int
     ): String {
-        val lines = listOf(
-            "Ooh, $itemName feels SO fresh!",
-            "Okay wait — I actually love $itemName on me!",
-            "$itemName? You've got elite taste.",
-            "New look, new personal best. Let's go!",
-            "Feeling extra sharp in $itemName!"
-        )
         return when (mascotId) {
+            "mascot_mochi" -> listOf(
+                "Ooh, $itemName feels so soft and pretty!",
+                "Yay!! Look how cute $itemName is!",
+                "Best studio styling ever~"
+            )[Math.floorMod(nonce, 3)]
             "mascot_kibo" -> listOf(
-                "$itemName — clean, sharp, refined.",
-                "An excellent choice. $itemName suits me well.",
-                "Wearing $itemName with quiet confidence."
+                "$itemName — austere and practical.",
+                "Optimal fit. Proceed.",
+                "Clean silhouette."
+            )[Math.floorMod(nonce, 3)]
+            "mascot_pebble" -> listOf(
+                "$itemName is pure cozy aura.",
+                "Maximum chill unlocked.",
+                "Looks effortless."
+            )[Math.floorMod(nonce, 3)]
+            "mascot_bloop" -> listOf(
+                "EQUIPPED [$itemName]!! +50 SWAG STATS!",
+                "PIXEL LOADOUT UPDATED!!",
+                "S-TIER GEAR EQUIPPED!!"
             )[Math.floorMod(nonce, 3)]
             "mascot_astro" -> listOf(
-                "$itemName radiates pure cosmic style.",
-                "Stellar choice — $itemName feels legendary.",
-                "The universe approves of $itemName."
+                "$itemName is literally iconic~",
+                "Wait, $itemName goes crazy with my gills!",
+                "10/10 glow-up!"
             )[Math.floorMod(nonce, 3)]
-            else -> lines[Math.floorMod(nonce, lines.size)]
+            else -> listOf(
+                "$itemName looks FAST!",
+                "Whoa, $itemName gives me sprint energy!",
+                "New gear, new personal best!"
+            )[Math.floorMod(nonce, 3)]
         }
     }
 
     fun unlockWelcomeLine(mascotId: String): String = when (mascotId) {
-        "mascot_mochi" -> "\"Hiii! Can't wait to cheer on your combos!\""
-        "mascot_kibo" -> "\"Pleasure to meet you. Let's sharpen our speed.\""
-        "mascot_pebble" -> "\"Hey! Ready to build an epic streak together?\""
-        "mascot_bloop" -> "\"Blub hi!! Let's make waves in every mode!\""
-        "mascot_astro" -> "\"Greetings! Ready to reach cosmic speed?\""
-        else -> "\"Hey! Ready to crush some numbers together?\""
+        "mascot_mochi" -> "\"Let's float through every combo!\""
+        "mascot_kibo" -> "\"Precision precedes velocity.\""
+        "mascot_pebble" -> "\"Zero stress. Yuzu balanced. Let's roll.\""
+        "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
+        "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
+        else -> "\"Clock's ticking — let's fly!\""
     }
 }

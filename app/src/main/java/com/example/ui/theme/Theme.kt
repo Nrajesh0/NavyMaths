@@ -229,7 +229,7 @@ enum class AccentColorPreset(
 
     companion object {
         fun fromId(id: String): AccentColorPreset {
-            return entries.firstOrNull { it.id == id } ?: EMERALD
+            return entries.firstOrNull { it.id == id } ?: CYAN
         }
     }
 }
@@ -293,7 +293,7 @@ val NumSparkShapes = Shapes(
 @Composable
 fun NumSparkTheme(
     surfaceThemeId: String = SurfaceThemePreset.DARK_AMOLED.id,
-    accentColorId: String = AccentColorPreset.EMERALD.id,
+    accentColorId: String = AccentColorPreset.CYAN.id,
     darkThemeFallback: Boolean = true,
     content: @Composable () -> Unit
 ) {

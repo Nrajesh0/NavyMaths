@@ -148,7 +148,7 @@ fun GamePauseOverlay(
                                 Text("CURRENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     text = "$score",
-                                    color = palette.emerald,
+                                    color = palette.emeraldDeep,
                                     style = MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold
@@ -159,7 +159,7 @@ fun GamePauseOverlay(
                                 Text("HIGH SCORE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     text = "${maxOf(score, highScore)}",
-                                    color = palette.amber,
+                                    color = palette.amberDeep,
                                     style = MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold
@@ -230,7 +230,7 @@ fun GamePauseOverlay(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = if (hapticsEnabled) "Haptics On" else "Off",
-                                    color = if (hapticsEnabled) palette.indigo else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (hapticsEnabled) palette.indigoDeep else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -294,9 +294,9 @@ fun GamePauseOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                Icon(Icons.Rounded.Close, null, tint = palette.coral, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Close, null, tint = palette.coralDeep, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Quit", color = palette.coral, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                Text("Quit", color = palette.coralDeep, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -318,7 +318,7 @@ fun PausePillButton(
             onClick()
         },
         modifier = modifier
-            .size(44.dp)
+            .size(48.dp)
             .testTag("game_pause_button"),
         shape = CircleShape,
         color = palette.subtleSurface,

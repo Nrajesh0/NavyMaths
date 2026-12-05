@@ -90,6 +90,7 @@ class GameSessionViewModel(
     private var timerJob: Job? = null
     private var botJob: Job? = null
     private var survivalJob: Job? = null
+    private var tierBannerJob: Job? = null
     private var questionShownAtMs: Long = System.currentTimeMillis()
     private val attemptRecords = mutableListOf<OperationAttemptRecord>()
     private val missedReviews = mutableListOf<MissedQuestionReview>()
@@ -214,7 +215,14 @@ class GameSessionViewModel(
     }
 
     fun toggleAutoSubmitInSession() {
-        _uiState.update { it.copy(autoSubmitEnabled = !it.autoSubmitEnabled) }
+        val nextEnabled = !_uiState.value.autoSubmitEnabled
+        _uiState.update { it.copy(autoSubmitEnabled = nextEnabled) }
+        if (nextEnabled) {
+            val s = _uiState.value
+            if (!s.isFinished && !s.isPaused && s.typedInput == s.currentQuestion.correctAnswer.toString()) {
+                handleAnswerEvaluation(isCorrect = true)
+            }
+        }
     }
 
     fun onDigitPressed(digit: String) {
@@ -262,6 +270,7 @@ class GameSessionViewModel(
 
     private fun handleAnswerEvaluation(isCorrect: Boolean, timedOut: Boolean = false) {
         val state = _uiState.value
+        if (state.isFinished) return
         val now = System.currentTimeMillis()
         val responseMs = (now - questionShownAtMs).coerceAtLeast(150L)
         val allowReview = state.mode != GameMode.DAILY_CHALLENGE
@@ -339,7 +348,8 @@ class GameSessionViewModel(
             }
 
             if (leveledUpTier) {
-                viewModelScope.launch {
+                tierBannerJob?.cancel()
+                tierBannerJob = viewModelScope.launch {
                     delay(1700)
                     _uiState.update { s -> s.copy(tierUpBannerText = null) }
                 }
@@ -459,9 +469,13 @@ class GameSessionViewModel(
                 accumMs += 100L
                 if (accumMs >= 1000L) {
                     accumMs -= 1000L
+                    val nextRem = (_uiState.value.remainingSeconds - 1).coerceAtLeast(0)
+                    if (nextRem in 1..5) {
+                        SoundEffectEngine.playCountdownTick(urgent = nextRem <= 2)
+                    }
                     _uiState.update {
                         it.copy(
-                            remainingSeconds = (it.remainingSeconds - 1).coerceAtLeast(0),
+                            remainingSeconds = nextRem,
                             elapsedSeconds = it.elapsedSeconds + 1
                         )
                     }
@@ -662,6 +676,7 @@ class GameSessionViewModel(
         timerJob?.cancel()
         botJob?.cancel()
         survivalJob?.cancel()
+        tierBannerJob?.cancel()
     }
 
     override fun onCleared() {

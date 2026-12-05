@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,8 +67,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import com.example.util.ShareResultHelper
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -136,7 +140,17 @@ fun TrueFalseBlitzScreen(
 
     fun nextCard(solved: Int): TrueFalseCard {
         val tier = (1 + solved / 8).coerceAtMost(4)
-        val q = generator.nextQuestion(difficulty, OperationType.MIXED, tier)
+        // Exclude OperationType.MISSING so we never render "a + ? = c" above "= shownResult"
+        val cleanOps = listOf(
+            OperationType.ADD,
+            OperationType.SUB,
+            OperationType.MUL,
+            OperationType.DIV,
+            OperationType.SQUARES,
+            OperationType.PERCENT,
+            OperationType.CHAINS
+        )
+        val q = generator.nextQuestion(difficulty, cleanOps.random(rng), tier)
         val isTrue = rng.nextBoolean()
         val shown = if (isTrue) {
             q.correctAnswer
@@ -148,6 +162,7 @@ fun TrueFalseBlitzScreen(
     }
 
     var currentCard by remember(restartKey) { mutableStateOf(nextCard(0)) }
+    var cardShownAtMs by remember(restartKey) { mutableLongStateOf(System.currentTimeMillis()) }
     var lives by remember(restartKey) { mutableIntStateOf(3) }
     var score by remember(restartKey) { mutableIntStateOf(0) }
     var correctCount by remember(restartKey) { mutableIntStateOf(0) }
@@ -169,7 +184,7 @@ fun TrueFalseBlitzScreen(
     fun finish() {
         if (isFinished) return
         isFinished = true
-        SoundEffectEngine.playVictory()
+        if (score > 0) SoundEffectEngine.playVictory() else SoundEffectEngine.playWrong()
         onRecordSession(
             GameMode.ARCADE_TRUE_FALSE, difficulty,
             elapsedSec.coerceAtLeast(10), elapsedSec.coerceAtLeast(5),
@@ -182,7 +197,9 @@ fun TrueFalseBlitzScreen(
         if (isFinished || isPaused) return
         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         val ok = !timedOut && choseTrue == currentCard.isActuallyTrue
-        attempts.add(OperationAttemptRecord(currentCard.operation, ok, 1800L))
+        val now = System.currentTimeMillis()
+        val responseMs = (now - cardShownAtMs).coerceIn(200L, 10_000L)
+        attempts.add(OperationAttemptRecord(currentCard.operation, ok, responseMs))
         reactionNonce++
         if (ok) {
             correctCount++
@@ -195,6 +212,7 @@ fun TrueFalseBlitzScreen(
             feedbackColor = palette.emerald
             if (combo == 5 || combo == 10) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
             currentCard = nextCard(correctCount)
+            cardShownAtMs = now
             barFraction = 1f
         } else {
             wrongCount++
@@ -207,6 +225,7 @@ fun TrueFalseBlitzScreen(
                 finish()
             } else {
                 currentCard = nextCard(correctCount)
+                cardShownAtMs = now
                 barFraction = 1f
             }
         }
@@ -215,6 +234,7 @@ fun TrueFalseBlitzScreen(
     // Per-card draining reflex bar (pauses cleanly when isPaused == true!)
     LaunchedEffect(currentCard.id, isFinished, isPaused, restartKey) {
         if (isFinished || isPaused) return@LaunchedEffect
+        cardShownAtMs = System.currentTimeMillis()
         val limitMs = (4600L - correctCount * 55L).coerceAtLeast(2200L)
         while (barFraction > 0f && !isFinished && !isPaused) {
             delay(40L)
@@ -363,7 +383,7 @@ fun TrueFalseBlitzScreen(
                                 ) {
                                     Text(
                                         text = delta,
-                                        color = if (delta.startsWith("+")) palette.emeraldDeep else palette.coral,
+                                        color = if (delta.startsWith("+")) palette.emeraldDeep else palette.coralDeep,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold
@@ -415,9 +435,10 @@ fun TrueFalseBlitzScreen(
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 38.sp
+                                    fontSize = if (card.expression.length > 10) 30.sp else 38.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
                             )
                             Spacer(Modifier.height(12.dp))
                             Surface(shape = RoundedCornerShape(16.dp), color = palette.subtleSurface) {
@@ -428,7 +449,7 @@ fun TrueFalseBlitzScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 36.sp
                                     ),
-                                    color = palette.sky,
+                                    color = palette.skyDeep,
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                                 )
                             }
@@ -554,12 +575,17 @@ fun TargetMatrixScreen(
             val cand = rng.nextInt(rangeLo, rangeHi.coerceAtLeast(rangeLo + 6))
             if (cand !in grid) grid.add(cand)
         }
-        while (grid.size < 9) grid.add(rng.nextInt(rangeLo, rangeHi + 15))
+        var fill = rangeHi.coerceAtLeast(rangeLo + 6)
+        while (grid.size < 9) {
+            if (fill !in grid) grid.add(fill)
+            fill++
+        }
         grid.shuffle(rng)
         return MatrixPuzzle(puzzleId++, isMul, target, grid)
     }
 
     var puzzle by remember(restartKey) { mutableStateOf(generatePuzzle(0)) }
+    var puzzleShownAtMs by remember(restartKey) { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedIndices by remember(restartKey) { mutableStateOf<List<Int>>(emptyList()) }
     var remainingSec by remember(restartKey) { mutableIntStateOf(60) }
     var score by remember(restartKey) { mutableIntStateOf(0) }
@@ -576,13 +602,17 @@ fun TargetMatrixScreen(
     BackHandler { if (isFinished) onExit() else isPaused = !isPaused }
 
     LaunchedEffect(restartKey, isFinished, isPaused) {
+        if (!isPaused && !isFinished) puzzleShownAtMs = System.currentTimeMillis()
         while (!isFinished && !isPaused && remainingSec > 0) {
             delay(1000L)
             remainingSec = (remainingSec - 1).coerceAtLeast(0)
+            if (remainingSec in 1..5) {
+                SoundEffectEngine.playCountdownTick(urgent = remainingSec <= 2)
+            }
         }
         if (!isFinished && !isPaused && remainingSec == 0) {
             isFinished = true
-            SoundEffectEngine.playVictory()
+            if (score > 0) SoundEffectEngine.playVictory() else SoundEffectEngine.playWrong()
             onRecordSession(
                 GameMode.ARCADE_MATRIX, difficulty,
                 60, 60,
@@ -653,7 +683,7 @@ fun TargetMatrixScreen(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = if (remainingSec <= 10) palette.coral else MaterialTheme.colorScheme.onSurface,
+                        color = if (remainingSec <= 10) palette.coralDeep else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp)
                     )
                 }
@@ -766,9 +796,11 @@ fun TargetMatrixScreen(
                                                     val v2 = p.grid[nextSel[1]]
                                                     val computed = if (p.isMultiply) v1 * v2 else v1 + v2
                                                     val op = if (p.isMultiply) OperationType.MUL else OperationType.ADD
+                                                    val now = System.currentTimeMillis()
+                                                    val responseMs = (now - puzzleShownAtMs).coerceIn(250L, 12_000L)
                                                     reactionNonce++
                                                     if (computed == p.target) {
-                                                        attempts.add(OperationAttemptRecord(op, true, 2200L))
+                                                        attempts.add(OperationAttemptRecord(op, true, responseMs))
                                                         correctCount++
                                                         combo++
                                                         maxCombo = maxOf(maxCombo, combo)
@@ -777,8 +809,9 @@ fun TargetMatrixScreen(
                                                         if (combo == 4 || combo == 8) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
                                                         selectedIndices = emptyList()
                                                         puzzle = generatePuzzle(correctCount)
+                                                        puzzleShownAtMs = now
                                                     } else {
-                                                        attempts.add(OperationAttemptRecord(op, false, 2200L))
+                                                        attempts.add(OperationAttemptRecord(op, false, responseMs))
                                                         wrongCount++
                                                         combo = 0
                                                         SoundEffectEngine.playWrong()
@@ -937,6 +970,7 @@ fun OperatorRushScreen(
     }
 
     var puzzle by remember(restartKey) { mutableStateOf(nextOpPuzzle()) }
+    var puzzleShownAtMs by remember(restartKey) { mutableLongStateOf(System.currentTimeMillis()) }
     var remainingSec by remember(restartKey) { mutableIntStateOf(60) }
     var score by remember(restartKey) { mutableIntStateOf(0) }
     var correctCount by remember(restartKey) { mutableIntStateOf(0) }
@@ -952,13 +986,17 @@ fun OperatorRushScreen(
     BackHandler { if (isFinished) onExit() else isPaused = !isPaused }
 
     LaunchedEffect(restartKey, isFinished, isPaused) {
+        if (!isPaused && !isFinished) puzzleShownAtMs = System.currentTimeMillis()
         while (!isFinished && !isPaused && remainingSec > 0) {
             delay(1000L)
             remainingSec = (remainingSec - 1).coerceAtLeast(0)
+            if (remainingSec in 1..5) {
+                SoundEffectEngine.playCountdownTick(urgent = remainingSec <= 2)
+            }
         }
         if (!isFinished && !isPaused && remainingSec == 0) {
             isFinished = true
-            SoundEffectEngine.playVictory()
+            if (score > 0) SoundEffectEngine.playVictory() else SoundEffectEngine.playWrong()
             onRecordSession(
                 GameMode.ARCADE_OPERATOR, difficulty,
                 60, 60,
@@ -1034,7 +1072,7 @@ fun OperatorRushScreen(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = if (remainingSec <= 10) palette.coral else MaterialTheme.colorScheme.onSurface,
+                        color = if (remainingSec <= 10) palette.coralDeep else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 15.dp, vertical = 6.dp)
                     )
                 }
@@ -1043,7 +1081,7 @@ fun OperatorRushScreen(
                     Surface(shape = RoundedCornerShape(12.dp), color = palette.coralSoft) {
                         Text(
                             text = "$score",
-                            color = palette.coral,
+                            color = palette.coralDeep,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.ExtraBold
@@ -1104,7 +1142,7 @@ fun OperatorRushScreen(
                             ) {
                                 Text(
                                     text = "?",
-                                    color = palette.coral,
+                                    color = palette.coralDeep,
                                     style = MaterialTheme.typography.headlineMedium.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold
@@ -1136,7 +1174,9 @@ fun OperatorRushScreen(
                     if (!isPaused && !isFinished) {
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         val ok = chosen == puzzle.answerOp
-                        attempts.add(OperationAttemptRecord(puzzle.answerOp, ok, 1300L))
+                        val now = System.currentTimeMillis()
+                        val responseMs = (now - puzzleShownAtMs).coerceIn(200L, 10_000L)
+                        attempts.add(OperationAttemptRecord(puzzle.answerOp, ok, responseMs))
                         reactionNonce++
                         if (ok) {
                             correctCount++
@@ -1153,6 +1193,7 @@ fun OperatorRushScreen(
                             SoundEffectEngine.playWrong()
                         }
                         puzzle = nextOpPuzzle()
+                        puzzleShownAtMs = now
                     }
                 }
 
@@ -1238,6 +1279,7 @@ fun ArcadeSummaryView(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val context = LocalContext.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -1256,7 +1298,7 @@ fun ArcadeSummaryView(
             Spacer(Modifier.height(6.dp))
             MascotAvatar2D(
                 mascotId = mascotId,
-                mood = PipMood.VICTORY,
+                mood = if ((summary?.score ?: 1) > 0) PipMood.VICTORY else PipMood.IDLE,
                 hatId = hatId,
                 colorId = colorId,
                 fxId = fxId,
@@ -1294,9 +1336,9 @@ fun ArcadeSummaryView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        SummaryStatItem("Score", "${summary.score}", palette.emerald)
-                        SummaryStatItem("High Score", "$highScore", palette.amber)
-                        SummaryStatItem("Accuracy", "${summary.accuracyPercent}%", palette.sky)
+                        SummaryStatItem("Score", "${summary.score}", palette.emeraldDeep)
+                        SummaryStatItem("High Score", "$highScore", palette.amberDeep)
+                        SummaryStatItem("Accuracy", "${summary.accuracyPercent}%", palette.skyDeep)
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(
@@ -1304,22 +1346,50 @@ fun ArcadeSummaryView(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         SummaryStatItem("Solved", "${summary.correctCount}", MaterialTheme.colorScheme.onSurface)
-                        SummaryStatItem("XP Earned", "+${summary.xpEarned}", palette.indigo)
+                        SummaryStatItem("XP Earned", "+${summary.xpEarned}", palette.indigoDeep)
                         SummaryStatItem("Coins", "+${summary.coinsEarned}", palette.skyDeep)
                     }
                 }
             }
 
-            ChunkyButton(
-                text = "Play Again",
-                leadingIcon = Icons.Rounded.Refresh,
-                onClick = {
-                    SoundEffectEngine.playTap()
-                    onPlayAgain()
-                },
-                testTag = "arcade_play_again",
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ChunkyButton(
+                    text = "Play Again",
+                    leadingIcon = Icons.Rounded.Refresh,
+                    onClick = {
+                        SoundEffectEngine.playTap()
+                        onPlayAgain()
+                    },
+                    testTag = "arcade_play_again",
+                    modifier = Modifier.weight(1f)
+                )
+                if (summary != null) {
+                    ChunkyButton(
+                        text = "Share",
+                        leadingIcon = Icons.Rounded.Share,
+                        containerColor = palette.sky,
+                        lipColor = palette.skyDeep,
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            ShareResultHelper.shareScoreCard(
+                                context = context,
+                                modeLabel = title,
+                                score = summary.score,
+                                accuracyPercent = summary.accuracyPercent,
+                                solvedCount = summary.correctCount,
+                                qpm = summary.qpm,
+                                maxCombo = summary.maxCombo,
+                                medalLabel = if (isNewRecord) "NEW RECORD!" else null
+                            )
+                        },
+                        testTag = "arcade_share_button",
+                        modifier = Modifier.weight(0.68f)
+                    )
+                }
+            }
             Surface(
                 onClick = {
                     SoundEffectEngine.playTap()
@@ -1341,7 +1411,7 @@ fun ArcadeSummaryView(
                 }
             }
         }
-        ConfettiBurstOverlay(triggerKey = if (summary != null) 1 else 0)
+        ConfettiBurstOverlay(triggerKey = if (summary != null && summary.score > 0) 1 else 0)
     }
 }
 

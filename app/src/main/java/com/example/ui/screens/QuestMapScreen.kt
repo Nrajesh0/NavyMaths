@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,12 +59,15 @@ import com.example.data.model.ChapterChest
 import com.example.data.model.GameCatalog
 import com.example.data.model.QuestNode
 import com.example.data.model.QuestRuleType
+import com.example.audio.SoundEffectEngine
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.components.SettingsGearButton
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,6 +81,7 @@ fun QuestMapScreen(
     equippedFxId: String,
     onStartQuest: (QuestNode) -> Unit,
     onClaimChest: (ChapterChest) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -108,42 +113,54 @@ fun QuestMapScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header + Chapter Jump Pills
+            // Integrated Quests Header + Chapter Jump Pills
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(top = 4.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "Quest Path",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "Speed, Precision, Squares & Streak Trials",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = palette.amberSoft
+                        Text(
+                            text = "Quests",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = palette.amberSoft
                             ) {
-                                Icon(Icons.Rounded.Star, null, tint = palette.amber, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "$totalStars/$maxStars",
-                                    color = palette.amberDeep,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Star, null, tint = palette.amber, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "$totalStars/$maxStars",
+                                        color = palette.amberDeep,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily)
+                                    )
+                                }
                             }
+                            SettingsGearButton(
+                                onClick = {
+                                    SoundEffectEngine.playTap()
+                                    onOpenSettings()
+                                }
+                            )
                         }
                     }
 
@@ -384,9 +401,9 @@ fun QuestMapScreen(
                             }
                             val ruleFg = when (node.ruleType) {
                                 QuestRuleType.PRECISION -> palette.skyDeep
-                                QuestRuleType.SQUARES -> palette.indigo
+                                QuestRuleType.SQUARES -> palette.indigoDeep
                                 QuestRuleType.COMBO -> palette.amberDeep
-                                QuestRuleType.BOSS -> palette.coral
+                                QuestRuleType.BOSS -> palette.coralDeep
                                 QuestRuleType.SPEED -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                             Surface(shape = RoundedCornerShape(8.dp), color = ruleBg) {
@@ -568,7 +585,7 @@ fun QuestMapScreen(
                     text = "Start Stage (${active.durationSeconds}s)",
                     leadingIcon = Icons.Rounded.PlayArrow,
                     containerColor = if (active.isBoss) palette.amber else palette.emerald,
-                    lipColor = if (active.isBoss) palette.amberDeep else palette.emeraldDeep,
+                    lipColor = if (active.isBoss) palette.amberDeep else palette.accentLip,
                     onClick = {
                         val nodeToStart = active
                         selectedNode = null

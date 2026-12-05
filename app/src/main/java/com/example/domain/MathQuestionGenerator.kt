@@ -415,11 +415,15 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         }
         val ans = base * base
         val hint = when {
+            base % 10 == 0 -> {
+                val n = base / 10
+                "Multiple of 10: ${n}² = ${n * n}, attach 00 → $ans"
+            }
             base % 10 == 5 -> {
                 val n = base / 10
                 "Ends in 5: $n × ${n + 1} = ${n * (n + 1)}, attach 25 → $ans"
             }
-            base in 36..50 -> {
+            base in 36..49 -> {
                 val d = 50 - base
                 "Near 50 (d=−$d): (25−$d)×100 + ${d}² = ${(25 - d) * 100} + ${d * d} = $ans"
             }
@@ -433,57 +437,62 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         return MathQuestion(id, "${base}²", ans, OperationType.SQUARES, tier, "Squares", hint) to sig
     }
 
+    private fun gcd(a: Int, b: Int): Int {
+        var x = kotlin.math.abs(a)
+        var y = kotlin.math.abs(b)
+        while (y != 0) {
+            val t = x % y
+            x = y
+            y = t
+        }
+        return x.coerceAtLeast(1)
+    }
+
     /**
-     * Generates clean mental Percentage problems with exact integer answers (e.g. 15% of 240 = 36).
+     * Generates clean mental Percentage problems with mathematically guaranteed exact integer answers
+     * (e.g. 15% of 240 = 36, 18% of 250 = 45) using step = 100 / gcd(pct, 100).
      */
     private fun generatePercent(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
-        val (pct, base) = when (difficulty) {
-            Difficulty.EASY -> {
-                val pctChoices = if (tier <= 2) listOf(10, 20, 25, 50) else listOf(10, 20, 25, 30, 50, 75)
-                val p = pctChoices[random.nextInt(pctChoices.size)]
-                val step = when (p) {
-                    25, 75 -> 4
-                    20 -> 5
-                    50 -> 2
-                    else -> 10
-                }
-                val mult = random.nextInt(2, 8 + tier * 2)
-                p to (step * mult * (if (step == 10) 1 else 2))
-            }
-            Difficulty.MEDIUM -> {
-                val pctChoices = listOf(10, 15, 20, 25, 30, 40, 50, 60, 75)
-                val p = pctChoices[random.nextInt(pctChoices.size)]
-                val step = if (p == 15) 20 else if (p == 25 || p == 75) 4 else 10
-                val mult = random.nextInt(3, 12 + tier * 3)
-                p to (step * mult)
-            }
-            Difficulty.HARD -> {
-                val pctChoices = listOf(5, 12, 15, 25, 35, 45, 65, 75, 80)
-                val p = pctChoices[random.nextInt(pctChoices.size)]
-                val step = when {
-                    p % 25 == 0 -> 4
-                    p % 5 == 0 -> 20
-                    else -> 25
-                }
-                val mult = random.nextInt(4, 15 + tier * 3)
-                p to (step * mult)
-            }
-            Difficulty.EXPERT -> {
-                val pctChoices = listOf(8, 12, 15, 18, 24, 35, 45, 65, 85)
-                val p = pctChoices[random.nextInt(pctChoices.size)]
-                val step = if (p % 5 == 0) 20 else 25
-                val mult = random.nextInt(6, 20 + tier * 4)
-                p to (step * mult)
-            }
+        val (pctChoices, minMult, maxMult) = when (difficulty) {
+            Difficulty.EASY -> Triple(
+                if (tier <= 2) listOf(10, 20, 25, 50) else listOf(10, 20, 25, 30, 50, 75),
+                2,
+                8 + tier * 2
+            )
+            Difficulty.MEDIUM -> Triple(
+                listOf(10, 15, 20, 25, 30, 40, 50, 60, 75),
+                3,
+                11 + tier * 3
+            )
+            Difficulty.HARD -> Triple(
+                listOf(5, 12, 15, 25, 35, 45, 65, 75, 80),
+                3,
+                13 + tier * 3
+            )
+            Difficulty.EXPERT -> Triple(
+                listOf(8, 12, 15, 18, 24, 35, 45, 65, 85),
+                3,
+                14 + tier * 3
+            )
         }
+        val pct = pctChoices[random.nextInt(pctChoices.size)]
+        val exactStep = 100 / gcd(pct, 100)
+        // Scale multiplier gently so very small steps (like 2 or 4) produce engaging bases without huge overflow
+        val effectiveStep = if (exactStep <= 5) exactStep * 2 else exactStep
+        val maxSafeMult = (900 / effectiveStep).coerceAtLeast(minMult + 2)
+        val upperBound = maxMult.coerceAtMost(maxSafeMult).coerceAtLeast(minMult + 1)
+        val mult = random.nextInt(minMult, upperBound + 1)
+        val base = effectiveStep * mult
         val ans = (pct * base) / 100
+
+        val tenPctStr = if (base % 10 == 0) "${base / 10}" else "${base / 10.0}"
         val hint = when (pct) {
             50 -> "50% = half of $base = $ans"
             25 -> "25% = divide $base by 4 = $ans"
             75 -> "75% = 3 × ($base ÷ 4) = 3 × ${base / 4} = $ans"
-            15 -> "10% (${base / 10}) + 5% (${base / 20}) = $ans"
-            5 -> "Find 10% (${base / 10}), then halve it → $ans"
-            else -> "10% is ${base / 10.0} → scale by ${pct}% = $ans"
+            15 -> "10% ($tenPctStr) + 5% (${base / 20}) = $ans"
+            5 -> "Find 10% ($tenPctStr), then halve it → $ans"
+            else -> "10% is $tenPctStr → scale to ${pct}% = $ans"
         }
         val sig = "PCT_${pct}_$base"
         return MathQuestion(id, "$pct% of $base", ans, OperationType.PERCENT, tier, "Percent", hint) to sig
@@ -513,7 +522,11 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
             }
             val sq = root * root
             val lowTen = (root / 10) * 10
-            val hint = "Between ${lowTen}² (${lowTen * lowTen}) & ${lowTen + 10}²; last digit ${sq % 10} → $root"
+            val hint = if (root % 10 == 0) {
+                "Exact multiple of 10: $root × $root = $sq"
+            } else {
+                "Between ${lowTen}² (${lowTen * lowTen}) & ${lowTen + 10}²; last digit ${sq % 10} → $root"
+            }
             MathQuestion(id, "√$sq", root, OperationType.ROOTS_CUBES, tier, "Roots", hint) to "SQRT_$root"
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
@@ -57,12 +59,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.SoundEffectEngine
-import com.example.data.local.SessionHistoryEntity
+import com.example.data.local.ModeRecordSummary
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.Difficulty
 import com.example.data.model.GameMode
 import com.example.ui.components.BotAvatar2D
+import com.example.ui.components.CoinsChip
 import com.example.ui.components.SegmentedControl
+import com.example.ui.components.SettingsGearButton
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -70,29 +74,23 @@ import com.example.ui.theme.NunitoFontFamily
 @Composable
 fun GamesHubScreen(
     profile: UserProfileEntity,
-    recentSessions: List<SessionHistoryEntity>,
+    modeRecords: Map<String, ModeRecordSummary>,
     onOpenBotArena: () -> Unit,
     onLaunchMathDrop: (Difficulty) -> Unit,
     onLaunchTrueFalse: (Difficulty) -> Unit,
     onLaunchTargetMatrix: (Difficulty) -> Unit,
     onLaunchOperatorRush: (Difficulty) -> Unit,
+    onLaunchSplitDuel: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
     var selectedDifficulty by remember { mutableStateOf(Difficulty.MEDIUM) }
 
-    val bestDrop = remember(recentSessions) {
-        recentSessions.filter { it.mode == GameMode.ARCADE_DROP.name }.maxOfOrNull { it.score } ?: 0
-    }
-    val bestTf = remember(recentSessions) {
-        recentSessions.filter { it.mode == GameMode.ARCADE_TRUE_FALSE.name }.maxOfOrNull { it.score } ?: 0
-    }
-    val bestMatrix = remember(recentSessions) {
-        recentSessions.filter { it.mode == GameMode.ARCADE_MATRIX.name }.maxOfOrNull { it.score } ?: 0
-    }
-    val bestOp = remember(recentSessions) {
-        recentSessions.filter { it.mode == GameMode.ARCADE_OPERATOR.name }.maxOfOrNull { it.score } ?: 0
-    }
+    val bestDrop = modeRecords[GameMode.ARCADE_DROP.name]?.bestScore ?: 0
+    val bestTf = modeRecords[GameMode.ARCADE_TRUE_FALSE.name]?.bestScore ?: 0
+    val bestMatrix = modeRecords[GameMode.ARCADE_MATRIX.name]?.bestScore ?: 0
+    val bestOp = modeRecords[GameMode.ARCADE_OPERATOR.name]?.bestScore ?: 0
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -100,53 +98,38 @@ fun GamesHubScreen(
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
                 .testTag("games_hub_screen"),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 104.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
+            // Integrated Games Header
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "Math Arcade",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "Play 5 fast modes with SFX, pause & high scores",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.indigoSoft,
-                        border = BorderStroke(1.dp, palette.indigo.copy(alpha = 0.28f))
+                    Text(
+                        text = "Games",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Rounded.SportsEsports,
-                                contentDescription = null,
-                                tint = palette.indigoDeep,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "5 Games",
-                                color = palette.indigoDeep,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
-                            )
-                        }
+                        CoinsChip(coins = profile.sparkCoins)
+                        SettingsGearButton(
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onOpenSettings()
+                            }
+                        )
                     }
                 }
             }
@@ -223,10 +206,10 @@ fun GamesHubScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Blast falling math blocks before they hit the laser floor.",
+                                    text = "Tap falling blocks fast.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
+                                    maxLines = 1
                                 )
                                 Spacer(Modifier.height(9.dp))
                                 Row(
@@ -376,12 +359,115 @@ fun GamesHubScreen(
                 }
             }
 
+            // 2-PLAYER SPLIT DUEL PARTY BANNER (1v1 Face-to-Face on One Device!)
+            item {
+                Surface(
+                    onClick = {
+                        SoundEffectEngine.playTap()
+                        onLaunchSplitDuel()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("game_card_split_duel"),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.3.dp, palette.sky.copy(alpha = 0.45f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        palette.sky.copy(alpha = if (palette.isDark) 0.18f else 0.10f),
+                                        palette.coral.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                    )
+                                )
+                            )
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = palette.skySoft,
+                                border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.35f)),
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Groups,
+                                        contentDescription = "2-Player Split Duel",
+                                        tint = palette.skyDeep,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(shape = RoundedCornerShape(7.dp), color = palette.coral) {
+                                        Text(
+                                            text = "2P PARTY",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 9.5.sp
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Same Device · 180° Split",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.skyDeep
+                                    )
+                                }
+                                Text(
+                                    text = "Split-Screen Duel",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = NunitoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "1v1 on one screen.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = palette.sky,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Play Split Duel",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // COMPACT ARCADE PROGRESS FOOTER (Balances the bottom of the screen cleanly)
             item {
-                val arcadeSessions = remember(recentSessions) {
-                    recentSessions.filter {
-                        it.mode.startsWith("ARCADE_") || it.mode == GameMode.BOT_DUEL.name
-                    }
+                val totalArcadeRuns = remember(modeRecords) {
+                    modeRecords.entries
+                        .filter { (mode, _) -> mode.startsWith("ARCADE_") || mode == GameMode.BOT_DUEL.name }
+                        .sumOf { it.value.runCount }
                 }
                 val topArcadeScore = maxOf(bestDrop, bestTf, bestMatrix, bestOp)
                 Surface(
@@ -397,7 +483,7 @@ fun GamesHubScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ArcadeFooterStat("Arcade Runs", "${arcadeSessions.size}", palette.emeraldDeep, Modifier.weight(1f))
+                        ArcadeFooterStat("Arcade Runs", "$totalArcadeRuns", palette.emeraldDeep, Modifier.weight(1f))
                         Box(
                             modifier = Modifier
                                 .width(1.dp)

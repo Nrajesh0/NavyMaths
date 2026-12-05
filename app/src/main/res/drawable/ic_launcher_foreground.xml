@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/navymaths_brand_mark"
+        android:drawable="@drawable/potato_app_icon_1796453822616"
         android:gravity="center" />
 </layer-list>

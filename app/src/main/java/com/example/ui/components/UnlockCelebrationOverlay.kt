@@ -13,30 +13,20 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,9 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -70,9 +63,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Full-screen celebratory reveal modal when unlocking a new Mascot, Hat, Effect, Coat, or Title.
- * Features rotating sunburst rays, expanding shockwave rings, confetti burst, bouncy entrance,
- * interactive mascot tap tricks, and celebratory fanfare.
+ * Full-screen celebratory reveal overlay.
+ * - Each of the 6 mascots unlocks with its own bespoke signature reveal choreography
+ *   (Pip Volt Dash, Mochi Sakura Bloom, Kibo Nocturne Blueprint, Capy Yuzu Onsen Ripple,
+ *   Byte 8-Bit CRT Boot, Lumi Bioluminescent Lagoon Wave).
+ * - Non-mascot unlocks (cosmetics, chests, coin drops, titles) use a clean, restrained
+ *   Studio Showcase Spotlight instead of repetitive sunburst rays.
  */
 @Composable
 fun UnlockCelebrationOverlay(
@@ -95,29 +91,56 @@ fun UnlockCelebrationOverlay(
         )
         val haptic = LocalHapticFeedback.current
 
-        val popScale = remember(current.id) { Animatable(0.25f) }
+        val popScale = remember(current.id) { Animatable(0.32f) }
         val shockwave = remember(current.id) { Animatable(0f) }
+        val entranceAlpha = remember(current.id) { Animatable(0f) }
         var tapTrickNonce by remember(current.id) { mutableIntStateOf(1) }
 
         LaunchedEffect(current.id) {
             if (hapticsEnabled) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             }
-            popScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
+            entranceAlpha.animateTo(1f, tween(260))
+        }
+
+        LaunchedEffect(current.id) {
+            when {
+                current.isMascot && current.mascotId == "mascot_bloop" -> {
+                    // Byte 8-bit stepped pop!
+                    for (step in listOf(0.45f, 0.72f, 1.08f, 1.0f)) {
+                        popScale.snapTo(step)
+                        delay(55)
+                    }
+                }
+                current.isMascot && current.mascotId == "mascot_pebble" -> {
+                    // Capy unbothered cozy water-plunge bounce!
+                    popScale.snapTo(0.42f)
+                    popScale.animateTo(1.06f, tween(340, easing = FastOutSlowInEasing))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow))
+                }
+                current.isMascot && current.mascotId == "mascot_astro" -> {
+                    // Lumi buoyant bioluminescent rise & gill flourish
+                    popScale.snapTo(0.35f)
+                    popScale.animateTo(1.10f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow))
+                }
+                else -> {
+                    popScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    )
+                }
+            }
         }
 
         LaunchedEffect(current.id) {
             shockwave.snapTo(0f)
-            shockwave.animateTo(1f, tween(850, easing = FastOutSlowInEasing))
-            // Second celebratory wave for multi-reward jackpots (e.g., Redeem Code)
+            shockwave.animateTo(1f, tween(920, easing = FastOutSlowInEasing))
             if (current.highlightBadges.isNotEmpty()) {
-                delay(420L)
+                delay(400L)
                 tapTrickNonce++
                 if (hapticsEnabled) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -127,18 +150,18 @@ fun UnlockCelebrationOverlay(
             }
         }
 
-        val inf = rememberInfiniteTransition(label = "unlock_rays")
-        val rayRotation by inf.animateFloat(
+        val inf = rememberInfiniteTransition(label = "unlock_motion")
+        val loopAngle by inf.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
-            label = "ray_angle"
+            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
+            label = "loop_angle"
         )
-        val haloPulse by inf.animateFloat(
+        val pulse by inf.animateFloat(
             initialValue = 0.92f,
             targetValue = 1.08f,
-            animationSpec = infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "halo_pulse"
+            animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "unlock_pulse"
         )
 
         Box(
@@ -153,81 +176,28 @@ fun UnlockCelebrationOverlay(
                 .testTag("unlock_celebration_overlay"),
             contentAlignment = Alignment.Center
         ) {
-            // 1. Rotating Sunburst Rays + Expanding Shockwave Rings + Twinkling Stars
+            // 1. Bespoke Background Choreography (6 unique mascot reveals OR clean Studio Spotlight)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
-                val cy = size.height * 0.42f
-                val maxR = size.maxDimension * 0.72f
-
-                // Radial spotlight bloom
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accent.copy(alpha = 0.36f),
-                            accent.copy(alpha = 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(cx, cy),
-                        radius = 240.dp.toPx() * haloPulse
-                    ),
-                    radius = 240.dp.toPx() * haloPulse,
-                    center = Offset(cx, cy)
-                )
-
-                // 12 rotating sunburst wedges
-                rotate(degrees = rayRotation, pivot = Offset(cx, cy)) {
-                    val rayCount = 12
-                    val slice = 360.0 / rayCount
-                    for (i in 0 until rayCount) {
-                        val a1 = Math.toRadians(i * slice)
-                        val a2 = Math.toRadians(i * slice + slice * 0.38)
-                        val path = Path().apply {
-                            moveTo(cx, cy)
-                            lineTo(cx + (maxR * cos(a1)).toFloat(), cy + (maxR * sin(a1)).toFloat())
-                            lineTo(cx + (maxR * cos(a2)).toFloat(), cy + (maxR * sin(a2)).toFloat())
-                            close()
-                        }
-                        drawPath(
-                            path = path,
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    brightAccent.copy(alpha = 0.22f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(cx, cy),
-                                radius = maxR * 0.65f
-                            )
-                        )
-                    }
-                }
-
-                // Expanding shockwave ring on reveal
+                val cy = size.height * 0.41f
                 val wave = shockwave.value
-                if (wave < 0.99f) {
-                    val ringR = (50.dp.toPx() + 260.dp.toPx() * wave)
-                    drawCircle(
-                        color = brightAccent.copy(alpha = (1f - wave) * 0.75f),
-                        radius = ringR,
-                        center = Offset(cx, cy),
-                        style = Stroke(width = (8.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
-                    )
-                }
 
-                // Orbiting sparkle dots around hero
-                for (i in 0 until 8) {
-                    val angle = Math.toRadians(rayRotation * 1.4 + i * 45.0)
-                    val orbitR = (108.dp.toPx() + (i % 2) * 24.dp.toPx()) * haloPulse
-                    val sx = cx + (orbitR * cos(angle)).toFloat()
-                    val sy = cy + (orbitR * sin(angle)).toFloat()
-                    drawCircle(
-                        color = if (i % 2 == 0) Color(0xFFFDE047) else brightAccent,
-                        radius = if (i % 2 == 0) 4.dp.toPx() else 3.dp.toPx(),
-                        center = Offset(sx, sy)
-                    )
+                if (current.isMascot) {
+                    when (current.mascotId) {
+                        "mascot_pip" -> drawPipVoltDashReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_mochi" -> drawMochiSakuraBloomReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_kibo" -> drawKiboBlueprintReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_pebble" -> drawCapyYuzuOnsenReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_bloop" -> drawByteCrtMatrixReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
+                    }
+                } else {
+                    drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
                 }
             }
 
-            // 2. Hero Reveal Card & Interactive Mascot Stage
+            // 2. Hero Reveal Stage
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -236,41 +206,21 @@ fun UnlockCelebrationOverlay(
                     .scale(popScale.value),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Rarity / Category Ribbon Pill
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = accent.copy(alpha = 0.24f),
-                    border = BorderStroke(1.2.dp, brightAccent.copy(alpha = 0.75f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color(0xFFFDE047),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = current.rarityLabel,
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.2.sp
-                            )
-                        )
-                    }
-                }
+                Text(
+                    text = current.rarityLabel,
+                    color = brightAccent,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp
+                    )
+                )
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(16.dp))
 
-                // Interactive Oversized Mascot Stage (Tap for extra celebratory tricks!)
                 Box(
                     modifier = Modifier
-                        .size(196.dp)
+                        .size(188.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -290,13 +240,13 @@ fun UnlockCelebrationOverlay(
                         hatId = current.hatId,
                         colorId = current.colorId,
                         fxId = current.fxId,
-                        size = 176.dp,
+                        size = 168.dp,
                         reactionNonce = tapTrickNonce,
                         trickNonce = tapTrickNonce
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
                     text = current.title,
@@ -315,80 +265,21 @@ fun UnlockCelebrationOverlay(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFC8D6EE),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
-                if (!current.perkLabel.isNullOrBlank()) {
-                    Spacer(Modifier.height(16.dp))
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF12213C),
-                        border = BorderStroke(1.dp, brightAccent.copy(alpha = 0.5f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = brightAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = current.perkLabel,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
-                            )
-                        }
-                    }
+                val detailLine = current.perkLabel?.takeIf { it.isNotBlank() } ?: current.customNote?.takeIf { it.isNotBlank() }
+                if (detailLine != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = detailLine,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = brightAccent,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
-                if (current.highlightBadges.isNotEmpty()) {
-                    Spacer(Modifier.height(14.dp))
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        current.highlightBadges.chunked(2).forEach { pair ->
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                pair.forEach { badge ->
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = accent.copy(alpha = 0.22f),
-                                        border = BorderStroke(1.dp, brightAccent.copy(alpha = 0.65f))
-                                    ) {
-                                        Text(
-                                            text = badge,
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.ExtraBold
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = current.customNote ?: com.example.data.model.CompanionVoice.unlockWelcomeLine(current.mascotId),
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = Color(0xFFA7BCE0),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(26.dp))
 
                 ChunkyButton(
                     text = current.ctaLabel,
@@ -409,8 +300,464 @@ fun UnlockCelebrationOverlay(
                 )
             }
 
-            // 3. Full-Screen Confetti Explosion on Top!
-            ConfettiBurstOverlay(triggerKey = current.id.hashCode() + tapTrickNonce)
+            // 3. Confetti only for celebratory non-Byte unlocks (Byte renders its own retro pixel cascade!)
+            if (!(current.isMascot && current.mascotId == "mascot_bloop")) {
+                ConfettiBurstOverlay(triggerKey = current.id.hashCode() + tapTrickNonce)
+            }
         }
+    }
+}
+
+/**
+ * Clean, sleek vertical museum spotlight + soft expanding glass diamond reticle for non-mascot items.
+ */
+private fun DrawScope.drawStudioShowcaseReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    pulse: Float
+) {
+    // Soft vertical studio spotlight cone
+    val cone = Path().apply {
+        moveTo(cx - 56.dp.toPx(), 0f)
+        lineTo(cx + 56.dp.toPx(), 0f)
+        lineTo(cx + 210.dp.toPx(), cy + 140.dp.toPx())
+        lineTo(cx - 210.dp.toPx(), cy + 140.dp.toPx())
+        close()
+    }
+    drawPath(
+        path = cone,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                accent.copy(alpha = 0.14f),
+                accent.copy(alpha = 0.04f),
+                Color.Transparent
+            ),
+            startY = 0f,
+            endY = cy + 160.dp.toPx()
+        )
+    )
+
+    // Soft radial aura behind item
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.28f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 175.dp.toPx() * pulse
+        ),
+        radius = 175.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Sleek expanding diamond glass reticle
+    if (wave < 0.98f) {
+        val r = 46.dp.toPx() + 185.dp.toPx() * wave
+        val diamond = Path().apply {
+            moveTo(cx, cy - r)
+            lineTo(cx + r, cy)
+            lineTo(cx, cy + r)
+            lineTo(cx - r, cy)
+            close()
+        }
+        drawPath(
+            path = diamond,
+            color = brightAccent.copy(alpha = (1f - wave) * 0.65f),
+            style = Stroke(width = (3.5.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
+    }
+}
+
+/** 1. Pip: Volt Dash Ignition — kinetic speed streaks + lightning flashes */
+private fun DrawScope.drawPipVoltDashReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.34f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 210.dp.toPx() * pulse
+        ),
+        radius = 210.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Diagonal kinetic speed lines
+    for (i in 0 until 10) {
+        val offsetY = cy + (i - 5) * 34.dp.toPx()
+        val shift = ((loopAngle * 2.2f + i * 70f) % 420f) - 210f
+        val xStart = cx - 190.dp.toPx() + shift.dp.toPx() * 0.45f
+        val lineLen = (55 + (i % 3) * 35).dp.toPx()
+        drawLine(
+            color = if (i % 2 == 0) Color(0xFFFACC15).copy(alpha = 0.35f) else brightAccent.copy(alpha = 0.28f),
+            start = Offset(xStart, offsetY + 24.dp.toPx()),
+            end = Offset(xStart + lineLen, offsetY - 12.dp.toPx()),
+            strokeWidth = 2.5.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+
+    if (wave < 0.98f) {
+        val r = 48.dp.toPx() + 240.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFFFDE047).copy(alpha = (1f - wave) * 0.8f),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = (6.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
+    }
+}
+
+/** 2. Mochi: Sakura Cloud Bloom — soft floating pastel rings & drifting petals */
+private fun DrawScope.drawMochiSakuraBloomReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFF472B6).copy(alpha = 0.36f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 230.dp.toPx() * pulse
+        ),
+        radius = 230.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Soft double pastel blossom rings
+    listOf(112.dp.toPx(), 150.dp.toPx()).forEachIndexed { idx, baseR ->
+        drawCircle(
+            color = (if (idx == 0) brightAccent else Color(0xFFFCE7F3)).copy(alpha = 0.25f),
+            radius = baseR * pulse,
+            center = Offset(cx, cy),
+            style = Stroke(width = 2.dp.toPx())
+        )
+    }
+
+    // Floating pastel blossom petals drifting smoothly
+    for (i in 0 until 12) {
+        val a = Math.toRadians(loopAngle * 0.8 + i * 30.0)
+        val dist = (92.dp.toPx() + (i % 3) * 32.dp.toPx()) * (0.94f + 0.08f * pulse)
+        val px = cx + (cos(a) * dist).toFloat()
+        val py = cy + (sin(a) * dist).toFloat()
+        rotate(degrees = loopAngle + i * 25f, pivot = Offset(px, py)) {
+            drawOval(
+                color = if (i % 2 == 0) Color(0xFFF9A8D4).copy(alpha = 0.72f) else Color(0xFFFDE68A).copy(alpha = 0.65f),
+                topLeft = Offset(px - 6.dp.toPx(), py - 3.5.dp.toPx()),
+                size = Size(12.dp.toPx(), 7.dp.toPx())
+            )
+        }
+    }
+
+    if (wave < 0.98f) {
+        drawCircle(
+            color = Color(0xFFFCE7F3).copy(alpha = (1f - wave) * 0.65f),
+            radius = 52.dp.toPx() + 210.dp.toPx() * wave,
+            center = Offset(cx, cy),
+            style = Stroke(width = (5.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
+    }
+}
+
+/** 3. Kibo: Nocturne Blueprint Lock — rotating precision compass/protractor rings & golden ticks */
+private fun DrawScope.drawKiboBlueprintReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF0284C7).copy(alpha = 0.34f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 225.dp.toPx()
+        ),
+        radius = 225.dp.toPx(),
+        center = Offset(cx, cy)
+    )
+
+    rotate(degrees = loopAngle * 0.5f, pivot = Offset(cx, cy)) {
+        val outerR = 148.dp.toPx()
+        drawCircle(
+            color = brightAccent.copy(alpha = 0.42f),
+            radius = outerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.6.dp.toPx())
+        )
+        // Protractor degree ticks
+        for (i in 0 until 24) {
+            val a = Math.toRadians(i * 15.0)
+            val tickLen = if (i % 3 == 0) 12.dp.toPx() else 6.dp.toPx()
+            val p1 = Offset(cx + (cos(a) * (outerR - tickLen)).toFloat(), cy + (sin(a) * (outerR - tickLen)).toFloat())
+            val p2 = Offset(cx + (cos(a) * outerR).toFloat(), cy + (sin(a) * outerR).toFloat())
+            drawLine(
+                color = if (i % 6 == 0) Color(0xFFFBBF24).copy(alpha = 0.85f) else brightAccent.copy(alpha = 0.45f),
+                start = p1,
+                end = p2,
+                strokeWidth = if (i % 6 == 0) 2.2.dp.toPx() else 1.2.dp.toPx()
+            )
+        }
+    }
+
+    rotate(degrees = -loopAngle * 0.7f, pivot = Offset(cx, cy)) {
+        drawCircle(
+            color = Color(0xFFFBBF24).copy(alpha = 0.38f),
+            radius = 104.dp.toPx() * pulse,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+    }
+
+    if (wave < 0.98f) {
+        drawCircle(
+            color = brightAccent.copy(alpha = (1f - wave) * 0.75f),
+            radius = 48.dp.toPx() + 215.dp.toPx() * wave,
+            center = Offset(cx, cy),
+            style = Stroke(width = (4.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
+    }
+}
+
+/** 4. Capy: Yuzu Onsen Ripple — warm amber/aqua hot-spring water ripples, bobbing yuzu citrus slices & rising steam puffs */
+private fun DrawScope.drawCapyYuzuOnsenReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.32f), Color(0xFF38BDF8).copy(alpha = 0.14f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 235.dp.toPx() * pulse
+        ),
+        radius = 235.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Concentric elliptical onsen water ripples expanding gently around Capy
+    val rippleShift = (loopAngle % 120f) / 120f
+    for (i in 0 until 3) {
+        val phase = (rippleShift + i / 3f) % 1f
+        val rx = (75.dp.toPx() + phase * 125.dp.toPx())
+        val ry = rx * 0.78f
+        drawOval(
+            color = (if (i % 2 == 0) Color(0xFF38BDF8) else Color(0xFFFBBF24)).copy(alpha = (1f - phase) * 0.42f),
+            topLeft = Offset(cx - rx, cy - ry),
+            size = Size(rx * 2f, ry * 2f),
+            style = Stroke(width = (3.2.dp.toPx() * (1f - phase * 0.5f)).coerceAtLeast(1f))
+        )
+    }
+
+    // Floating yuzu citrus orbs & warm steam bubbles drifting around the hot spring
+    for (i in 0 until 10) {
+        val a = Math.toRadians(loopAngle * 0.65 + i * 36.0)
+        val dist = (104.dp.toPx() + (i % 3) * 28.dp.toPx()) * (0.95f + 0.06f * pulse)
+        val px = cx + (cos(a) * dist).toFloat()
+        val py = cy + (sin(a) * dist * 0.88f).toFloat()
+        if (i % 2 == 0) {
+            // Golden yuzu fruit with little green leaf
+            val r = 8.5.dp.toPx()
+            drawCircle(Color(0xFFF59E0B).copy(alpha = 0.85f), r, Offset(px, py))
+            drawCircle(Color(0xFFFDE047).copy(alpha = 0.65f), r * 0.42f, Offset(px - r * 0.25f, py - r * 0.25f))
+            drawCircle(Color(0xFF22C55E).copy(alpha = 0.9f), r * 0.34f, Offset(px + r * 0.45f, py - r * 0.72f))
+        } else {
+            // Soft rising onsen steam cloud puff
+            val r = (6 + (i % 3) * 2).dp.toPx()
+            drawCircle(Color.White.copy(alpha = 0.34f), r, Offset(px, py))
+        }
+    }
+
+    if (wave < 0.98f) {
+        val r = 46.dp.toPx() + 220.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFFFBBF24).copy(alpha = (1f - wave) * 0.82f),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
+        )
+    }
+}
+
+/** 5. Byte: 8-Bit CRT Scanline & Pixel Matrix Boot — zero curves, crisp pixels + scan beam */
+private fun DrawScope.drawByteCrtMatrixReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    // CRT phosphor backdrop glow
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFF06B6D4).copy(alpha = 0.32f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = 230.dp.toPx()
+        ),
+        radius = 230.dp.toPx(),
+        center = Offset(cx, cy)
+    )
+
+    // Subtle CRT horizontal scanlines
+    val lineGap = 14.dp.toPx()
+    var y = 0f
+    while (y < size.height) {
+        drawLine(
+            color = Color(0xFF22D3EE).copy(alpha = 0.06f),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = 1.dp.toPx()
+        )
+        y += lineGap
+    }
+
+    // Sweeping vertical CRT refresh beam
+    val sweepY = ((loopAngle / 360f) * size.height)
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, Color(0xFFA3E635).copy(alpha = 0.14f), Color.Transparent),
+            startY = sweepY - 36.dp.toPx(),
+            endY = sweepY + 36.dp.toPx()
+        ),
+        topLeft = Offset(0f, sweepY - 36.dp.toPx()),
+        size = Size(size.width, 72.dp.toPx())
+    )
+
+    // Stepped square 8-bit matrix frame + blinking corner pixel blocks
+    val frameHalf = (118.dp.toPx() * pulse)
+    drawRect(
+        color = Color(0xFFA3E635).copy(alpha = 0.42f),
+        topLeft = Offset(cx - frameHalf, cy - frameHalf),
+        size = Size(frameHalf * 2f, frameHalf * 2f),
+        style = Stroke(width = 2.dp.toPx())
+    )
+
+    val pxSize = 9.dp.toPx()
+    val stepTick = ((loopAngle / 30f).toInt()) % 2
+    for (i in 0 until 12) {
+        val a = Math.toRadians(i * 30.0)
+        val dist = 142.dp.toPx() + ((i + stepTick) % 2) * 18.dp.toPx()
+        val bx = cx + (cos(a) * dist).toFloat()
+        val by = cy + (sin(a) * dist).toFloat()
+        drawRect(
+            color = when (i % 3) {
+                0 -> Color(0xFFA3E635).copy(alpha = 0.85f)
+                1 -> brightAccent.copy(alpha = 0.8f)
+                else -> Color(0xFFFDE047).copy(alpha = 0.8f)
+            },
+            topLeft = Offset(bx - pxSize * 0.5f, by - pxSize * 0.5f),
+            size = Size(pxSize, pxSize)
+        )
+    }
+
+    // Expanding square pixel shockwave
+    if (wave < 0.98f) {
+        val r = 44.dp.toPx() + 210.dp.toPx() * wave
+        drawRect(
+            color = Color(0xFFA3E635).copy(alpha = (1f - wave) * 0.85f),
+            topLeft = Offset(cx - r, cy - r),
+            size = Size(r * 2f, r * 2f),
+            style = Stroke(width = (6.dp.toPx() * (1f - wave)).coerceAtLeast(1.5f))
+        )
+    }
+}
+
+/** 6. Lumi: Bioluminescent Lagoon Wave — neon cyan & magenta dual aura rings, glowing gill-pearl bubbles & Y2K starlight */
+private fun DrawScope.drawLumiBioluminescentLagoonReveal(
+    cx: Float,
+    cy: Float,
+    accent: Color,
+    brightAccent: Color,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFEC4899).copy(alpha = 0.38f),
+                Color(0xFF22D3EE).copy(alpha = 0.18f),
+                Color.Transparent
+            ),
+            center = Offset(cx, cy),
+            radius = 250.dp.toPx() * pulse
+        ),
+        radius = 250.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Flowing organic bioluminescent lagoon rings
+    rotate(degrees = loopAngle * 0.65f, pivot = Offset(cx, cy)) {
+        val r = 152.dp.toPx()
+        drawOval(
+            color = Color(0xFF22D3EE).copy(alpha = 0.50f),
+            topLeft = Offset(cx - r, cy - r * 0.88f),
+            size = Size(r * 2f, r * 1.76f),
+            style = Stroke(width = 2.4.dp.toPx())
+        )
+    }
+    rotate(degrees = -loopAngle * 0.85f, pivot = Offset(cx, cy)) {
+        val r = 114.dp.toPx() * pulse
+        drawOval(
+            color = Color(0xFFFF7EB6).copy(alpha = 0.58f),
+            topLeft = Offset(cx - r * 0.90f, cy - r),
+            size = Size(r * 1.80f, r * 2f),
+            style = Stroke(width = 2.2.dp.toPx())
+        )
+    }
+
+    // Orbiting bioluminescent pearl bubbles & Y2K starlight sparks
+    for (i in 0 until 12) {
+        val a = Math.toRadians(loopAngle * 0.9 + i * 30.0)
+        val dist = (102.dp.toPx() + (i % 3) * 26.dp.toPx()) * (0.94f + 0.08f * pulse)
+        val bx = cx + (cos(a) * dist).toFloat()
+        val by = cy + (sin(a) * dist).toFloat()
+        val bubbleCol = if (i % 2 == 0) Color(0xFF22D3EE) else Color(0xFFFF7EB6)
+        val br = (4.5 + (i % 3) * 2.0).dp.toPx()
+        drawCircle(
+            color = bubbleCol.copy(alpha = 0.30f),
+            radius = br * 1.6f,
+            center = Offset(bx, by)
+        )
+        drawCircle(
+            color = bubbleCol.copy(alpha = 0.88f),
+            radius = br,
+            center = Offset(bx, by),
+            style = Stroke(width = 1.6.dp.toPx())
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.9f),
+            radius = br * 0.34f,
+            center = Offset(bx - br * 0.3f, by - br * 0.3f)
+        )
+    }
+
+    if (wave < 0.98f) {
+        drawCircle(
+            color = Color(0xFF22D3EE).copy(alpha = (1f - wave) * 0.85f),
+            radius = 50.dp.toPx() + 240.dp.toPx() * wave,
+            center = Offset(cx, cy),
+            style = Stroke(width = (6.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
     }
 }

@@ -81,6 +81,7 @@ private data class FallingBlock(
     val question: MathQuestion,
     val yFraction: Float,
     val speedPerSec: Float,
+    val spawnedAtSec: Float,
     val isGolden: Boolean = false
 )
 
@@ -166,7 +167,16 @@ fun MathDropGameScreen(
         val availableLanes = listOf(0, 1, 2).filter { it !in occupiedTop }
         val lane = if (availableLanes.isNotEmpty()) availableLanes.random(rng) else rng.nextInt(3)
         val tier = (1 + solvedCount / 8).coerceAtMost(4)
-        val q = generator.nextQuestion(difficulty, OperationType.MIXED, tier)
+        // Use compact operations that fit cleanly inside narrow 1/3-width falling tiles
+        val compactOps = listOf(
+            OperationType.ADD,
+            OperationType.SUB,
+            OperationType.MUL,
+            OperationType.DIV,
+            OperationType.SQUARES
+        )
+        val pickedOp = compactOps.random(rng)
+        val q = generator.nextQuestion(difficulty, pickedOp, tier)
         val baseSpeed = when (difficulty) {
             Difficulty.EASY -> 0.085f
             Difficulty.MEDIUM -> 0.102f
@@ -182,6 +192,7 @@ fun MathDropGameScreen(
                 question = q,
                 yFraction = -0.04f,
                 speedPerSec = baseSpeed + speedRamp + rng.nextFloat() * 0.014f,
+                spawnedAtSec = elapsedSec,
                 isGolden = isGolden
             )
         )
@@ -208,7 +219,7 @@ fun MathDropGameScreen(
     fun triggerGameOver() {
         if (isGameOver) return
         isGameOver = true
-        SoundEffectEngine.playVictory()
+        if (solvedCount > 0) SoundEffectEngine.playVictory() else SoundEffectEngine.playWrong()
         onRecordSession(
             GameMode.ARCADE_DROP,
             difficulty,
@@ -283,7 +294,8 @@ fun MathDropGameScreen(
                         emitExplosion(b.lane, 0.89f, palette.coral)
                         SoundEffectEngine.playWrong()
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        attempts.add(OperationAttemptRecord(b.question.operation, false, 4000L))
+                        val fallMs = ((elapsedSec - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
+                        attempts.add(OperationAttemptRecord(b.question.operation, false, fallMs))
                         missedCount++
                         combo = 0
                         lives = (lives - 1).coerceAtLeast(0)
@@ -323,7 +335,8 @@ fun MathDropGameScreen(
             val blasted = blocks.removeAt(matchIndex)
             val blastColor = if (blasted.isGolden) palette.amber else palette.emerald
             emitExplosion(blasted.lane, blasted.yFraction, blastColor)
-            attempts.add(OperationAttemptRecord(blasted.question.operation, true, 1600L))
+            val responseMs = ((elapsedSec - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
+            attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
             solvedCount++
             combo++
             maxCombo = maxOf(maxCombo, combo)
@@ -531,7 +544,11 @@ fun MathDropGameScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = if (block.question.expression.length > 7) 14.sp else 16.sp
+                                        fontSize = when {
+                                            block.question.expression.length > 9 -> 12.5.sp
+                                            block.question.expression.length > 7 -> 14.sp
+                                            else -> 16.sp
+                                        }
                                     ),
                                     textAlign = TextAlign.Center,
                                     maxLines = 1

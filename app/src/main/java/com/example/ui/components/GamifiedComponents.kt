@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -345,6 +347,33 @@ fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
                     fontFamily = NunitoFontFamily,
                     fontWeight = FontWeight.ExtraBold
                 )
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsGearButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = palette.subtleSurface,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = modifier
+            .size(44.dp)
+            .minimumInteractiveComponentSize()
+            .testTag("open_settings_button")
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = "Settings",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

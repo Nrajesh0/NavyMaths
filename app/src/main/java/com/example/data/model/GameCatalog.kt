@@ -9,7 +9,7 @@ object GameCatalog {
             id = "mascot_pip",
             name = "Pip",
             speciesLabel = "Spark Fox",
-            personality = "Energetic & cheerful lightning buddy",
+            personality = "Hyper speed-freak who treats every second like a sprint",
             perkLabel = "+10% Sprint XP",
             costCoins = 0,
             defaultColorHex = 0xFF2ED48F,
@@ -19,7 +19,7 @@ object GameCatalog {
             id = "mascot_mochi",
             name = "Mochi",
             speciesLabel = "Cloud Bunny",
-            personality = "Sweet floppy-eared combo cheerleader",
+            personality = "Warm, dreamy cheerleader who celebrates every combo",
             perkLabel = "+15% Combo Coins",
             costCoins = 400,
             defaultColorHex = 0xFFF9A8D4,
@@ -29,7 +29,7 @@ object GameCatalog {
             id = "mascot_kibo",
             name = "Kibo",
             speciesLabel = "Scholar Owl",
-            personality = "Razor-sharp nocturnal mentalist",
+            personality = "Cool, analytical tactician obsessed with clean patterns",
             perkLabel = "+20% Squares XP",
             costCoins = 950,
             defaultColorHex = 0xFF38BDF8,
@@ -37,33 +37,33 @@ object GameCatalog {
         ),
         MascotDefinition(
             id = "mascot_pebble",
-            name = "Pebble",
-            speciesLabel = "Red Panda",
-            personality = "Cozy round bear-cub who loves streaks",
+            name = "Capy",
+            speciesLabel = "Chill Capybara",
+            personality = "Unbothered yuzu-onsen legend with maximum cozy aura",
             perkLabel = "+15% Quest Coins",
             costCoins = 1650,
-            defaultColorHex = 0xFFFB923C,
-            accentHex = 0xFFEA580C
+            defaultColorHex = 0xFFD99B66,
+            accentHex = 0xFFD97706
         ),
         MascotDefinition(
             id = "mascot_bloop",
-            name = "Bloop",
-            speciesLabel = "Coral Axolotl",
-            personality = "Chill bubbly underwater speed genius",
+            name = "Byte",
+            speciesLabel = "8-Bit Bot",
+            personality = "Chaotic retro arcade glitch-hunter chasing top scores",
             perkLabel = "+20% Arcade Coins",
             costCoins = 2600,
-            defaultColorHex = 0xFFFB7185,
-            accentHex = 0xFFE11D48
+            defaultColorHex = 0xFF06B6D4,
+            accentHex = 0xFF0891B2
         ),
         MascotDefinition(
             id = "mascot_astro",
-            name = "Astro",
-            speciesLabel = "Star Dragon",
-            personality = "Legendary cosmic grandmaster companion",
+            name = "Lumi",
+            speciesLabel = "Starlight Axolotl",
+            personality = "Neon bioluminescent axolotl radiating effortless main-character energy",
             perkLabel = "+20% All Rewards",
             costCoins = 4200,
-            defaultColorHex = 0xFF818CF8,
-            accentHex = 0xFF4F46E5
+            defaultColorHex = 0xFFFF7EB6,
+            accentHex = 0xFFEC4899
         )
     )
 
@@ -312,9 +312,9 @@ object GameCatalog {
         // Mascot-Exclusive Signature Hats!
         RewardItem("hat_mochi_bow", "Sakura Ribbon", "Mochi Exclusive · Pastel ribbon bow", RewardCategory.HAT, 380, 0xFFEC4899, "bow", exclusiveMascotId = "mascot_mochi"),
         RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 650, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
-        RewardItem("hat_pebble_chef", "Master Toque", "Pebble Exclusive · Cozy chef hat", RewardCategory.HAT, 750, 0xFFEA580C, "chef", exclusiveMascotId = "mascot_pebble"),
-        RewardItem("hat_bloop_tiara", "Pearl Tiara", "Bloop Exclusive · Shimmering ocean tiara", RewardCategory.HAT, 950, 0xFFE11D48, "tiara", exclusiveMascotId = "mascot_bloop"),
-        RewardItem("hat_astro_supernova", "Supernova Crown", "Astro Exclusive · Cosmic star diadem", RewardCategory.HAT, 1600, 0xFF7C3AED, "supernova", exclusiveMascotId = "mascot_astro"),
+        RewardItem("hat_pebble_chef", "Yuzu Onsen Towel", "Capy Exclusive · Warm spa towel & yuzu orange", RewardCategory.HAT, 750, 0xFFD97706, "chef", exclusiveMascotId = "mascot_pebble"),
+        RewardItem("hat_bloop_tiara", "Pixel Crown", "Byte Exclusive · 8-bit golden arcade crown", RewardCategory.HAT, 950, 0xFF0891B2, "tiara", exclusiveMascotId = "mascot_bloop"),
+        RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 1600, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),
@@ -326,7 +326,7 @@ object GameCatalog {
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
-        RewardItem("color_sky", "Cloud Sky", "Crisp cerulean blue coat", RewardCategory.COLOR, 180, 0xFF38BDF8, "sky"),
+        RewardItem("color_sky", "Cloud Sky", "Signature Potato cerulean blue coat", RewardCategory.COLOR, 0, 0xFF38BDF8, "sky"),
         RewardItem("color_peach", "Warm Peach", "Sunny apricot pastel coat", RewardCategory.COLOR, 320, 0xFFFB923C, "peach"),
         RewardItem("color_lavender", "Soft Lilac", "Dreamy modern lavender coat", RewardCategory.COLOR, 520, 0xFFA78BFA, "lavender"),
         RewardItem("color_gold", "Championship Gold", "Precious warm honey-gold finish", RewardCategory.COLOR, 980, 0xFFFBBF24, "gold"),
@@ -368,101 +368,12 @@ object GameCatalog {
         else -> 0
     }
 
-    val mathTricks: List<MathTrick> = listOf(
-        MathTrick(
-            id = "trick_square_near_50",
-            title = "Square Any Number Near 50",
-            tag = "SQUARES TO 50²",
-            summary = "Compare to 50 (diff d): compute (25 ± d) for the hundreds, then add d²!",
-            exampleProblem = "47²",
-            steps = listOf(
-                "47 is 3 less than 50 (d = −3)",
-                "Hundreds part: 25 − 3 = 22 → 2200",
-                "Add d²: 3² = 9 → 2209 instantly!"
-            )
-        ),
-        MathTrick(
-            id = "trick_square_5",
-            title = "Square Numbers Ending in 5",
-            tag = "INSTANT",
-            summary = "Multiply the tens digit by (tens + 1), then attach 25.",
-            exampleProblem = "35²",
-            steps = listOf(
-                "Take tens digit 3 × (3 + 1) = 3 × 4 = 12",
-                "Append 25 at the end → 1225"
-            )
-        ),
-        MathTrick(
-            id = "trick_left_right",
-            title = "Left-to-Right Addition",
-            tag = "SPEED +40%",
-            summary = "Add hundreds and tens first instead of carrying from the right.",
-            exampleProblem = "68 + 57",
-            steps = listOf(
-                "Add tens first: 60 + 50 = 110",
-                "Add ones: 8 + 7 = 15",
-                "Combine: 110 + 15 = 125"
-            )
-        ),
-        MathTrick(
-            id = "trick_mul_11",
-            title = "Multiply Any 2-Digit by 11",
-            tag = "VEDIC CLASSIC",
-            summary = "Split the two digits and drop their sum right in the middle.",
-            exampleProblem = "43 × 11",
-            steps = listOf(
-                "Take digits 4 and 3",
-                "Add them: 4 + 3 = 7",
-                "Place 7 in the middle → 473 (carry if sum ≥ 10)"
-            )
-        ),
-        MathTrick(
-            id = "trick_mul_5",
-            title = "Instant ×5 Shortcut",
-            tag = "REFLEX",
-            summary = "Halve the number and attach a zero (or multiply by 10 then halve).",
-            exampleProblem = "48 × 5",
-            steps = listOf(
-                "Half of 48 is 24",
-                "Multiply by 10 → 240",
-                "For odd numbers like 37 × 5: 36/2 = 18, append 5 → 185"
-            )
-        ),
-        MathTrick(
-            id = "trick_sub_round",
-            title = "Round & Adjust Subtraction",
-            tag = "ZERO BORROW",
-            summary = "Round the subtracted number up to the nearest 10, then add back the difference.",
-            exampleProblem = "83 − 28",
-            steps = listOf(
-                "Round 28 up to 30 (+2)",
-                "Compute 83 − 30 = 53",
-                "Add the 2 back → 55"
-            )
-        ),
-        MathTrick(
-            id = "trick_mul_9",
-            title = "Lightning ×9 & ×99",
-            tag = "PRO MOVE",
-            summary = "Multiply by 10 (or 100) and subtract the original number once.",
-            exampleProblem = "34 × 9",
-            steps = listOf(
-                "Multiply by 10: 340",
-                "Subtract 34: 340 − 30 = 310, − 4 = 306"
-            )
-        ),
-        MathTrick(
-            id = "trick_double_half",
-            title = "Double & Halve Multiplication",
-            tag = "GAME CHANGER",
-            summary = "Double one factor and halve the other until one is effortless.",
-            exampleProblem = "16 × 35",
-            steps = listOf(
-                "Halve 16 → 8, double 35 → 70",
-                "Now compute 8 × 70 = 560 effortlessly!"
-            )
-        )
-    )
+    fun dailyGoalSolvedTarget(minutes: Int): Int = when {
+        minutes <= 5 -> 25
+        minutes <= 10 -> 45
+        minutes <= 15 -> 70
+        else -> 110
+    }
 
     fun getBotById(id: String): BotOpponent = bots.firstOrNull { it.id == id } ?: bots.first()
     fun getQuestById(id: String): QuestNode = questNodes.firstOrNull { it.id == id } ?: questNodes.first()
@@ -488,18 +399,5 @@ object GameCatalog {
         val level = ((clamped / perLevel) + 1).coerceAtMost(10)
         val progress = if (level >= 10) 1f else (clamped % perLevel).toFloat() / perLevel.toFloat()
         return level to progress
-    }
-
-    fun mascotTipOfTheMoment(seed: Int, mascotName: String): String {
-        val tips = listOf(
-            "Square near 50 fast: 48² → (25−2)00 + 2² = 2304!",
-            "Ready whenever you are — let's chase a fresh personal best!",
-            "Try Math Drop in Games to sharpen split-second reflexes.",
-            "Weekly Goals drop huge coins to unlock new companions!",
-            "Add left-to-right: tens first, ones second, zero carry stress.",
-            "Hit a 5-streak to ignite Fever Mode and multiply your score!",
-            "Each companion grants a unique XP or Coin bonus!"
-        )
-        return "$mascotName: ${tips[Math.floorMod(seed, tips.size)]}"
     }
 }

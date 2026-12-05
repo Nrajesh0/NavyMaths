@@ -23,6 +23,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
 
+        com.example.audio.SoundEffectEngine.bindContext(applicationContext)
+        com.example.notifications.DailyReminderScheduler.ensureChannel(applicationContext)
+
         val database = NumSparkDatabase.getInstance(applicationContext)
         val repository = NumSparkRepository(database.numSparkDao())
 

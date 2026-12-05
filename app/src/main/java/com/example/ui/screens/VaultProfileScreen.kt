@@ -1,10 +1,18 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,7 +61,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -70,8 +83,10 @@ import com.example.data.model.RewardCategory
 import com.example.data.model.RewardItem
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
+import com.example.ui.components.CoinsChip
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.components.SettingsGearButton
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -95,6 +110,7 @@ fun VaultProfileScreen(
     onBuyStreakFreeze: () -> Unit,
     onBuyPrestigeStar: () -> Unit,
     onUpdateDisplayName: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -102,8 +118,33 @@ fun VaultProfileScreen(
     var selectedCategory by remember { mutableStateOf(RewardCategory.MASCOT) }
     var equipNonce by remember { mutableIntStateOf(0) }
     var trickNonce by remember { mutableIntStateOf(0) }
+    var lastEquippedLabel by remember { mutableStateOf<String?>(null) }
+    val equipScale = remember { Animatable(1f) }
+    val equipSweep = remember { Animatable(1f) }
     var showNameDialog by remember { mutableStateOf(false) }
     var nameDraft by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+
+    LaunchedEffect(equipNonce) {
+        if (equipNonce <= 0) return@LaunchedEffect
+        equipSweep.snapTo(0f)
+        equipScale.snapTo(0.88f)
+        equipScale.animateTo(
+            targetValue = 1.07f,
+            animationSpec = tween(140, easing = FastOutSlowInEasing)
+        )
+        equipScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium)
+        )
+    }
+
+    LaunchedEffect(equipNonce) {
+        if (equipNonce <= 0) return@LaunchedEffect
+        equipSweep.snapTo(0f)
+        equipSweep.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+        delay(1250L)
+        lastEquippedLabel = null
+    }
 
     val activeMascot = GameCatalog.getMascotById(profile.equippedMascotId)
     val (bondLevel, _) = GameCatalog.calculateMascotBond(profile.mascotBondXp)
@@ -166,6 +207,39 @@ fun VaultProfileScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Integrated Studio Header
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Studio",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CoinsChip(coins = profile.sparkCoins)
+                        SettingsGearButton(
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onOpenSettings()
+                            }
+                        )
+                    }
+                }
+            }
+
             // Live Interactive 2D Mascot Studio Pedestal
             item {
                 val rawMascotAccent = Color(activeMascot.accentHex)
@@ -216,7 +290,8 @@ fun VaultProfileScreen(
 
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
+                                .size(152.dp)
+                                .clip(RoundedCornerShape(28.dp))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null
@@ -235,18 +310,89 @@ fun VaultProfileScreen(
                                 .testTag("studio_mascot_tap"),
                             contentAlignment = Alignment.Center
                         ) {
-                            MascotAvatar2D(
-                                mascotId = profile.equippedMascotId,
-                                mood = if (equipNonce > 0 || trickNonce > 0) PipMood.CHEER else PipMood.IDLE,
-                                hatId = profile.equippedHatId,
-                                colorId = profile.equippedColorId,
-                                fxId = profile.equippedFxId,
-                                size = 132.dp,
-                                reactionNonce = equipNonce,
-                                trickNonce = trickNonce
-                            )
+                            // Unified Studio Equip Shimmer Sweep + Expanding Glass Halo
+                            val sweep = equipSweep.value
+                            if (sweep < 0.99f) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val cx = size.width * 0.5f
+                                    val cy = size.height * 0.54f
+                                    val fade = (1f - sweep).coerceIn(0f, 1f)
+                                    val r = size.minDimension * (0.24f + sweep * 0.25f)
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                rawMascotAccent.copy(alpha = 0.26f * fade),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(cx, cy),
+                                            radius = r * 1.15f
+                                        ),
+                                        radius = r * 1.15f,
+                                        center = Offset(cx, cy)
+                                    )
+                                    drawCircle(
+                                        color = rawMascotAccent.copy(alpha = 0.72f * fade),
+                                        radius = r,
+                                        center = Offset(cx, cy),
+                                        style = Stroke(width = (3.5.dp.toPx() * fade).coerceAtLeast(1f))
+                                    )
+                                    // Smooth vertical prismatic light scan across the pedestal
+                                    val scanY = size.height * (0.95f - sweep * 0.90f)
+                                    drawLine(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color.White.copy(alpha = 0.65f * fade),
+                                                rawMascotAccent.copy(alpha = 0.7f * fade),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        start = Offset(size.width * 0.16f, scanY),
+                                        end = Offset(size.width * 0.84f, scanY),
+                                        strokeWidth = 3.dp.toPx()
+                                    )
+                                }
+                            }
+
+                            Box(modifier = Modifier.scale(equipScale.value)) {
+                                MascotAvatar2D(
+                                    mascotId = profile.equippedMascotId,
+                                    mood = if (trickNonce > 0) PipMood.CHEER else PipMood.IDLE,
+                                    hatId = profile.equippedHatId,
+                                    colorId = profile.equippedColorId,
+                                    fxId = profile.equippedFxId,
+                                    size = 132.dp,
+                                    reactionNonce = 0,
+                                    trickNonce = trickNonce
+                                )
+                            }
                         }
-                        Spacer(Modifier.height(6.dp))
+
+                        AnimatedContent(
+                            targetState = lastEquippedLabel,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) + scaleIn(initialScale = 0.92f)) togetherWith
+                                    (fadeOut(tween(180)) + scaleOut(targetScale = 0.92f))
+                            },
+                            label = "studio_equipped_badge"
+                        ) { badge ->
+                            if (badge != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = rawMascotAccent.copy(alpha = if (palette.isDark) 0.24f else 0.14f),
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "Equipped · $badge",
+                                        color = mascotTextAccent,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            } else {
+                                Spacer(Modifier.height(6.dp))
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = profile.displayName,
@@ -326,25 +472,13 @@ fun VaultProfileScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${profile.sparkCoins} Coins",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = palette.skyDeep
-                            )
-                            Text(
-                                text = "·",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "❄ ${profile.streakFreezes} Freeze",
+                                text = "❄ ${profile.streakFreezes} Shields",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.skyDeep
                             )
@@ -367,11 +501,11 @@ fun VaultProfileScreen(
                 }
             }
 
-            // Studio Category Filter Pills (Scrollable 5 Categories!)
+            // Studio Category Filter Pills
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Mascot Studio",
+                        text = "Collection",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = NunitoFontFamily,
                             fontWeight = FontWeight.ExtraBold
@@ -515,6 +649,7 @@ fun VaultProfileScreen(
                                         text = "Select",
                                         height = 38.dp,
                                         onClick = {
+                                            lastEquippedLabel = mascot.name
                                             equipNonce++
                                             onBuyOrEquipMascot(mascot)
                                         },
@@ -531,7 +666,10 @@ fun VaultProfileScreen(
                                         contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         height = 38.dp,
                                         onClick = {
-                                            if (canAfford) equipNonce++
+                                            if (canAfford) {
+                                                lastEquippedLabel = mascot.name
+                                                equipNonce++
+                                            }
                                             onBuyOrEquipMascot(mascot)
                                         },
                                         testTag = "buy_${mascot.id}",
@@ -599,7 +737,7 @@ fun VaultProfileScreen(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Automatically saves your daily streak if you miss 1 day",
+                                        text = "Saves your streak if you miss a day",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -676,7 +814,7 @@ fun VaultProfileScreen(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Permanent Prestige ★ badge + 60 Companion Bond XP",
+                                        text = "Prestige ★ badge + 60 Bond XP",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -829,6 +967,7 @@ fun VaultProfileScreen(
                                         text = "Equip",
                                         height = 38.dp,
                                         onClick = {
+                                            lastEquippedLabel = item.name
                                             equipNonce++
                                             studioSpeech = CompanionVoice.outfitReaction(
                                                 mascotId = activeMascot.id,
@@ -851,6 +990,7 @@ fun VaultProfileScreen(
                                         height = 38.dp,
                                         onClick = {
                                             if (canAfford) {
+                                                lastEquippedLabel = item.name
                                                 equipNonce++
                                                 studioSpeech = CompanionVoice.outfitReaction(
                                                     mascotId = activeMascot.id,

@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
@@ -40,7 +48,10 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -74,11 +86,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.audio.SoundEffectEngine
 import com.example.data.local.UserProfileEntity
+import com.example.data.model.GameCatalog
+import com.example.notifications.DailyReminderScheduler
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
+import com.example.ui.components.SegmentedControl
 import com.example.ui.theme.AccentColorPreset
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
@@ -93,11 +109,16 @@ fun SettingsScreen(
     onToggleAutoSubmit: (Boolean) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
+    onUpdateDailyGoalMinutes: (Int) -> Unit,
+    onUpdateReminderSettings: (enabled: Boolean, hour: Int, minute: Int) -> Unit,
+    onStartAppTour: () -> Unit,
+    onReplayGuidedTour: () -> Unit,
     onRedeemCode: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val activeSurface = SurfaceThemePreset.fromId(profile.surfaceThemeId, fallbackDark = profile.darkThemeEnabled)
@@ -106,6 +127,21 @@ fun SettingsScreen(
     var surfaceExpanded by remember { mutableStateOf(false) }
     var accentExpanded by remember { mutableStateOf(false) }
     var codeDraft by remember { mutableStateOf("") }
+    var reminderNotice by remember { mutableStateOf<String?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            DailyReminderScheduler.scheduleDailyReminder(context, profile.reminderHour, profile.reminderMinute)
+            onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
+            reminderNotice = "Daily reminder scheduled for ${DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)}"
+        } else {
+            DailyReminderScheduler.cancelDailyReminder(context)
+            onUpdateReminderSettings(false, profile.reminderHour, profile.reminderMinute)
+            reminderNotice = "Notification permission denied — enable in Android Settings anytime."
+        }
+    }
 
     val lightPresets = SurfaceThemePreset.entries.filter { !it.isDark }
     val darkPresets = SurfaceThemePreset.entries.filter { it.isDark }
@@ -167,7 +203,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Appearance, audio, gameplay & codes",
+                        text = "Themes, audio & reminders",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -531,7 +567,7 @@ fun SettingsScreen(
                         SettingsSwitchRow(
                             icon = Icons.Rounded.AutoMode,
                             title = "Auto-Submit Answers",
-                            subtitle = "Advance instantly when typed digits match",
+                            subtitle = "Advance when digits match",
                             checked = profile.autoSubmitEnabled,
                             onCheckedChange = onToggleAutoSubmit,
                             testTag = "setting_auto_submit"
@@ -540,7 +576,7 @@ fun SettingsScreen(
                         SettingsSwitchRow(
                             icon = Icons.AutoMirrored.Rounded.VolumeUp,
                             title = "Sound Effects",
-                            subtitle = "Offline chimes, fanfares & mascot tones",
+                            subtitle = "Chimes, fanfares & cues",
                             checked = profile.soundEnabled,
                             onCheckedChange = onToggleSound,
                             testTag = "setting_sound"
@@ -549,11 +585,323 @@ fun SettingsScreen(
                         SettingsSwitchRow(
                             icon = Icons.Rounded.Vibration,
                             title = "Haptic Feedback",
-                            subtitle = "Crisp tactile taps on keypad & games",
+                            subtitle = "Tactile keypad taps",
                             checked = profile.hapticsEnabled,
                             onCheckedChange = onToggleHaptics,
                             testTag = "setting_haptics"
                         )
+                    }
+                }
+
+                // 2B. DAILY GOAL, REMINDERS & GUIDED TOUR
+                item {
+                    Text(
+                        text = "Daily Habit & Reminders",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                    )
+                }
+
+                item {
+                    val goalOptions = listOf(5, 10, 15, 25)
+                    val timePresets = listOf(
+                        Triple("7:30 AM", 7, 30),
+                        Triple("5:00 PM", 17, 0),
+                        Triple("8:00 PM", 20, 0)
+                    )
+
+                    CleanCard(contentPadding = PaddingValues(0.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LocalFireDepartment,
+                                        contentDescription = null,
+                                        tint = palette.amber,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Daily Speed Goal",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${GameCatalog.dailyGoalSolvedTarget(profile.dailyGoalMinutes)} problems / day",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            SegmentedControl(
+                                options = goalOptions,
+                                selected = if (profile.dailyGoalMinutes in goalOptions) profile.dailyGoalMinutes else 10,
+                                labelFor = { "${it}m" },
+                                tagFor = { "setting_goal_$it" },
+                                onSelect = { mins ->
+                                    SoundEffectEngine.playTap()
+                                    onUpdateDailyGoalMinutes(mins)
+                                }
+                            )
+                        }
+
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.NotificationsActive,
+                            title = "Daily Streak Reminder",
+                            subtitle = if (profile.reminderEnabled) {
+                                "Daily at ${DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)}"
+                            } else {
+                                "Daily streak ping"
+                            },
+                            checked = profile.reminderEnabled,
+                            onCheckedChange = { wantEnable ->
+                                SoundEffectEngine.playTap()
+                                if (wantEnable) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            DailyReminderScheduler.scheduleDailyReminder(
+                                                context,
+                                                profile.reminderHour,
+                                                profile.reminderMinute
+                                            )
+                                            onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
+                                            reminderNotice = null
+                                        } else {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    } else {
+                                        DailyReminderScheduler.scheduleDailyReminder(
+                                            context,
+                                            profile.reminderHour,
+                                            profile.reminderMinute
+                                        )
+                                        onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
+                                        reminderNotice = null
+                                    }
+                                } else {
+                                    DailyReminderScheduler.cancelDailyReminder(context)
+                                    onUpdateReminderSettings(false, profile.reminderHour, profile.reminderMinute)
+                                    reminderNotice = null
+                                }
+                            },
+                            testTag = "setting_daily_reminder"
+                        )
+
+                        AnimatedVisibility(visible = profile.reminderEnabled) {
+                            val isCustomTime = timePresets.none {
+                                it.second == profile.reminderHour && it.third == profile.reminderMinute
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                timePresets.forEach { (label, hr, min) ->
+                                    val isSel = profile.reminderHour == hr && profile.reminderMinute == min
+                                    Surface(
+                                        onClick = {
+                                            SoundEffectEngine.playTap()
+                                            DailyReminderScheduler.scheduleDailyReminder(context, hr, min)
+                                            onUpdateReminderSettings(true, hr, min)
+                                        },
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = if (isSel) palette.emeraldSoft else palette.subtleSurface,
+                                        border = BorderStroke(
+                                            if (isSel) 1.4.dp else 1.dp,
+                                            if (isSel) palette.emerald else palette.border
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("setting_time_${hr}_$min")
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            color = if (isSel) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 10.sp
+                                            ),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        SoundEffectEngine.playTap()
+                                        TimePickerDialog(
+                                            context,
+                                            { _, pickedHour, pickedMinute ->
+                                                DailyReminderScheduler.scheduleDailyReminder(context, pickedHour, pickedMinute)
+                                                onUpdateReminderSettings(true, pickedHour, pickedMinute)
+                                            },
+                                            profile.reminderHour,
+                                            profile.reminderMinute,
+                                            DateFormat.is24HourFormat(context)
+                                        ).show()
+                                    },
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = if (isCustomTime) palette.emeraldSoft else palette.subtleSurface,
+                                    border = BorderStroke(
+                                        if (isCustomTime) 1.4.dp else 1.dp,
+                                        if (isCustomTime) palette.emerald else palette.border
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("setting_time_custom")
+                                ) {
+                                    Text(
+                                        text = if (isCustomTime) {
+                                            DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)
+                                        } else {
+                                            "Custom"
+                                        },
+                                        color = if (isCustomTime) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 10.sp
+                                        ),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (reminderNotice != null) {
+                            Text(
+                                text = reminderNotice!!,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.skyDeep,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            )
+                        }
+
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    SoundEffectEngine.playTap()
+                                    onStartAppTour()
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("setting_app_tour"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = palette.sky,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "App Walkthrough",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Quick tour of all 5 tabs",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(shape = RoundedCornerShape(9.dp), color = palette.skySoft) {
+                                Text(
+                                    text = "Tour",
+                                    color = palette.skyDeep,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    SoundEffectEngine.playTap()
+                                    onReplayGuidedTour()
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("setting_replay_tour"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Redo Initial Setup",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Goal, reminder & speed check",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(shape = RoundedCornerShape(9.dp), color = palette.subtleSurface) {
+                                Text(
+                                    text = "Redo",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -592,12 +940,12 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Bonus & Creator Codes",
+                                    text = "Bonus & Promo Codes",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Unlock test packs or special rewards",
+                                    text = "Enter a coin code",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -682,7 +1030,7 @@ fun SettingsScreen(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "NavyMaths v${BuildConfig.VERSION_NAME} · 100% Offline",
+                            text = "Potato v${BuildConfig.VERSION_NAME} · 100% Offline",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily
                             ),

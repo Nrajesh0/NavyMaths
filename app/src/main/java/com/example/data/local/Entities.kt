@@ -23,11 +23,11 @@ data class UserProfileEntity(
     val soundEnabled: Boolean = true,
     val darkThemeEnabled: Boolean = true,
     val surfaceThemeId: String = "dark_amoled",
-    val accentColorId: String = "accent_emerald",
+    val accentColorId: String = "accent_cyan",
     val equippedMascotId: String = "mascot_pip",
     val equippedTitleId: String = "title_spark",
     val equippedHatId: String = "hat_none",
-    val equippedColorId: String = "color_default",
+    val equippedColorId: String = "color_sky",
     val equippedFxId: String = "fx_none",
     val mascotBondXp: Int = 0,
     val lastMascotGiftDay: Long = 0L,
@@ -37,7 +37,15 @@ data class UserProfileEntity(
     val dailyBotWinsIds: String = "",
     val dailyChallengeDay: Long = 0L,
     val dailyChallengeBestScore: Int = 0,
-    val dailyChallengeMedal: String = ""
+    val dailyChallengeMedal: String = "",
+    val onboardingCompleted: Boolean = false,
+    val dailyGoalMinutes: Int = 10,
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 19,
+    val reminderMinute: Int = 0,
+    val dailyWorkoutEpochDay: Long = 0L,
+    val dailyWorkoutStepsMask: Int = 0,
+    val completedLessonIds: String = ""
 )
 
 @Entity(tableName = "session_history")
@@ -110,4 +118,13 @@ data class OperationStatEntity(
 data class DailyActivityCount(
     val epochDay: Long,
     val totalSolved: Int
+)
+
+data class ModeRecordSummary(
+    val mode: String,
+    val bestScore: Int,
+    val runCount: Int,
+    val bestCombo: Int,
+    val bestAccuracy: Int = 0,
+    val bestQpm: Double = 0.0
 )

@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.local.ClaimedChestEntity
 import com.example.data.local.DailyActivityCount
 import com.example.data.local.DailyMissionEntity
+import com.example.data.local.ModeRecordSummary
 import com.example.data.local.NumSparkDao
 import com.example.data.local.OperationStatEntity
 import com.example.data.local.QuestProgressEntity
@@ -43,6 +44,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     val profile: Flow<UserProfileEntity> = dao.observeProfile().map { it ?: UserProfileEntity() }
     val recentSessions: Flow<List<SessionHistoryEntity>> = dao.observeRecentSessions()
+    val modeRecords: Flow<Map<String, ModeRecordSummary>> =
+        dao.observeModeRecords().map { list -> list.associateBy { it.mode } }
+    val beatenBotNames: Flow<Set<String>> =
+        dao.observeBeatenBotNames().map { it.toSet() }
     val questProgress: Flow<Map<String, QuestProgressEntity>> =
         dao.observeQuestProgress().map { list -> list.associateBy { it.nodeId } }
     val unlockedRewardIds: Flow<Set<String>> =
@@ -52,6 +57,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 "title_spark",
                 "hat_none",
                 "color_default",
+                "color_sky",
                 "fx_none"
             )
         }
@@ -77,7 +83,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         if (existing == null) {
             dao.upsertProfile(UserProfileEntity())
         }
-        listOf("mascot_pip", "title_spark", "hat_none", "color_default", "fx_none").forEach {
+        listOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none").forEach {
             dao.insertUnlockedReward(UnlockedRewardEntity(it))
         }
         ensureMissions()
@@ -182,9 +188,33 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val today = currentEpochDay()
         val week = currentEpochWeek()
         val totalAnswered = correctCount + wrongCount
-        val accuracy = if (totalAnswered > 0) {
-            ((correctCount.toDouble() / totalAnswered) * 100.0).roundToInt().coerceIn(0, 100)
-        } else 0
+        if (totalAnswered == 0) {
+            val botNameIdle = if (mode == GameMode.BOT_DUEL && botId != null) GameCatalog.getBotById(botId).name else null
+            return SessionSummaryResult(
+                mode = mode,
+                difficulty = difficulty,
+                durationSeconds = durationSeconds,
+                totalAnswered = 0,
+                correctCount = 0,
+                wrongCount = 0,
+                accuracyPercent = 0,
+                score = 0,
+                qpm = 0.0,
+                maxCombo = 0,
+                peakTier = peakTier,
+                xpEarned = 0,
+                coinsEarned = 0,
+                leveledUp = false,
+                newLevel = profile.level,
+                isNewPersonalBest = false,
+                questNodeId = questNodeId,
+                botName = botNameIdle,
+                botScore = botScore,
+                wonBotMatch = false,
+                missedQuestions = missedQuestions
+            )
+        }
+        val accuracy = ((correctCount.toDouble() / totalAnswered) * 100.0).roundToInt().coerceIn(0, 100)
 
         val effectiveMinutes = (elapsedSeconds.coerceAtLeast(5)) / 60.0
         val qpm = if (correctCount > 0) (correctCount / effectiveMinutes) else 0.0
@@ -331,7 +361,17 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val newBestQpm = maxOf(profile.bestQpm, qpm)
         val newElo = (profile.botElo + eloDelta).coerceAtLeast(600)
 
-        val bondGain = (correctCount / 2).coerceIn(2, 35)
+        val bondGain = if (correctCount > 0) (correctCount / 2).coerceIn(1, 35) else 0
+        // Auto-mark Daily Workout steps (bit 0 = Sprint/Daily/Survival, bit 1 = Quest/Focus, bit 2 = Arcade/Bot Duel)
+        val existingWorkoutMask = if (profile.dailyWorkoutEpochDay == today) profile.dailyWorkoutStepsMask else 0
+        val workoutBit = when (mode) {
+            GameMode.SPEED_DRILL, GameMode.DAILY_CHALLENGE, GameMode.SURVIVAL -> 1
+            GameMode.QUEST -> 2
+            GameMode.ARCADE_DROP, GameMode.ARCADE_TRUE_FALSE, GameMode.ARCADE_MATRIX,
+            GameMode.ARCADE_OPERATOR, GameMode.BOT_DUEL -> 4
+        }
+        val nextWorkoutMask = existingWorkoutMask or workoutBit
+
         dao.upsertProfile(
             profile.copy(
                 xp = newXp,
@@ -351,7 +391,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 dailyBotWinsIds = beatenTodaySet.joinToString(","),
                 dailyChallengeDay = nextDailyChallengeDay,
                 dailyChallengeBestScore = nextDailyChallengeBest,
-                dailyChallengeMedal = nextDailyChallengeMedal
+                dailyChallengeMedal = nextDailyChallengeMedal,
+                dailyWorkoutEpochDay = today,
+                dailyWorkoutStepsMask = nextWorkoutMask
             )
         )
 
@@ -476,10 +518,11 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun claimChapterChest(chest: ChapterChest): Boolean {
+        val insertedRowId = dao.insertClaimedChest(ClaimedChestEntity(chest.chestId))
+        if (insertedRowId == -1L) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val newXp = profile.xp + chest.rewardXp
         val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
-        dao.insertClaimedChest(ClaimedChestEntity(chest.chestId))
         dao.upsertProfile(
             profile.copy(
                 xp = newXp,
@@ -492,9 +535,14 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     suspend fun buyOrEquipMascot(mascot: MascotDefinition, alreadyUnlocked: Boolean): Boolean {
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
-        if (!alreadyUnlocked) {
+        val isOwnedInDb = alreadyUnlocked || mascot.costCoins == 0 || dao.isRewardUnlocked(mascot.id)
+        if (!isOwnedInDb) {
             if (profile.sparkCoins < mascot.costCoins) return false
-            dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
+            val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
+            if (inserted == -1L) {
+                dao.upsertProfile(profile.copy(equippedMascotId = mascot.id))
+                return true
+            }
             dao.upsertProfile(
                 profile.copy(
                     sparkCoins = profile.sparkCoins - mascot.costCoins,
@@ -515,24 +563,30 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     suspend fun purchaseOrEquipReward(item: RewardItem, alreadyUnlocked: Boolean): Boolean {
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
-        if (!alreadyUnlocked) {
+        val requiredMascotId = item.exclusiveMascotId
+        if (requiredMascotId != null && requiredMascotId != "mascot_pip" && !dao.isRewardUnlocked(requiredMascotId)) {
+            return false
+        }
+        val isOwnedInDb = alreadyUnlocked || item.costCoins == 0 || dao.isRewardUnlocked(item.id)
+        if (!isOwnedInDb) {
             if (profile.sparkCoins < item.costCoins) return false
-            dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
+            val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
+            val coinsToDeduct = if (inserted == -1L) 0 else item.costCoins
             val updated = when (item.category) {
                 RewardCategory.TITLE -> profile.copy(
-                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    sparkCoins = profile.sparkCoins - coinsToDeduct,
                     equippedTitleId = item.id
                 )
                 RewardCategory.HAT -> profile.copy(
-                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    sparkCoins = profile.sparkCoins - coinsToDeduct,
                     equippedHatId = item.id
                 )
                 RewardCategory.COLOR -> profile.copy(
-                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    sparkCoins = profile.sparkCoins - coinsToDeduct,
                     equippedColorId = item.id
                 )
                 RewardCategory.FX -> profile.copy(
-                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    sparkCoins = profile.sparkCoins - coinsToDeduct,
                     equippedFxId = item.id
                 )
                 RewardCategory.MASCOT, RewardCategory.BOOST -> profile
@@ -569,10 +623,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         return true to "Streak Freeze stocked! (${p.streakFreezes + 1}/${GameCatalog.STREAK_FREEZE_MAX})"
     }
 
-    suspend fun buyPrestigeStar(): Pair<Boolean, String> {
+    suspend fun buyPrestigeStar(): Triple<Boolean, String, Int> {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
         if (p.sparkCoins < GameCatalog.PRESTIGE_STAR_COST) {
-            return false to "Need ${GameCatalog.PRESTIGE_STAR_COST} coins for a Mastery Prestige Star"
+            return Triple(false, "Need ${GameCatalog.PRESTIGE_STAR_COST} coins for a Mastery Prestige Star", p.prestigeStars)
         }
         val nextStars = p.prestigeStars + 1
         dao.upsertProfile(
@@ -582,7 +636,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 mascotBondXp = (p.mascotBondXp + 60).coerceAtMost(9999)
             )
         )
-        return true to "Mastery Star ★$nextStars unlocked! (+60 Companion Bond)"
+        return Triple(true, "Mastery Star ★$nextStars unlocked! (+60 Companion Bond)", nextStars)
     }
 
     suspend fun updateAutoSubmit(enabled: Boolean) {
@@ -648,10 +702,123 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         return firstToday to bonusCoins
     }
 
+    suspend fun completeOnboarding(
+        displayName: String,
+        dailyGoalMinutes: Int,
+        reminderEnabled: Boolean,
+        reminderHour: Int,
+        reminderMinute: Int,
+        welcomeCoins: Int = 60,
+        welcomeXp: Int = 40
+    ): Boolean {
+        ensureInitialized()
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val firstCompletion = !p.onboardingCompleted
+        val trimmed = displayName.trim().take(20).ifEmpty { p.displayName.ifBlank { "Speedster" } }
+        val bonusCoins = if (firstCompletion) welcomeCoins else 0
+        val bonusXp = if (firstCompletion) welcomeXp else 0
+        val newXp = p.xp + bonusXp
+        val (newLv, _) = GameCatalog.calculateLevelFromXp(newXp)
+        dao.upsertProfile(
+            p.copy(
+                displayName = trimmed,
+                dailyGoalMinutes = dailyGoalMinutes.coerceIn(5, 30),
+                reminderEnabled = reminderEnabled,
+                reminderHour = reminderHour.coerceIn(0, 23),
+                reminderMinute = reminderMinute.coerceIn(0, 59),
+                onboardingCompleted = true,
+                sparkCoins = p.sparkCoins + bonusCoins,
+                xp = newXp,
+                level = newLv
+            )
+        )
+        return firstCompletion
+    }
+
+    suspend fun resetOnboardingForReplay() {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(onboardingCompleted = false))
+    }
+
+    suspend fun updateDailyGoalMinutes(minutes: Int) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(dailyGoalMinutes = minutes.coerceIn(5, 30)))
+    }
+
+    suspend fun updateReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(
+            p.copy(
+                reminderEnabled = enabled,
+                reminderHour = hour.coerceIn(0, 23),
+                reminderMinute = minute.coerceIn(0, 59)
+            )
+        )
+    }
+
+    suspend fun claimDailyMilestoneChest(tier: Int, rewardCoins: Int, rewardXp: Int): Boolean {
+        val today = currentEpochDay()
+        val chestId = "daily_milestone_${today}_$tier"
+        val inserted = dao.insertClaimedChest(ClaimedChestEntity(chestId))
+        if (inserted == -1L) return false
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val newXp = p.xp + rewardXp
+        val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
+        dao.upsertProfile(
+            p.copy(
+                xp = newXp,
+                level = newLevel,
+                sparkCoins = p.sparkCoins + rewardCoins,
+                mascotBondXp = (p.mascotBondXp + 12).coerceAtMost(9999)
+            )
+        )
+        return true
+    }
+
+    suspend fun markDailyWorkoutStep(stepBit: Int) {
+        val today = currentEpochDay()
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val curMask = if (p.dailyWorkoutEpochDay == today) p.dailyWorkoutStepsMask else 0
+        dao.upsertProfile(
+            p.copy(
+                dailyWorkoutEpochDay = today,
+                dailyWorkoutStepsMask = curMask or stepBit
+            )
+        )
+    }
+
+    suspend fun completeExamLesson(lessonId: String, rewardCoins: Int, rewardXp: Int): Boolean {
+        ensureInitialized()
+        val today = currentEpochDay()
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val completed = p.completedLessonIds
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableSet()
+        val firstTime = completed.add(lessonId)
+        val grantedCoins = if (firstTime) rewardCoins else 15
+        val grantedXp = if (firstTime) rewardXp else 20
+        val newXp = p.xp + grantedXp
+        val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
+        val curMask = if (p.dailyWorkoutEpochDay == today) p.dailyWorkoutStepsMask else 0
+        dao.upsertProfile(
+            p.copy(
+                completedLessonIds = completed.joinToString(","),
+                sparkCoins = p.sparkCoins + grantedCoins,
+                xp = newXp,
+                level = newLevel,
+                mascotBondXp = (p.mascotBondXp + if (firstTime) 25 else 8).coerceAtMost(9999),
+                dailyWorkoutEpochDay = today,
+                dailyWorkoutStepsMask = curMask or 2
+            )
+        )
+        return firstTime
+    }
+
     /**
      * Developer / Tester Redeem Code:
-     * "POTATO" unlocks max coins (99,999), max XP/Level, max Bond, ALL mascots, ALL items,
-     * and unlocks all Quest stages so the user can test every feature freely.
+     * "POTATO" grants Spark Coins without bypassing mascot, gear, or quest unlocks.
      */
     suspend fun redeemCode(rawCode: String): String? {
         ensureInitialized()
@@ -659,41 +826,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         if (normalized != "POTATO") return null
 
         val p = dao.getProfileOnce() ?: UserProfileEntity()
-        val maxXp = maxOf(p.xp, 120_000)
-        val (newLv, _) = GameCatalog.calculateLevelFromXp(maxXp)
-
-        // Unlock ALL 6 mascots & ALL Studio items (hats, FX, coats, titles)
-        GameCatalog.mascots.forEach { dao.insertUnlockedReward(UnlockedRewardEntity(it.id)) }
-        GameCatalog.rewards.forEach { dao.insertUnlockedReward(UnlockedRewardEntity(it.id)) }
-
-        // Unlock all Quest stages so user can try any chapter or boss immediately
-        GameCatalog.questNodes.forEach { node ->
-            val existing = dao.getQuestProgressOnce(node.id)
-            if (existing == null) {
-                dao.upsertQuestProgress(
-                    QuestProgressEntity(
-                        nodeId = node.id,
-                        starsEarned = 3,
-                        bestScore = 1500,
-                        bestAccuracy = 98
-                    )
-                )
-            }
-        }
-
+        val grantedCoins = if (p.sparkCoins < 99_999) 99_999 else p.sparkCoins + 10_000
         dao.upsertProfile(
-            p.copy(
-                sparkCoins = maxOf(p.sparkCoins, 99_999),
-                xp = maxXp,
-                level = newLv,
-                currentStreak = maxOf(p.currentStreak, 14),
-                bestStreak = maxOf(p.bestStreak, 14),
-                botElo = maxOf(p.botElo, 2200),
-                mascotBondXp = maxOf(p.mascotBondXp, 800),
-                streakFreezes = GameCatalog.STREAK_FREEZE_MAX,
-                prestigeStars = maxOf(p.prestigeStars, 3)
-            )
+            p.copy(sparkCoins = grantedCoins)
         )
-        return "POTATO Activated! Max Coins, Level $newLv, All Mascots, Gear & Quests Unlocked!"
+        return "POTATO redeemed! Coins added to your balance."
     }
 }
