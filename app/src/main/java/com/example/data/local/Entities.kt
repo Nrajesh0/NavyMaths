@@ -22,6 +22,8 @@ data class UserProfileEntity(
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
     val darkThemeEnabled: Boolean = false,
+    val surfaceThemeId: String = "light_snow",
+    val accentColorId: String = "accent_emerald",
     val equippedMascotId: String = "mascot_pip",
     val equippedTitleId: String = "title_spark",
     val equippedHatId: String = "hat_none",

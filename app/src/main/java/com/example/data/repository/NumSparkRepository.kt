@@ -512,7 +512,23 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     suspend fun updateDarkTheme(enabled: Boolean) {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
-        dao.upsertProfile(p.copy(darkThemeEnabled = enabled))
+        val nextSurface = if (enabled) {
+            if (p.surfaceThemeId.startsWith("dark_")) p.surfaceThemeId else "dark_navy"
+        } else {
+            if (p.surfaceThemeId.startsWith("light_")) p.surfaceThemeId else "light_snow"
+        }
+        dao.upsertProfile(p.copy(darkThemeEnabled = enabled, surfaceThemeId = nextSurface))
+    }
+
+    suspend fun updateSurfaceTheme(themeId: String) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val isDark = themeId.startsWith("dark_")
+        dao.upsertProfile(p.copy(surfaceThemeId = themeId, darkThemeEnabled = isDark))
+    }
+
+    suspend fun updateAccentColor(accentId: String) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(accentColorId = accentId))
     }
 
     suspend fun updateDisplayName(name: String) {

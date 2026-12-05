@@ -112,13 +112,14 @@ fun ChunkyButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = LocalNumSparkPalette.current.emerald,
-    lipColor: Color = LocalNumSparkPalette.current.emeraldDeep,
+    lipColor: Color = LocalNumSparkPalette.current.accentLip,
     contentColor: Color = Color.White,
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = 52.dp,
     testTag: String = ""
 ) {
+    val palette = LocalNumSparkPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
@@ -129,8 +130,20 @@ fun ChunkyButton(
         label = "chunky_press"
     )
 
+    // In dark themes, *Deep palette tokens are bright text tints; keep 3D button lips richly shaded.
+    val resolvedLip = if (palette.isDark && lipColor != palette.border && lipColor != palette.accentLip) {
+        Color(
+            red = (containerColor.red * 0.68f).coerceIn(0f, 1f),
+            green = (containerColor.green * 0.68f).coerceIn(0f, 1f),
+            blue = (containerColor.blue * 0.68f).coerceIn(0f, 1f),
+            alpha = containerColor.alpha
+        )
+    } else {
+        lipColor
+    }
+
     val activeFill = if (enabled) containerColor else containerColor.copy(alpha = 0.35f)
-    val activeLip = if (enabled) lipColor else lipColor.copy(alpha = 0.25f)
+    val activeLip = if (enabled) resolvedLip else resolvedLip.copy(alpha = 0.25f)
 
     Box(
         modifier = modifier

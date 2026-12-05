@@ -13,6 +13,8 @@ import com.example.data.model.Difficulty
 import com.example.data.model.MascotDefinition
 import com.example.data.model.OperationType
 import com.example.data.model.RewardItem
+import com.example.audio.SoundEffectEngine
+import com.example.data.model.RewardCategory
 import com.example.data.repository.NumSparkRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +27,20 @@ data class QuickDrillConfig(
     val difficulty: Difficulty = Difficulty.MEDIUM,
     val durationSeconds: Int = 120,
     val operation: OperationType = OperationType.MIXED
+)
+
+data class UnlockCelebrationEvent(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val rarityLabel: String,
+    val perkLabel: String? = null,
+    val mascotId: String,
+    val hatId: String,
+    val colorId: String,
+    val fxId: String,
+    val accentHex: Long,
+    val isMascot: Boolean
 )
 
 class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
@@ -89,6 +105,9 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
+    private val _unlockEvent = MutableStateFlow<UnlockCelebrationEvent?>(null)
+    val unlockEvent: StateFlow<UnlockCelebrationEvent?> = _unlockEvent.asStateFlow()
+
     val todayEpochDay: Long get() = repository.currentEpochDay()
 
     init {
@@ -131,10 +150,33 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch {
             val alreadyUnlocked = unlockedRewardIds.value.contains(mascot.id)
             val ok = repository.buyOrEquipMascot(mascot, alreadyUnlocked)
-            _toastMessage.value = when {
-                !ok -> "Need ${mascot.costCoins} coins to unlock ${mascot.name}"
-                !alreadyUnlocked -> "Unlocked ${mascot.name} the ${mascot.speciesLabel}!"
-                else -> "${mascot.name} is now your active buddy!"
+            when {
+                !ok -> _toastMessage.value = "Need ${mascot.costCoins} coins to unlock ${mascot.name}"
+                !alreadyUnlocked -> {
+                    SoundEffectEngine.playUnlockFanfare()
+                    val rarity = when {
+                        mascot.costCoins >= 1400 -> "LEGENDARY COMPANION"
+                        mascot.costCoins >= 700 -> "EPIC COMPANION"
+                        else -> "NEW COMPANION"
+                    }
+                    _unlockEvent.value = UnlockCelebrationEvent(
+                        id = mascot.id,
+                        title = mascot.name,
+                        subtitle = "${mascot.speciesLabel} · ${mascot.personality}",
+                        rarityLabel = rarity,
+                        perkLabel = mascot.perkLabel,
+                        mascotId = mascot.id,
+                        hatId = profile.value.equippedHatId,
+                        colorId = "color_default",
+                        fxId = profile.value.equippedFxId,
+                        accentHex = mascot.accentHex,
+                        isMascot = true
+                    )
+                }
+                else -> {
+                    SoundEffectEngine.playMascotJoy(1)
+                    _toastMessage.value = "${mascot.name} is now your active buddy!"
+                }
             }
         }
     }
@@ -143,12 +185,40 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch {
             val alreadyUnlocked = unlockedRewardIds.value.contains(item.id)
             val ok = repository.purchaseOrEquipReward(item, alreadyUnlocked)
-            _toastMessage.value = when {
-                !ok -> "Need ${item.costCoins} coins to unlock ${item.name}"
-                !alreadyUnlocked -> "Unlocked & equipped ${item.name}!"
-                else -> "Equipped ${item.name}!"
+            when {
+                !ok -> _toastMessage.value = "Need ${item.costCoins} coins to unlock ${item.name}"
+                !alreadyUnlocked -> {
+                    SoundEffectEngine.playUnlockFanfare()
+                    val p = profile.value
+                    val rarity = when {
+                        item.costCoins >= 900 -> "LEGENDARY ${item.category.label.uppercase()}"
+                        item.costCoins >= 400 -> "EPIC ${item.category.label.uppercase()}"
+                        else -> "RARE ${item.category.label.uppercase()}"
+                    }
+                    _unlockEvent.value = UnlockCelebrationEvent(
+                        id = item.id,
+                        title = item.name,
+                        subtitle = item.description,
+                        rarityLabel = rarity,
+                        perkLabel = if (item.category == RewardCategory.TITLE) "Profile Badge Equipped" else "Auto-Equipped on Your Buddy",
+                        mascotId = item.exclusiveMascotId ?: p.equippedMascotId,
+                        hatId = if (item.category == RewardCategory.HAT) item.id else p.equippedHatId,
+                        colorId = if (item.category == RewardCategory.COLOR) item.id else p.equippedColorId,
+                        fxId = if (item.category == RewardCategory.FX) item.id else p.equippedFxId,
+                        accentHex = item.accentHex,
+                        isMascot = false
+                    )
+                }
+                else -> {
+                    SoundEffectEngine.playTap()
+                    _toastMessage.value = "Equipped ${item.name}!"
+                }
             }
         }
+    }
+
+    fun dismissUnlockEvent() {
+        _unlockEvent.value = null
     }
 
     fun toggleAutoSubmit(enabled: Boolean) {
@@ -160,12 +230,20 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     }
 
     fun toggleSound(enabled: Boolean) {
-        com.example.audio.SoundEffectEngine.enabled = enabled
+        SoundEffectEngine.enabled = enabled
         viewModelScope.launch { repository.updateSoundEnabled(enabled) }
     }
 
     fun toggleDarkTheme(enabled: Boolean) {
         viewModelScope.launch { repository.updateDarkTheme(enabled) }
+    }
+
+    fun selectSurfaceTheme(themeId: String) {
+        viewModelScope.launch { repository.updateSurfaceTheme(themeId) }
+    }
+
+    fun selectAccentColor(accentId: String) {
+        viewModelScope.launch { repository.updateAccentColor(accentId) }
     }
 
     fun highFiveMascot() {

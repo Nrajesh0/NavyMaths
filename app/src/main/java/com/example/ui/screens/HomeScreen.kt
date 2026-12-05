@@ -38,11 +38,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +62,7 @@ import com.example.audio.SoundEffectEngine
 import com.example.data.local.DailyMissionEntity
 import com.example.data.local.OperationStatEntity
 import com.example.data.local.UserProfileEntity
+import com.example.data.model.CompanionVoice
 import com.example.data.model.Difficulty
 import com.example.data.model.GameCatalog
 import com.example.data.model.OperationType
@@ -68,7 +71,6 @@ import com.example.ui.components.CleanCard
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
 import com.example.ui.components.SegmentedControl
-import com.example.ui.components.mascotTrickLabel
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -104,7 +106,15 @@ fun HomeScreen(
     val (bondLevel, bondProgress) = GameCatalog.calculateMascotBond(profile.mascotBondXp)
     val equippedTitle = GameCatalog.rewards.firstOrNull { it.id == profile.equippedTitleId }?.name ?: "Spark Rookie"
     val activeMascot = GameCatalog.getMascotById(profile.equippedMascotId)
-    val mascotAccent = Color(activeMascot.accentHex)
+    val rawMascotAccent = Color(activeMascot.accentHex)
+    val mascotAccent = if (palette.isDark) {
+        Color(
+            red = (rawMascotAccent.red * 0.58f + 0.42f).coerceIn(0f, 1f),
+            green = (rawMascotAccent.green * 0.58f + 0.42f).coerceIn(0f, 1f),
+            blue = (rawMascotAccent.blue * 0.58f + 0.42f).coerceIn(0f, 1f),
+            alpha = 1f
+        )
+    } else rawMascotAccent
     val dailyGiftReady = profile.lastMascotGiftDay != todayEpochDay
 
     // Identify weakest operation for 1-tap Smart Drill (falls back to 60s Mixed Warm-Up)
@@ -117,26 +127,46 @@ fun HomeScreen(
         OperationType.entries.firstOrNull { it.name == weakest?.operation } ?: OperationType.MIXED
     }
 
-    var tipSeed by remember { mutableIntStateOf(profile.totalSolved % 7) }
+    var ambientSeed by remember { mutableIntStateOf(profile.totalSolved % 5) }
     var trickNonce by remember { mutableIntStateOf(0) }
-    var speechLine by remember(activeMascot.id) {
-        mutableStateOf(GameCatalog.mascotTipOfTheMoment(tipSeed, activeMascot.name))
+    var speechLine by remember(activeMascot.id, profile.displayName) {
+        mutableStateOf(
+            CompanionVoice.homeGreeting(
+                mascotId = activeMascot.id,
+                userName = profile.displayName,
+                streak = profile.currentStreak,
+                totalSolved = profile.totalSolved
+            )
+        )
     }
     var selectedGoalsTab by remember { mutableStateOf(GoalsTab.DAILY) }
+
+    // Gentle autonomous companion chatter so your buddy feels alive on its own
+    LaunchedEffect(activeMascot.id, profile.displayName, trickNonce) {
+        while (true) {
+            delay(11_000L)
+            ambientSeed++
+            speechLine = CompanionVoice.ambientThought(
+                mascotId = activeMascot.id,
+                userName = profile.displayName,
+                seed = ambientSeed,
+                inStudio = false
+            )
+        }
+    }
 
     val dailyReadyCount = dailyMissions.count { !it.claimed && it.currentCount >= it.targetCount }
     val weeklyReadyCount = weeklyMissions.count { !it.claimed && it.currentCount >= it.targetCount }
 
-    fun triggerCompanionTrick() {
+    fun triggerCompanionReaction() {
         trickNonce++
         if (profile.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         SoundEffectEngine.playMascotJoy(trickNonce)
-        speechLine = if (trickNonce % 2 == 1) {
-            mascotTrickLabel(trickNonce, activeMascot.name)
-        } else {
-            tipSeed++
-            GameCatalog.mascotTipOfTheMoment(tipSeed, activeMascot.name)
-        }
+        speechLine = CompanionVoice.playfulReply(
+            mascotId = activeMascot.id,
+            userName = profile.displayName,
+            nonce = trickNonce
+        )
     }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -184,7 +214,7 @@ fun HomeScreen(
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null
-                                        ) { triggerCompanionTrick() },
+                                        ) { triggerCompanionReaction() },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     MascotAvatar2D(
@@ -289,7 +319,7 @@ fun HomeScreen(
                                     }
 
                                     Text(
-                                        text = "$equippedTitle · Tap ${activeMascot.name} for tricks",
+                                        text = "$equippedTitle · ${activeMascot.name}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -298,36 +328,49 @@ fun HomeScreen(
                                 }
                             }
 
-                            // Crisp Animated Speech Bubble from Your Companion
+                            // Living Companion Speech Bubble
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = palette.subtleSurface.copy(alpha = 0.85f),
+                                color = palette.subtleSurface.copy(alpha = 0.9f),
+                                border = BorderStroke(1.dp, mascotAccent.copy(alpha = if (palette.isDark) 0.24f else 0.16f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                AnimatedContent(
-                                    targetState = speechLine,
-                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                                    label = "speech_anim"
-                                ) { line ->
-                                    Text(
-                                        text = line,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(mascotAccent)
                                     )
+                                    AnimatedContent(
+                                        targetState = speechLine,
+                                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                        label = "speech_anim",
+                                        modifier = Modifier.weight(1f)
+                                    ) { line ->
+                                        Text(
+                                            text = line,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
 
-                            // Evenly Balanced Companion Action Strip (High-Five + Speed Tricks)
+                            // Evenly Balanced Companion Action Strip (High-Five + Smart Drill)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Surface(
                                     onClick = {
-                                        triggerCompanionTrick()
+                                        triggerCompanionReaction()
                                         onHighFiveMascot()
                                     },
                                     modifier = Modifier

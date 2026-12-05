@@ -459,7 +459,7 @@ object GameCatalog {
     fun mascotTipOfTheMoment(seed: Int, mascotName: String): String {
         val tips = listOf(
             "Square near 50 fast: 48² → (25−2)00 + 2² = 2304!",
-            "Tap me anytime for tricks, dances, and daily high-fives!",
+            "Ready whenever you are — let's chase a fresh personal best!",
             "Try Math Drop in Games to sharpen split-second reflexes.",
             "Weekly Goals drop huge coins to unlock new companions!",
             "Add left-to-right: tens first, ones second, zero carry stress.",

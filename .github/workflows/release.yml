@@ -1,0 +1,142 @@
+name: NavyMaths Auto Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "app/build.gradle.kts"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  detect-version-bump:
+    name: Detect Version Bump
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version_name: ${{ steps.check.outputs.version_name }}
+      version_code: ${{ steps.check.outputs.version_code }}
+      tag_name: ${{ steps.check.outputs.tag_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check versionName / versionCode bump
+        id: check
+        shell: bash
+        run: |
+          CUR_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          CUR_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+
+          echo "Current versionName=$CUR_NAME, versionCode=$CUR_CODE"
+          echo "version_name=$CUR_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$CUR_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag_name=v${CUR_NAME}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "Manual dispatch — proceeding with build and release."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git rev-parse HEAD~1 >/dev/null 2>&1; then
+            PREV_FILE=$(git show HEAD~1:app/build.gradle.kts 2>/dev/null || true)
+            PREV_NAME=$(echo "$PREV_FILE" | grep -E 'versionName\s*=' | head -n1 | sed -E 's/.*"([^"]+)".*/\1/' || true)
+            PREV_CODE=$(echo "$PREV_FILE" | grep -E 'versionCode\s*=' | head -n1 | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+            echo "Previous versionName=$PREV_NAME, versionCode=$PREV_CODE"
+
+            if [ "$CUR_NAME" != "$PREV_NAME" ] || [ "$CUR_CODE" != "$PREV_CODE" ]; then
+              echo "Version bump detected! Proceeding to build release."
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "No version bump in app/build.gradle.kts. Skipping release."
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Initial commit detected — proceeding with initial release."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-release:
+    name: Build NavyMaths & Publish Release
+    needs: detect-version-bump
+    if: needs.detect-version-bump.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare signing keystore
+        id: signing
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "Release upload keystore configured."
+          else
+            if [ -f debug.keystore.base64 ]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            fi
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
+            echo "No release signing secrets found — building installable debug-signed APK."
+          fi
+
+      - name: Build Android App (Release)
+        if: steps.signing.outputs.mode == 'release'
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Build Android App (Installable Debug Fallback)
+        if: steps.signing.outputs.mode == 'debug'
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Stage release artifacts
+        id: artifacts
+        env:
+          VER_NAME: ${{ needs.detect-version-bump.outputs.version_name }}
+          VER_CODE: ${{ needs.detect-version-bump.outputs.version_code }}
+          BUILD_MODE: ${{ steps.signing.outputs.mode }}
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          if [ "$BUILD_MODE" = "release" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.aab"
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.apk"
+          fi
+          ls -lh release-assets
+
+      - name: Create GitHub Release & Attach Artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.detect-version-bump.outputs.tag_name }}
+          name: NavyMaths ${{ needs.detect-version-bump.outputs.tag_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-assets/*

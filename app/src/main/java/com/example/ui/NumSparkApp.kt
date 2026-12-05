@@ -53,11 +53,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -69,6 +73,7 @@ import com.example.data.model.OperationType
 import com.example.data.repository.NumSparkRepository
 import com.example.ui.components.CoinsChip
 import com.example.ui.components.StreakChip
+import com.example.ui.components.UnlockCelebrationOverlay
 import com.example.ui.screens.BotArenaScreen
 import com.example.ui.screens.GamePlayScreen
 import com.example.ui.screens.GamesHubScreen
@@ -76,6 +81,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MathDropGameScreen
 import com.example.ui.screens.OperatorRushScreen
 import com.example.ui.screens.QuestMapScreen
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.TargetMatrixScreen
 import com.example.ui.screens.TrueFalseBlitzScreen
@@ -83,6 +89,7 @@ import com.example.ui.screens.VaultProfileScreen
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NumSparkTheme
 import com.example.ui.theme.NunitoFontFamily
+import com.example.ui.theme.SurfaceThemePreset
 import com.example.viewmodel.AppViewModel
 import com.example.viewmodel.GameSessionViewModel
 
@@ -93,6 +100,7 @@ private const val ROUTE_STATS = "stats"
 private const val ROUTE_VAULT = "vault"
 
 private const val ROUTE_BOT_ARENA = "sub/bot_arena"
+private const val ROUTE_SETTINGS = "sub/settings"
 private const val ROUTE_GAME_DROP = "arcade/drop/{difficulty}"
 private const val ROUTE_GAME_TF = "arcade/tf/{difficulty}"
 private const val ROUTE_GAME_MATRIX = "arcade/matrix/{difficulty}"
@@ -131,9 +139,15 @@ fun NumSparkApp(
     val heatmapActivity by appViewModel.heatmapActivity.collectAsStateWithLifecycle()
     val quickConfig by appViewModel.quickConfig.collectAsStateWithLifecycle()
     val toastMessage by appViewModel.toastMessage.collectAsStateWithLifecycle()
+    val unlockEvent by appViewModel.unlockEvent.collectAsStateWithLifecycle()
 
-    LaunchedEffect(profile.darkThemeEnabled) {
-        onDarkThemeChanged(profile.darkThemeEnabled)
+    val activeSurfacePreset = SurfaceThemePreset.fromId(
+        id = profile.surfaceThemeId,
+        fallbackDark = profile.darkThemeEnabled
+    )
+
+    LaunchedEffect(activeSurfacePreset.isDark) {
+        onDarkThemeChanged(activeSurfacePreset.isDark)
     }
 
     LaunchedEffect(profile.soundEnabled) {
@@ -155,7 +169,11 @@ fun NumSparkApp(
         }
     }
 
-    NumSparkTheme(darkTheme = profile.darkThemeEnabled) {
+    NumSparkTheme(
+        surfaceThemeId = profile.surfaceThemeId,
+        accentColorId = profile.accentColorId,
+        darkThemeFallback = profile.darkThemeEnabled
+    ) {
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
@@ -197,7 +215,11 @@ fun NumSparkApp(
                     if (!isFullScreenRoute) {
                         MinimalTopBar(
                             streak = profile.currentStreak,
-                            coins = profile.sparkCoins
+                            coins = profile.sparkCoins,
+                            onOpenSettings = {
+                                SoundEffectEngine.playTap()
+                                navController.navigate(ROUTE_SETTINGS)
+                            }
                         )
                     }
                 },
@@ -485,12 +507,20 @@ fun NumSparkApp(
                                 unlockedRewardIds = unlockedRewards,
                                 onBuyOrEquipMascot = appViewModel::buyOrEquipMascot,
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
+                                onUpdateDisplayName = appViewModel::updateDisplayName
+                            )
+                        }
+
+                        composable(ROUTE_SETTINGS) {
+                            SettingsScreen(
+                                profile = profile,
+                                onSelectSurfaceTheme = appViewModel::selectSurfaceTheme,
+                                onSelectAccentColor = appViewModel::selectAccentColor,
                                 onToggleAutoSubmit = appViewModel::toggleAutoSubmit,
                                 onToggleSound = appViewModel::toggleSound,
                                 onToggleHaptics = appViewModel::toggleHaptics,
-                                onToggleDarkTheme = appViewModel::toggleDarkTheme,
-                                onUpdateDisplayName = appViewModel::updateDisplayName,
-                                onRedeemCode = appViewModel::redeemCode
+                                onRedeemCode = appViewModel::redeemCode,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -560,6 +590,13 @@ fun NumSparkApp(
                     }
                 }
             }
+
+            // Full-Screen Celebratory Unlock Showcase Overlay (Sunburst + Confetti + Fanfare)
+            UnlockCelebrationOverlay(
+                event = unlockEvent,
+                hapticsEnabled = profile.hapticsEnabled,
+                onDismiss = appViewModel::dismissUnlockEvent
+            )
         }
     }
 }
@@ -567,8 +604,10 @@ fun NumSparkApp(
 @Composable
 private fun MinimalTopBar(
     streak: Int,
-    coins: Int
+    coins: Int,
+    onOpenSettings: () -> Unit
 ) {
+    val palette = LocalNumSparkPalette.current
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxWidth()
@@ -577,7 +616,7 @@ private fun MinimalTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -603,10 +642,28 @@ private fun MinimalTopBar(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 StreakChip(streak = streak)
                 CoinsChip(coins = coins)
+                Surface(
+                    onClick = onOpenSettings,
+                    shape = CircleShape,
+                    color = palette.subtleSurface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .testTag("open_settings_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
             }
         }
     }

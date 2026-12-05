@@ -93,6 +93,23 @@ object SoundEffectEngine {
         }
     }
 
+    fun playUnlockFanfare() {
+        if (!enabled) return
+        playAsync {
+            synthesizeNotes(
+                notes = listOf(
+                    523.25 to 65,
+                    659.25 to 65,
+                    783.99 to 65,
+                    987.77 to 75,
+                    1046.50 to 110,
+                    1318.51 to 240
+                ),
+                gain = 0.30
+            )
+        }
+    }
+
     private fun playAsync(block: () -> ShortArray) {
         try {
             executor.execute {

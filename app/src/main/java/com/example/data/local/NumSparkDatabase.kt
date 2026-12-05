@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         DailyMissionEntity::class,
         OperationStatEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class NumSparkDatabase : RoomDatabase() {
