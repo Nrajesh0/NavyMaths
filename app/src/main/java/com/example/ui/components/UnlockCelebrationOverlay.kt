@@ -31,7 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -155,19 +157,27 @@ fun UnlockCelebrationOverlay(
             }
         }
 
-        val inf = rememberInfiniteTransition(label = "unlock_motion")
-        val loopAngleState = inf.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
-            label = "loop_angle"
-        )
-        val pulseState = inf.animateFloat(
-            initialValue = 0.92f,
-            targetValue = 1.08f,
-            animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "unlock_pulse"
-        )
+        val overlayStarted = rememberIsLifecycleStarted()
+        val loopAngleState: State<Float>
+        val pulseState: State<Float>
+        if (overlayStarted) {
+            val inf = rememberInfiniteTransition(label = "unlock_motion")
+            loopAngleState = inf.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
+                label = "loop_angle"
+            )
+            pulseState = inf.animateFloat(
+                initialValue = 0.92f,
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "unlock_pulse"
+            )
+        } else {
+            loopAngleState = remember { mutableFloatStateOf(0f) }
+            pulseState = remember { mutableFloatStateOf(1f) }
+        }
 
         Box(
             modifier = Modifier

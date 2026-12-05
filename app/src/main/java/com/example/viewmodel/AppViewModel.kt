@@ -14,7 +14,6 @@ import com.example.data.model.Difficulty
 import com.example.data.model.MascotDefinition
 import com.example.data.model.OperationType
 import com.example.data.model.RewardItem
-import com.example.audio.MusicEngine
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.RewardCategory
 import com.example.data.repository.NumSparkRepository
@@ -302,20 +301,6 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch { repository.updateSoundEnabled(enabled) }
     }
 
-    fun toggleMusic(enabled: Boolean) {
-        MusicEngine.setEnabled(enabled)
-        if (enabled) {
-            SoundEffectEngine.playLessonStep()
-        }
-        viewModelScope.launch { repository.updateMusicEnabled(enabled) }
-    }
-
-    fun updateMusicVolume(volume: Float) {
-        val clamped = volume.coerceIn(0f, 1f)
-        MusicEngine.setVolume(clamped)
-        viewModelScope.launch { repository.updateMusicVolume(clamped) }
-    }
-
     fun updateSfxVolume(volume: Float) {
         val clamped = volume.coerceIn(0f, 1f)
         SoundEffectEngine.sfxVolume = clamped
@@ -330,10 +315,10 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch { repository.updateMascotVoicesEnabled(enabled) }
     }
 
-    fun selectMusicStyle(styleId: String) {
-        MusicEngine.setStylePreset(styleId)
-        SoundEffectEngine.playTap()
-        viewModelScope.launch { repository.updateMusicStyle(styleId) }
+    fun selectSoundPack(packId: String) {
+        SoundEffectEngine.setSoundPack(packId)
+        SoundEffectEngine.playPackPreview(packId)
+        viewModelScope.launch { repository.updateSoundPack(packId) }
     }
 
     fun toggleDarkTheme(enabled: Boolean) {

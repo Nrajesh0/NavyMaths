@@ -53,6 +53,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -192,17 +195,20 @@ fun HomeScreen(
         }
     }
 
-    // Gentle autonomous companion chatter so your buddy feels alive on its own
-    LaunchedEffect(activeMascot.id, profile.displayName, trickNonce) {
-        while (true) {
-            delay(11_000L)
-            ambientSeed++
-            speechLine = CompanionVoice.ambientThought(
-                mascotId = activeMascot.id,
-                userName = profile.displayName,
-                seed = ambientSeed,
-                inStudio = false
-            )
+    // Gentle autonomous companion chatter (suspends cleanly when off-screen or backgrounded)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, activeMascot.id, profile.displayName, trickNonce) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(11_000L)
+                ambientSeed++
+                speechLine = CompanionVoice.ambientThought(
+                    mascotId = activeMascot.id,
+                    userName = profile.displayName,
+                    seed = ambientSeed,
+                    inStudio = false
+                )
+            }
         }
     }
 

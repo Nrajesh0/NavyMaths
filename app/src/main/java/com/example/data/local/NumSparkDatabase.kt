@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyMissionEntity::class,
         OperationStatEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 abstract class NumSparkDatabase : RoomDatabase() {
@@ -37,6 +37,12 @@ abstract class NumSparkDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN soundPackId TEXT NOT NULL DEFAULT 'crystal'")
+            }
+        }
+
         fun getInstance(context: Context): NumSparkDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -44,7 +50,7 @@ abstract class NumSparkDatabase : RoomDatabase() {
                     NumSparkDatabase::class.java,
                     "numspark_offline.db"
                 )
-                    .addMigrations(MIGRATION_7_8)
+                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

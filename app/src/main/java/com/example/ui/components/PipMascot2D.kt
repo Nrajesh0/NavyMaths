@@ -14,7 +14,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,10 +99,12 @@ fun MascotAvatar2D(
     size: Dp = 88.dp,
     reactionNonce: Int = 0,
     trickNonce: Int = 0,
+    animated: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val coat = remember(mascotId, colorId) { mascotCoatFor(mascotId, colorId) }
-    val infinite = rememberInfiniteTransition(label = "mascot_life")
+    val isLifecycleStarted = if (animated) rememberIsLifecycleStarted() else false
+    val shouldAnimate = animated && isLifecycleStarted
 
     val breathPeriod = when (mood) {
         PipMood.FEVER, PipMood.VICTORY -> 680
@@ -114,25 +118,33 @@ fun MascotAvatar2D(
             else -> 1650
         }
     }
-    val breathState = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(breathPeriod, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "mascot_breath"
-    )
 
-    val fxPhaseState = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "mascot_fx"
-    )
+    val breathState: State<Float>
+    val fxPhaseState: State<Float>
+    if (shouldAnimate) {
+        val infinite = rememberInfiniteTransition(label = "mascot_life")
+        breathState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(breathPeriod, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mascot_breath"
+        )
+        fxPhaseState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "mascot_fx"
+        )
+    } else {
+        breathState = remember { mutableFloatStateOf(0.25f) }
+        fxPhaseState = remember { mutableFloatStateOf(0.6f) }
+    }
 
     var isBlinking by remember(mascotId) { mutableStateOf(false) }
     val rig = remember { MascotMotionRig() }
@@ -153,9 +165,9 @@ fun MascotAvatar2D(
     }
 
     // Natural blinking that NEVER gets stuck closed if mood changes mid-blink
-    LaunchedEffect(activeMood, mascotId) {
+    LaunchedEffect(activeMood, mascotId, shouldAnimate) {
         isBlinking = false
-        if (activeMood != PipMood.IDLE && activeMood != PipMood.FOCUSED) return@LaunchedEffect
+        if (!shouldAnimate || (activeMood != PipMood.IDLE && activeMood != PipMood.FOCUSED)) return@LaunchedEffect
         val blinkIntervalMs = when (mascotId) {
             "mascot_kibo" -> 3900L
             "mascot_pebble" -> 3350L
@@ -175,8 +187,8 @@ fun MascotAvatar2D(
     }
 
     // Gameplay reaction bounces (only when not running a tap signature trick)
-    LaunchedEffect(reactionNonce, mood) {
-        if (isTrickActive) return@LaunchedEffect
+    LaunchedEffect(reactionNonce, mood, animated) {
+        if (!animated || isTrickActive) return@LaunchedEffect
         when (mood) {
             PipMood.CHEER, PipMood.VICTORY, PipMood.FEVER -> {
                 rig.jumpAnim.snapTo(0f)

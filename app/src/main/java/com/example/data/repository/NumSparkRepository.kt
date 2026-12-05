@@ -662,16 +662,6 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         dao.upsertProfile(p.copy(soundEnabled = enabled))
     }
 
-    suspend fun updateMusicEnabled(enabled: Boolean) {
-        val p = dao.getProfileOnce() ?: UserProfileEntity()
-        dao.upsertProfile(p.copy(musicEnabled = enabled))
-    }
-
-    suspend fun updateMusicVolume(volume: Float) {
-        val p = dao.getProfileOnce() ?: UserProfileEntity()
-        dao.upsertProfile(p.copy(musicVolume = volume.coerceIn(0f, 1f)))
-    }
-
     suspend fun updateSfxVolume(volume: Float) {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
         dao.upsertProfile(p.copy(sfxVolume = volume.coerceIn(0f, 1f)))
@@ -682,9 +672,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         dao.upsertProfile(p.copy(mascotVoicesEnabled = enabled))
     }
 
-    suspend fun updateMusicStyle(styleId: String) {
+    suspend fun updateSoundPack(packId: String) {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
-        dao.upsertProfile(p.copy(musicStyleId = styleId))
+        dao.upsertProfile(p.copy(soundPackId = packId))
     }
 
     suspend fun updateDarkTheme(enabled: Boolean) {

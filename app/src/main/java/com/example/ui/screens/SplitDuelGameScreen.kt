@@ -77,6 +77,9 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
 import com.example.util.ShareResultHelper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -210,16 +213,13 @@ fun SplitDuelGameScreen(
         }
     }
 
-    // Lockout refresher + Blitz countdown
-    LaunchedEffect(stage) {
-        if (stage == SplitDuelStage.PLAYING) {
-            var lastSec = System.currentTimeMillis()
-            while (stage == SplitDuelStage.PLAYING) {
-                delay(120L)
-                val now = System.currentTimeMillis()
-                tickNow = now
-                if (format.timerSec > 0 && now - lastSec >= 1000L) {
-                    lastSec = now
+    // Lifecycle-aware Blitz countdown (1s cadence only when Blitz mode is active & foregrounded)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, stage, format) {
+        if (stage == SplitDuelStage.PLAYING && format.timerSec > 0) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (stage == SplitDuelStage.PLAYING && remainingSec > 0) {
+                    delay(1000L)
                     remainingSec = (remainingSec - 1).coerceAtLeast(0)
                     if (remainingSec in 1..5) {
                         SoundEffectEngine.playCountdownTick(urgent = remainingSec <= 2)
@@ -229,6 +229,17 @@ fun SplitDuelGameScreen(
                     }
                 }
             }
+        }
+    }
+
+    // Targeted lockout expiry updater — runs ONLY during brief 850ms wrong-answer lockouts
+    LaunchedEffect(stage, p1LockUntil, p2LockUntil) {
+        if (stage != SplitDuelStage.PLAYING) return@LaunchedEffect
+        while (true) {
+            val now = System.currentTimeMillis()
+            tickNow = now
+            val nextExpiry = listOf(p1LockUntil, p2LockUntil).filter { it > now }.minOrNull() ?: break
+            delay((nextExpiry - now).coerceIn(40L, 250L))
         }
     }
 

@@ -67,6 +67,7 @@ import com.example.ui.components.BotAvatar2D
 import com.example.ui.components.CoinsChip
 import com.example.ui.components.SegmentedControl
 import com.example.ui.components.SettingsGearButton
+import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -671,13 +672,18 @@ private fun LiveAnimatedDropThumbnail(
     sky: Color,
     modifier: Modifier = Modifier
 ) {
-    val inf = rememberInfiniteTransition(label = "drop_thumb")
-    val fallState = inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
-        label = "drop_fall"
-    )
+    val isStarted = rememberIsLifecycleStarted()
+    val fallState: androidx.compose.runtime.State<Float> = if (isStarted) {
+        val inf = rememberInfiniteTransition(label = "drop_thumb")
+        inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
+            label = "drop_fall"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0.2f) }
+    }
 
     val palette = LocalNumSparkPalette.current
     val boardBg = if (palette.isDark) MaterialTheme.colorScheme.background else palette.subtleSurface

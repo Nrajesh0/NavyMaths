@@ -25,6 +25,7 @@ data class UserProfileEntity(
     val musicVolume: Float = 0.55f,
     val sfxVolume: Float = 0.85f,
     val mascotVoicesEnabled: Boolean = true,
+    val soundPackId: String = "crystal",
     val musicStyleId: String = "auto",
     val darkThemeEnabled: Boolean = false,
     val surfaceThemeId: String = "light_paper",

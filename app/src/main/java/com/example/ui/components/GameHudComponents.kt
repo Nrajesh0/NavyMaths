@@ -28,8 +28,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,8 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,9 +78,7 @@ fun GamePauseOverlay(
     onToggleHaptics: () -> Unit,
     onResume: () -> Unit,
     onRestart: () -> Unit,
-    onQuit: () -> Unit,
-    musicEnabled: Boolean = true,
-    onToggleMusic: (() -> Unit)? = null
+    onQuit: () -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
     AnimatedVisibility(
@@ -181,43 +179,11 @@ fun GamePauseOverlay(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Quick Music, SFX & Haptics Toggles
+                    // Quick SFX & Haptics Toggles
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (onToggleMusic != null) {
-                            Surface(
-                                onClick = onToggleMusic,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("pause_toggle_music"),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (musicEnabled) palette.emeraldSoft else palette.subtleSurface,
-                                border = BorderStroke(1.dp, if (musicEnabled) palette.emerald.copy(alpha = 0.45f) else palette.border)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                                        contentDescription = "Toggle music",
-                                        tint = if (musicEnabled) palette.emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = if (musicEnabled) "Music" else "Off",
-                                        color = if (musicEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
                         Surface(
                             onClick = {
                                 onToggleSound()
@@ -443,4 +409,27 @@ fun AutoPauseOnBackground(
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
+}
+
+/**
+ * Returns true only while the enclosing lifecycle is at least [Lifecycle.State.STARTED]
+ * (i.e. screen is visible and app is in the foreground), allowing animations and loops to
+ * pause automatically when the user backgrounds the app or turns off the display.
+ */
+@Composable
+fun rememberIsLifecycleStarted(): Boolean {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            isStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    return isStarted
 }

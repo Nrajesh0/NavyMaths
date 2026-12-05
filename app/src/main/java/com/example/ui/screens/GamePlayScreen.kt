@@ -97,6 +97,7 @@ import com.example.ui.components.HighScorePill
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
+import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.viewmodel.FeedbackFlash
@@ -111,14 +112,12 @@ fun GamePlayScreen(
     viewModel: GameSessionViewModel,
     highScore: Int,
     soundEnabled: Boolean,
-    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     equippedMascotId: String,
     equippedHatId: String,
     equippedColorId: String,
     equippedFxId: String,
     onToggleSound: () -> Unit,
-    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
     onPlayAgain: () -> Unit
@@ -558,10 +557,8 @@ fun GamePlayScreen(
             colorId = equippedColorId,
             fxId = equippedFxId,
             soundEnabled = soundEnabled,
-            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
-            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { viewModel.setPaused(false) },
             onRestart = {
@@ -581,13 +578,18 @@ private fun PulsingAnswerCaret(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val caretInf = rememberInfiniteTransition(label = "caret_pulse")
-    val caretAlphaState = caretInf.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "caret_alpha"
-    )
+    val isStarted = rememberIsLifecycleStarted()
+    val caretAlphaState: androidx.compose.runtime.State<Float> = if (isStarted) {
+        val caretInf = rememberInfiniteTransition(label = "caret_pulse")
+        caretInf.animateFloat(
+            initialValue = 0.22f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "caret_alpha"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    }
     Box(
         modifier = modifier
             .width(3.dp)

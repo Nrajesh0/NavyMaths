@@ -62,6 +62,7 @@ import com.example.audio.SoundEffectEngine
 import com.example.data.local.DailyMissionEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
+import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -327,7 +328,8 @@ fun UnifiedDailyGoalsCard(
         val chestKey = "daily_milestone_${todayEpochDay}_${chest.tier}"
         totalMilestones >= chest.requiredSteps && !claimedChestIds.contains(chestKey)
     }
-    val readyScaleState = if (anyChestReady) {
+    val isStarted = rememberIsLifecycleStarted()
+    val readyScaleState = if (anyChestReady && isStarted) {
         val pulseInf = rememberInfiniteTransition(label = "chest_pulse")
         pulseInf.animateFloat(
             initialValue = 1f,

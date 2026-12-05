@@ -75,6 +75,7 @@ import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.CustomDrillConfig
 import com.example.domain.CustomDrillGenerator
 import com.example.domain.CustomDrillSession
+import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
@@ -99,7 +100,6 @@ private enum class CustomLabStage { BUILDER, PLAYING, SUMMARY }
 fun CustomDrillLabScreen(
     profile: UserProfileEntity,
     onToggleSound: () -> Unit,
-    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         GameMode, Difficulty, Int, Int, Int, Int, Int, Int, Int,
@@ -160,6 +160,10 @@ fun CustomDrillLabScreen(
             CustomLabStage.PLAYING -> isPaused = !isPaused
             CustomLabStage.SUMMARY -> stage = CustomLabStage.BUILDER
         }
+    }
+
+    AutoPauseOnBackground(enabled = stage == CustomLabStage.PLAYING && !isPaused) {
+        isPaused = true
     }
 
     LaunchedEffect(stage, isPaused, runNonce) {
@@ -816,10 +820,8 @@ fun CustomDrillLabScreen(
                     colorId = profile.equippedColorId,
                     fxId = profile.equippedFxId,
                     soundEnabled = profile.soundEnabled,
-                    musicEnabled = profile.musicEnabled,
                     hapticsEnabled = profile.hapticsEnabled,
                     onToggleSound = onToggleSound,
-                    onToggleMusic = onToggleMusic,
                     onToggleHaptics = onToggleHaptics,
                     onResume = { isPaused = false },
                     onRestart = { launchDrill() },

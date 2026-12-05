@@ -58,6 +58,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,17 +164,20 @@ fun VaultProfileScreen(
         )
     }
 
-    // Autonomous companion chatter in Studio so your buddy feels alive
-    LaunchedEffect(activeMascot.id, profile.displayName, trickNonce, equipNonce) {
-        while (true) {
-            delay(10_500L)
-            ambientSeed++
-            studioSpeech = CompanionVoice.ambientThought(
-                mascotId = activeMascot.id,
-                userName = profile.displayName,
-                seed = ambientSeed,
-                inStudio = true
-            )
+    // Autonomous companion chatter in Studio (pauses cleanly when off-screen or backgrounded)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, activeMascot.id, profile.displayName, trickNonce, equipNonce) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(10_500L)
+                ambientSeed++
+                studioSpeech = CompanionVoice.ambientThought(
+                    mascotId = activeMascot.id,
+                    userName = profile.displayName,
+                    seed = ambientSeed,
+                    inStudio = true
+                )
+            }
         }
     }
 
@@ -575,7 +581,8 @@ fun VaultProfileScreen(
                                             hatId = "hat_none",
                                             colorId = "color_default",
                                             fxId = "fx_none",
-                                            size = 56.dp
+                                            size = 56.dp,
+                                            animated = equipped
                                         )
                                     }
                                 }
@@ -871,7 +878,8 @@ fun VaultProfileScreen(
                                                 hatId = if (item.category == RewardCategory.HAT) item.id else "hat_none",
                                                 colorId = if (item.category == RewardCategory.COLOR) item.id else "color_default",
                                                 fxId = if (item.category == RewardCategory.FX) item.id else "fx_none",
-                                                size = 46.dp
+                                                size = 46.dp,
+                                                animated = false
                                             )
                                         }
                                     }

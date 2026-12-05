@@ -104,54 +104,66 @@ fun AnimatedQuestChest(
     size: Dp = 62.dp,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "quest_chest_idle")
+    val isStarted = rememberIsLifecycleStarted()
 
-    // Rhythmic anticipation cycle for READY state (2.1s loop)
-    val readyCycle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2100, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ready_cycle"
-    )
+    val readyCycleState: androidx.compose.runtime.State<Float>
+    val sheenSweepState: androidx.compose.runtime.State<Float>
+    val sparklePhaseState: androidx.compose.runtime.State<Float>
+    val claimedPulseState: androidx.compose.runtime.State<Float>
 
-    // Slow sheen sweep across metallic trim
-    val sheenSweep by infinite.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "chest_sheen"
-    )
-
-    // Twinkling sparkle phase
-    val sparklePhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "chest_sparkles"
-    )
-
-    // Calm breathing glow for CLAIMED state
-    val claimedPulse by infinite.animateFloat(
-        initialValue = 0.36f,
-        targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "claimed_pulse"
-    )
+    if (isStarted && state == QuestChestState.READY) {
+        val infinite = rememberInfiniteTransition(label = "quest_chest_ready")
+        readyCycleState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ready_cycle"
+        )
+        sheenSweepState = infinite.animateFloat(
+            initialValue = -0.5f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "chest_sheen"
+        )
+        sparklePhaseState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "chest_sparkles"
+        )
+        claimedPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.42f) }
+    } else if (isStarted && state == QuestChestState.CLAIMED) {
+        val infinite = rememberInfiniteTransition(label = "quest_chest_claimed")
+        readyCycleState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        sheenSweepState = remember { androidx.compose.runtime.mutableFloatStateOf(-0.5f) }
+        sparklePhaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        claimedPulseState = infinite.animateFloat(
+            initialValue = 0.36f,
+            targetValue = 0.58f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "claimed_pulse"
+        )
+    } else {
+        readyCycleState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        sheenSweepState = remember { androidx.compose.runtime.mutableFloatStateOf(-0.5f) }
+        sparklePhaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        claimedPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.45f) }
+    }
 
     // Smooth transition into opened lid when transitioning to CLAIMED
-    val baseOpenProgress by animateFloatAsState(
+    val baseOpenProgressState = animateFloatAsState(
         targetValue = if (state == QuestChestState.CLAIMED) 1f else 0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
@@ -180,80 +192,6 @@ fun AnimatedQuestChest(
         }
     }
 
-    // Compute motion parameters from the READY cycle
-    var hopOffsetFraction = 0f
-    var squashX = 1f
-    var squashY = 1f
-    var tiltDeg = lockShake.value
-    var lidOpen = baseOpenProgress
-    var glow = 0f
-
-    when (state) {
-        QuestChestState.LOCKED -> {
-            glow = 0f
-            if (shakeNonce > 0) {
-                val shakeMag = kotlin.math.abs(lockShake.value) / 10f
-                squashX = 1f + shakeMag * 0.04f
-                squashY = 1f - shakeMag * 0.04f
-            }
-        }
-
-        QuestChestState.READY -> {
-            // 0.00..0.38: quiet breathing + subtle glow
-            // 0.38..0.50: anticipation squash
-            // 0.50..0.72: energetic hop + wobble + lid peek with golden light burst
-            // 0.72..0.84: soft elastic landing squash
-            // 0.84..1.00: settle
-            val t = readyCycle
-            when {
-                t < 0.38f -> {
-                    val b = sin((t / 0.38f) * PI).toFloat()
-                    squashX = 1f + b * 0.02f
-                    squashY = 1f - b * 0.02f
-                    glow = 0.35f + 0.14f * b
-                    lidOpen = 0.02f * b
-                }
-                t < 0.50f -> {
-                    val p = (t - 0.38f) / 0.12f
-                    val ease = sin(p * PI * 0.5).toFloat()
-                    squashX = 1f + 0.09f * ease
-                    squashY = 1f - 0.09f * ease
-                    tiltDeg = -3.5f * ease
-                    glow = 0.45f + 0.2f * ease
-                    lidOpen = 0.03f
-                }
-                t < 0.72f -> {
-                    val p = (t - 0.50f) / 0.22f
-                    val arc = sin(p * PI).toFloat()
-                    hopOffsetFraction = -0.11f * arc
-                    squashX = 1f - 0.06f * arc
-                    squashY = 1f + 0.08f * arc
-                    tiltDeg = sin(p * PI * 3.0).toFloat() * 6.5f * arc
-                    lidOpen = 0.20f * arc
-                    glow = 0.55f + 0.42f * arc
-                }
-                t < 0.84f -> {
-                    val p = (t - 0.72f) / 0.12f
-                    val land = sin(p * PI).toFloat()
-                    squashX = 1f + 0.07f * land
-                    squashY = 1f - 0.07f * land
-                    tiltDeg = 2.5f * land
-                    lidOpen = 0.04f * (1f - p)
-                    glow = 0.50f - 0.12f * p
-                }
-                else -> {
-                    glow = 0.38f
-                    lidOpen = 0f
-                }
-            }
-        }
-
-        QuestChestState.CLAIMED -> {
-            glow = claimedPulse
-            lidOpen = baseOpenProgress
-        }
-    }
-
     val stateDesc = when (state) {
         QuestChestState.LOCKED -> "Locked chapter treasure chest"
         QuestChestState.READY -> "Ready to open chapter treasure chest"
@@ -265,13 +203,81 @@ fun AnimatedQuestChest(
             .size(size)
             .semantics { contentDescription = stateDesc }
     ) {
+        var hopOffsetFraction = 0f
+        var squashX = 1f
+        var squashY = 1f
+        var tiltDeg = lockShake.value
+        var lidOpen = baseOpenProgressState.value
+        var glow = 0f
+
+        when (state) {
+            QuestChestState.LOCKED -> {
+                glow = 0f
+                if (shakeNonce > 0) {
+                    val shakeMag = kotlin.math.abs(lockShake.value) / 10f
+                    squashX = 1f + shakeMag * 0.04f
+                    squashY = 1f - shakeMag * 0.04f
+                }
+            }
+
+            QuestChestState.READY -> {
+                val t = readyCycleState.value
+                when {
+                    t < 0.38f -> {
+                        val b = sin((t / 0.38f) * PI).toFloat()
+                        squashX = 1f + b * 0.02f
+                        squashY = 1f - b * 0.02f
+                        glow = 0.35f + 0.14f * b
+                        lidOpen = 0.02f * b
+                    }
+                    t < 0.50f -> {
+                        val p = (t - 0.38f) / 0.12f
+                        val ease = sin(p * PI * 0.5).toFloat()
+                        squashX = 1f + 0.09f * ease
+                        squashY = 1f - 0.09f * ease
+                        tiltDeg = -3.5f * ease
+                        glow = 0.45f + 0.2f * ease
+                        lidOpen = 0.03f
+                    }
+                    t < 0.72f -> {
+                        val p = (t - 0.50f) / 0.22f
+                        val arc = sin(p * PI).toFloat()
+                        hopOffsetFraction = -0.11f * arc
+                        squashX = 1f - 0.06f * arc
+                        squashY = 1f + 0.08f * arc
+                        tiltDeg = sin(p * PI * 3.0).toFloat() * 6.5f * arc
+                        lidOpen = 0.20f * arc
+                        glow = 0.55f + 0.42f * arc
+                    }
+                    t < 0.84f -> {
+                        val p = (t - 0.72f) / 0.12f
+                        val land = sin(p * PI).toFloat()
+                        squashX = 1f + 0.07f * land
+                        squashY = 1f - 0.07f * land
+                        tiltDeg = 2.5f * land
+                        lidOpen = 0.04f * (1f - p)
+                        glow = 0.50f - 0.12f * p
+                    }
+                    else -> {
+                        glow = 0.38f
+                        lidOpen = 0f
+                    }
+                }
+            }
+
+            QuestChestState.CLAIMED -> {
+                glow = claimedPulseState.value
+                lidOpen = baseOpenProgressState.value
+            }
+        }
+
         drawTreasureChest(
             accentColor = accentColor,
             accentDeep = accentDeep,
             lidOpenProgress = lidOpen,
             glowIntensity = glow,
-            sheenProgress = sheenSweep,
-            sparklePhase = sparklePhase,
+            sheenProgress = sheenSweepState.value,
+            sparklePhase = sparklePhaseState.value,
             isLocked = state == QuestChestState.LOCKED,
             showSparkles = state != QuestChestState.LOCKED,
             hopOffsetFraction = hopOffsetFraction,
@@ -317,34 +323,44 @@ fun QuestChestOpeningOverlay(
     val contentReveal = remember { Animatable(0f) }
     var canTapBackdrop by remember { mutableStateOf(false) }
 
-    val infinite = rememberInfiniteTransition(label = "chest_overlay_loop")
-    val rayRotation by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sunburst_rotation"
-    )
-    val sparklePhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "overlay_sparkle"
-    )
-    val sheenSweep by infinite.animateFloat(
-        initialValue = -0.4f,
-        targetValue = 1.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "overlay_sheen"
-    )
+    val overlayStarted = rememberIsLifecycleStarted()
+    val rayRotationState: androidx.compose.runtime.State<Float>
+    val sparklePhaseState: androidx.compose.runtime.State<Float>
+    val sheenSweepState: androidx.compose.runtime.State<Float>
+    if (overlayStarted) {
+        val infinite = rememberInfiniteTransition(label = "chest_overlay_loop")
+        rayRotationState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sunburst_rotation"
+        )
+        sparklePhaseState = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "overlay_sparkle"
+        )
+        sheenSweepState = infinite.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 1.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "overlay_sheen"
+        )
+    } else {
+        rayRotationState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        sparklePhaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        sheenSweepState = remember { androidx.compose.runtime.mutableFloatStateOf(-0.4f) }
+    }
 
     // Deterministic fountain particles so recompositions stay rock-solid
     val particles = remember(chest.chestId) {
@@ -545,7 +561,7 @@ fun QuestChestOpeningOverlay(
                     // Rotating golden sunburst rays behind the chest once open
                     val rayAlpha = (lidOpen.value * 0.34f).coerceIn(0f, 0.36f)
                     if (rayAlpha > 0.01f) {
-                        rotate(degrees = rayRotation, pivot = Offset(cx, cy)) {
+                        rotate(degrees = rayRotationState.value, pivot = Offset(cx, cy)) {
                             val rayCount = 12
                             for (i in 0 until rayCount) {
                                 val startDeg = i * (360f / rayCount)
@@ -587,8 +603,8 @@ fun QuestChestOpeningOverlay(
                             accentDeep = accentDeep,
                             lidOpenProgress = lidOpen.value,
                             glowIntensity = glowAnim.value,
-                            sheenProgress = sheenSweep,
-                            sparklePhase = sparklePhase,
+                            sheenProgress = sheenSweepState.value,
+                            sparklePhase = sparklePhaseState.value,
                             isLocked = false,
                             showSparkles = true,
                             hopOffsetFraction = hopY.value,

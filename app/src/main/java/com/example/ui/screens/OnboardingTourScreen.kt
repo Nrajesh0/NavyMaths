@@ -100,6 +100,7 @@ import com.example.ui.components.ChunkyButton
 import com.example.ui.components.ConfettiBurstOverlay
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -249,13 +250,16 @@ fun OnboardingTourScreen(
         label = "tour_progress"
     )
 
-    val infinite = rememberInfiniteTransition(label = "tour_glow")
-    val glowPulse by infinite.animateFloat(
-        initialValue = 0.10f,
-        targetValue = 0.22f,
-        animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glow_pulse"
-    )
+    val isStarted = rememberIsLifecycleStarted()
+    val glowPulse = if (isStarted) {
+        val infinite = rememberInfiniteTransition(label = "tour_glow")
+        infinite.animateFloat(
+            initialValue = 0.10f,
+            targetValue = 0.22f,
+            animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "glow_pulse"
+        ).value
+    } else 0.14f
 
     val activeMascotMood = when {
         calDone -> PipMood.VICTORY

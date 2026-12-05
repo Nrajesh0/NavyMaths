@@ -3,7 +3,6 @@ package com.example.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.audio.MusicEngine
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.BotOpponent
 import com.example.data.model.BotPlayStyle
@@ -23,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -88,6 +88,7 @@ class GameSessionViewModel(
     private val generator = MathQuestionGenerator()
     private val _uiState = MutableStateFlow(GameSessionUiState())
     val uiState: StateFlow<GameSessionUiState> = _uiState.asStateFlow()
+    private val isPausedFlow = MutableStateFlow(false)
 
     private var timerJob: Job? = null
     private var botJob: Job? = null
@@ -198,7 +199,7 @@ class GameSessionViewModel(
             summary = null
         )
 
-        MusicEngine.setIntensity(0f)
+        isPausedFlow.value = false
         if (mode == GameMode.QUEST) {
             SoundEffectEngine.playQuestStart()
         } else {
@@ -221,22 +222,9 @@ class GameSessionViewModel(
         if (_uiState.value.isFinished) return
         if (!paused) {
             questionShownAtMs = System.currentTimeMillis()
-            updateDynamicMusicIntensity(_uiState.value.currentCombo, _uiState.value.remainingSeconds)
-        } else {
-            MusicEngine.setIntensity(0f)
         }
+        isPausedFlow.value = paused
         _uiState.update { it.copy(isPaused = paused) }
-    }
-
-    private fun updateDynamicMusicIntensity(combo: Int, remainingSec: Int) {
-        val comboBoost = when {
-            combo >= 15 -> 0.85f
-            combo >= 10 -> 0.65f
-            combo >= 5 -> 0.45f
-            else -> 0f
-        }
-        val finalPush = if (remainingSec in 1..15) 0.55f else 0f
-        MusicEngine.setIntensity(maxOf(comboBoost, finalPush))
     }
 
     fun toggleAutoSubmitInSession() {
@@ -356,7 +344,6 @@ class GameSessionViewModel(
                 newCombo == 5 || newCombo == 10 || newCombo == 15 -> SoundEffectEngine.playFever()
                 else -> SoundEffectEngine.playCorrect(newCombo)
             }
-            updateDynamicMusicIntensity(newCombo, state.remainingSeconds)
 
             val pipLine = when {
                 wasReview -> "Conquered that review!"
@@ -409,7 +396,6 @@ class GameSessionViewModel(
             val nextTries = if (timedOut) 0 else state.triesRemaining - 1
             if (nextTries > 0) {
                 SoundEffectEngine.playRetrySoft()
-                updateDynamicMusicIntensity(0, state.remainingSeconds)
                 val triesLabel = "$nextTries ${if (nextTries == 1) "try" else "tries"} left"
                 val wrongSnippet = lastWrongTyped?.takeIf { it.isNotBlank() }
                 val retryTierProgress = generator.computeTierProgress(
@@ -440,7 +426,6 @@ class GameSessionViewModel(
             } else {
                 SoundEffectEngine.playWrong()
             }
-            updateDynamicMusicIntensity(0, state.remainingSeconds)
 
             // All 3 tries exhausted (or survival timer ran out) -> count as ONLY 1 wrong,
             // record for Mistake Review, and schedule Spaced Repetition!
@@ -542,29 +527,41 @@ class GameSessionViewModel(
         }
     }
 
+    /**
+     * Suspends for [durationMs] of active (unpaused) gameplay time. When paused, suspends with
+     * zero CPU wakeups on [isPausedFlow] instead of polling on a tight timer loop.
+     */
+    private suspend fun awaitUnpausedDelay(durationMs: Long) {
+        var remaining = durationMs
+        while (remaining > 0L && !_uiState.value.isFinished) {
+            if (isPausedFlow.value) {
+                isPausedFlow.first { !it }
+                if (_uiState.value.isFinished) return
+            }
+            val startedAt = System.currentTimeMillis()
+            val slice = remaining.coerceAtMost(1000L)
+            delay(slice)
+            if (!isPausedFlow.value) {
+                remaining -= (System.currentTimeMillis() - startedAt).coerceIn(1L, slice)
+            }
+        }
+    }
+
     private fun startCountdownTimer() {
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
-            var accumMs = 0L
             while (!_uiState.value.isFinished && _uiState.value.remainingSeconds > 0) {
-                delay(100L)
-                if (_uiState.value.isPaused) continue
-                accumMs += 100L
-                if (accumMs >= 1000L) {
-                    accumMs -= 1000L
-                    val nextRem = (_uiState.value.remainingSeconds - 1).coerceAtLeast(0)
-                    if (nextRem in 1..5) {
-                        SoundEffectEngine.playCountdownTick(urgent = nextRem <= 2)
-                    }
-                    if (nextRem == 15) {
-                        updateDynamicMusicIntensity(_uiState.value.currentCombo, nextRem)
-                    }
-                    _uiState.update {
-                        it.copy(
-                            remainingSeconds = nextRem,
-                            elapsedSeconds = it.elapsedSeconds + 1
-                        )
-                    }
+                awaitUnpausedDelay(1000L)
+                if (_uiState.value.isFinished) break
+                val nextRem = (_uiState.value.remainingSeconds - 1).coerceAtLeast(0)
+                if (nextRem in 1..5) {
+                    SoundEffectEngine.playCountdownTick(urgent = nextRem <= 2)
+                }
+                _uiState.update {
+                    it.copy(
+                        remainingSeconds = nextRem,
+                        elapsedSeconds = it.elapsedSeconds + 1
+                    )
                 }
             }
             if (!_uiState.value.isFinished) finishSession()
@@ -574,15 +571,10 @@ class GameSessionViewModel(
     private fun startElapsedCounter() {
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
-            var accumMs = 0L
             while (!_uiState.value.isFinished) {
-                delay(100L)
-                if (_uiState.value.isPaused) continue
-                accumMs += 100L
-                if (accumMs >= 1000L) {
-                    accumMs -= 1000L
-                    _uiState.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1) }
-                }
+                awaitUnpausedDelay(1000L)
+                if (_uiState.value.isFinished) break
+                _uiState.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1) }
             }
         }
     }
@@ -597,11 +589,15 @@ class GameSessionViewModel(
             else -> 5200L
         }
         survivalJob = viewModelScope.launch {
-            val stepMs = 50L
+            val stepMs = 100L
             var elapsed = 0L
             while (elapsed < limitMs && !_uiState.value.isFinished) {
+                if (isPausedFlow.value) {
+                    isPausedFlow.first { !it }
+                    if (_uiState.value.isFinished) break
+                }
                 delay(stepMs)
-                if (_uiState.value.isPaused) continue
+                if (isPausedFlow.value) continue
                 elapsed += stepMs
                 val frac = (1f - elapsed.toFloat() / limitMs.toFloat()).coerceIn(0f, 1f)
                 _uiState.update { it.copy(survivalQuestionProgress = frac) }
@@ -684,13 +680,7 @@ class GameSessionViewModel(
                 val jitter = (rng.nextDouble() * 2.0 - 1.0) * bot.varianceSeconds
                 val waitSec = ((bot.avgSecondsPerQuestion * speedFactor) + jitter).coerceAtLeast(0.75)
                 val waitMs = (waitSec * 1000).toLong()
-                var waited = 0L
-                while (waited < waitMs && !_uiState.value.isFinished) {
-                    delay(100L)
-                    if (!_uiState.value.isPaused) {
-                        waited += 100L
-                    }
-                }
+                awaitUnpausedDelay(waitMs)
                 if (_uiState.value.isFinished) break
 
                 burstStep++
@@ -733,7 +723,6 @@ class GameSessionViewModel(
         if (hasRecordedSession) return
         hasRecordedSession = true
         cancelJobs()
-        MusicEngine.setIntensity(0f)
         SoundEffectEngine.playVictory()
         val s = _uiState.value
         _uiState.update { it.copy(isPaused = false, isFinished = true) }
@@ -769,7 +758,6 @@ class GameSessionViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        MusicEngine.setIntensity(0f)
         cancelJobs()
     }
 
