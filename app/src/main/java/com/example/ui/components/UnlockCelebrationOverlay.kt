@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -36,9 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -82,6 +83,10 @@ fun UnlockCelebrationOverlay(
         exit = fadeOut(tween(180))
     ) {
         val current = event ?: return@AnimatedVisibility
+        BackHandler {
+            SoundEffectEngine.playTap()
+            onDismiss()
+        }
         val accent = Color(current.accentHex)
         val brightAccent = Color(
             red = (accent.red * 0.55f + 0.45f).coerceIn(0f, 1f),
@@ -151,13 +156,13 @@ fun UnlockCelebrationOverlay(
         }
 
         val inf = rememberInfiniteTransition(label = "unlock_motion")
-        val loopAngle by inf.animateFloat(
+        val loopAngleState = inf.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
             label = "loop_angle"
         )
-        val pulse by inf.animateFloat(
+        val pulseState = inf.animateFloat(
             initialValue = 0.92f,
             targetValue = 1.08f,
             animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -181,6 +186,8 @@ fun UnlockCelebrationOverlay(
                 val cx = size.width / 2f
                 val cy = size.height * 0.41f
                 val wave = shockwave.value
+                val loopAngle = loopAngleState.value
+                val pulse = pulseState.value
 
                 if (current.isMascot) {
                     when (current.mascotId) {
@@ -203,7 +210,11 @@ fun UnlockCelebrationOverlay(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .padding(horizontal = 24.dp)
-                    .scale(popScale.value),
+                    .graphicsLayer {
+                        val s = popScale.value
+                        scaleX = s
+                        scaleY = s
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -229,7 +240,7 @@ fun UnlockCelebrationOverlay(
                             if (hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            SoundEffectEngine.playMascotJoy(tapTrickNonce)
+                            SoundEffectEngine.playMascotJoy(tapTrickNonce, current.mascotId)
                         }
                         .testTag("unlock_mascot_stage"),
                     contentAlignment = Alignment.Center

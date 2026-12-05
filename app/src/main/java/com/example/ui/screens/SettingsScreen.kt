@@ -46,11 +46,15 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +62,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -88,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.BuildConfig
+import com.example.audio.MusicStylePreset
 import com.example.audio.SoundEffectEngine
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
@@ -100,6 +107,7 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
 import com.example.ui.theme.SurfaceThemePreset
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -108,6 +116,11 @@ fun SettingsScreen(
     onSelectAccentColor: (String) -> Unit,
     onToggleAutoSubmit: (Boolean) -> Unit,
     onToggleSound: (Boolean) -> Unit,
+    onToggleMusic: (Boolean) -> Unit,
+    onUpdateMusicVolume: (Float) -> Unit,
+    onUpdateSfxVolume: (Float) -> Unit,
+    onToggleMascotVoices: (Boolean) -> Unit,
+    onSelectMusicStyle: (String) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onUpdateDailyGoalMinutes: (Int) -> Unit,
     onUpdateReminderSettings: (enabled: Boolean, hour: Int, minute: Int) -> Unit,
@@ -549,10 +562,319 @@ fun SettingsScreen(
                     }
                 }
 
-                // 2. GAMEPLAY & AUDIO PREFERENCES
+                // 2. AUDIO & SOUNDSCAPE
                 item {
                     Text(
-                        text = "Preferences",
+                        text = "Audio & Soundscape",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                    )
+                }
+
+                item {
+                    val activeMusicPreset = MusicStylePreset.fromId(profile.musicStyleId)
+                    val activeMascot = remember(profile.equippedMascotId) {
+                        GameCatalog.getMascotById(profile.equippedMascotId)
+                    }
+                    var musicVolDraft by remember(profile.musicVolume) { mutableStateOf(profile.musicVolume) }
+                    var sfxVolDraft by remember(profile.sfxVolume) { mutableStateOf(profile.sfxVolume) }
+                    var previewIndex by remember { mutableStateOf(0) }
+
+                    CleanCard(contentPadding = PaddingValues(0.dp)) {
+                        // Background Music Master Switch
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.MusicNote,
+                            title = "Background Music",
+                            subtitle = if (profile.musicEnabled) {
+                                "${activeMusicPreset.label} · ${activeMusicPreset.subtitle}"
+                            } else {
+                                "Adaptive soundtrack muted"
+                            },
+                            checked = profile.musicEnabled,
+                            onCheckedChange = onToggleMusic,
+                            testTag = "setting_music"
+                        )
+
+                        AnimatedVisibility(
+                            visible = profile.musicEnabled,
+                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                            exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                // Music Volume Slider
+                                Column {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Music Volume",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = "${(musicVolDraft * 100f).roundToInt()}%",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = palette.emeraldDeep
+                                        )
+                                    }
+                                    Slider(
+                                        value = musicVolDraft,
+                                        onValueChange = {
+                                            musicVolDraft = it
+                                            com.example.audio.MusicEngine.setVolume(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            onUpdateMusicVolume(musicVolDraft)
+                                        },
+                                        valueRange = 0.05f..1f,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = palette.emerald,
+                                            activeTrackColor = palette.emerald,
+                                            inactiveTrackColor = palette.border
+                                        ),
+                                        modifier = Modifier.testTag("setting_music_volume")
+                                    )
+                                }
+
+                                // Soundtrack Vibe Selector (2 rows of 3 crisp tiles)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = null,
+                                        tint = palette.emerald,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "SOUNDTRACK VIBE",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.8.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    MusicStylePreset.entries.chunked(3).forEach { rowPresets ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            rowPresets.forEach { preset ->
+                                                val selected = activeMusicPreset == preset
+                                                Surface(
+                                                    onClick = { onSelectMusicStyle(preset.id) },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (selected) palette.emeraldSoft else palette.subtleSurface,
+                                                    border = BorderStroke(
+                                                        width = if (selected) 1.5.dp else 1.dp,
+                                                        color = if (selected) palette.emerald else palette.border
+                                                    ),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .testTag("music_style_${preset.id}")
+                                                ) {
+                                                    Text(
+                                                        text = preset.label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                            fontSize = 11.sp
+                                                        ),
+                                                        color = if (selected) palette.emeraldDeep else MaterialTheme.colorScheme.onSurface,
+                                                        textAlign = TextAlign.Center,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        // Sound Effects Master Switch
+                        SettingsSwitchRow(
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            title = "Sound Effects",
+                            subtitle = "Sprint cues, combos, chests & fanfares",
+                            checked = profile.soundEnabled,
+                            onCheckedChange = onToggleSound,
+                            testTag = "setting_sound"
+                        )
+
+                        AnimatedVisibility(
+                            visible = profile.soundEnabled,
+                            enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                            exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Effects Volume",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${(sfxVolDraft * 100f).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = palette.skyDeep
+                                    )
+                                }
+                                Slider(
+                                    value = sfxVolDraft,
+                                    onValueChange = {
+                                        sfxVolDraft = it
+                                        SoundEffectEngine.sfxVolume = it
+                                    },
+                                    onValueChangeFinished = {
+                                        onUpdateSfxVolume(sfxVolDraft)
+                                        SoundEffectEngine.playCorrect(3)
+                                    },
+                                    valueRange = 0.1f..1f,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = palette.sky,
+                                        activeTrackColor = palette.sky,
+                                        inactiveTrackColor = palette.border
+                                    ),
+                                    modifier = Modifier.testTag("setting_sfx_volume")
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                        // Mascot Signature Voices Switch
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.RecordVoiceOver,
+                            title = "Mascot Signature Voices",
+                            subtitle = "Unique chimes & cheers for ${activeMascot.name} & friends",
+                            checked = profile.mascotVoicesEnabled && profile.soundEnabled,
+                            onCheckedChange = { wantEnable ->
+                                if (wantEnable && !profile.soundEnabled) {
+                                    onToggleSound(true)
+                                }
+                                onToggleMascotVoices(wantEnable)
+                            },
+                            testTag = "setting_mascot_voices"
+                        )
+
+                        // Quick Audio Preview Strip
+                        if (profile.soundEnabled) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        previewIndex++
+                                        SoundEffectEngine.playMascotJoy(
+                                            variant = previewIndex,
+                                            mascotId = profile.equippedMascotId
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = palette.indigoSoft,
+                                    border = BorderStroke(1.dp, palette.indigo.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("setting_preview_mascot_voice")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            tint = palette.indigo,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Hear ${activeMascot.name}",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.indigoDeep,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        SoundEffectEngine.playMascotUnlockFanfare(profile.equippedMascotId)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = palette.amberSoft,
+                                    border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.4f)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("setting_preview_fanfare")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = palette.amberDeep,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Test Fanfare",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.amberDeep,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2B. GAMEPLAY & TACTILE PREFERENCES
+                item {
+                    Text(
+                        text = "Gameplay & Feel",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = NunitoFontFamily,
                             fontWeight = FontWeight.ExtraBold
@@ -571,15 +893,6 @@ fun SettingsScreen(
                             checked = profile.autoSubmitEnabled,
                             onCheckedChange = onToggleAutoSubmit,
                             testTag = "setting_auto_submit"
-                        )
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingsSwitchRow(
-                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                            title = "Sound Effects",
-                            subtitle = "Chimes, fanfares & cues",
-                            checked = profile.soundEnabled,
-                            onCheckedChange = onToggleSound,
-                            testTag = "setting_sound"
                         )
                         HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsSwitchRow(

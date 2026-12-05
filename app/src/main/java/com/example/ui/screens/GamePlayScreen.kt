@@ -70,24 +70,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.example.util.ShareResultHelper
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.GameMode
 import com.example.data.model.SessionSummaryResult
+import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
@@ -102,6 +102,7 @@ import com.example.ui.theme.LocalNumSparkPalette
 import com.example.viewmodel.FeedbackFlash
 import com.example.viewmodel.GameSessionUiState
 import com.example.viewmodel.GameSessionViewModel
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -110,12 +111,14 @@ fun GamePlayScreen(
     viewModel: GameSessionViewModel,
     highScore: Int,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     equippedMascotId: String,
     equippedHatId: String,
     equippedColorId: String,
     equippedFxId: String,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
     onPlayAgain: () -> Unit
@@ -132,6 +135,10 @@ fun GamePlayScreen(
             if (nextPause) SoundEffectEngine.playPause() else SoundEffectEngine.playResume()
             viewModel.setPaused(nextPause)
         }
+    }
+
+    AutoPauseOnBackground(enabled = !state.isFinished && !state.isPaused) {
+        viewModel.setPaused(true)
     }
 
     val summary = state.summary
@@ -207,15 +214,6 @@ fun GamePlayScreen(
         else -> PipMood.IDLE
     }
 
-    // Subtle pulsing caret for the modern inline answer slot
-    val caretInf = rememberInfiniteTransition(label = "caret_pulse")
-    val caretAlpha by caretInf.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "caret_alpha"
-    )
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -264,7 +262,7 @@ fun GamePlayScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .offset { IntOffset(shakeX.value.roundToInt(), 0) },
+                    .graphicsLayer { translationX = shakeX.value * density },
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(if (state.isFeverMode) 1.6.dp else 1.2.dp, stageBorder),
@@ -446,15 +444,10 @@ fun GamePlayScreen(
                                         )
                                     )
                                 }
-                                // Crisp blinking focus caret
-                                Box(
-                                    modifier = Modifier
-                                        .padding(start = if (state.typedInput.isEmpty()) 0.dp else 3.dp)
-                                        .width(3.dp)
-                                        .height(30.dp)
-                                        .alpha(caretAlpha)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(underlineColor)
+                                // Isolated pulsing focus caret (zero parent recompositions!)
+                                PulsingAnswerCaret(
+                                    color = underlineColor,
+                                    modifier = Modifier.padding(start = if (state.typedInput.isEmpty()) 0.dp else 3.dp)
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
@@ -488,7 +481,7 @@ fun GamePlayScreen(
                                 indication = null
                             ) {
                                 mascotTrickNonce++
-                                SoundEffectEngine.playMascotJoy(mascotTrickNonce)
+                                SoundEffectEngine.playMascotJoy(mascotTrickNonce, equippedMascotId)
                             }
                         )
                         Spacer(Modifier.width(10.dp))
@@ -565,8 +558,10 @@ fun GamePlayScreen(
             colorId = equippedColorId,
             fxId = equippedFxId,
             soundEnabled = soundEnabled,
+            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { viewModel.setPaused(false) },
             onRestart = {
@@ -579,6 +574,28 @@ fun GamePlayScreen(
             }
         )
     }
+}
+
+@Composable
+private fun PulsingAnswerCaret(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val caretInf = rememberInfiniteTransition(label = "caret_pulse")
+    val caretAlphaState = caretInf.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(550, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "caret_alpha"
+    )
+    Box(
+        modifier = modifier
+            .width(3.dp)
+            .height(30.dp)
+            .graphicsLayer { alpha = caretAlphaState.value }
+            .clip(RoundedCornerShape(2.dp))
+            .background(color)
+    )
 }
 
 @Composable
@@ -951,6 +968,15 @@ private fun SessionSummaryView(
             }
 
             if (summary.mode == GameMode.QUEST) {
+                LaunchedEffect(summary.questStarsEarned) {
+                    if (summary.questStarsEarned > 0) {
+                        delay(420L)
+                        for (star in 1..summary.questStarsEarned) {
+                            SoundEffectEngine.playStarEarned(star)
+                            delay(210L)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (s in 1..3) {

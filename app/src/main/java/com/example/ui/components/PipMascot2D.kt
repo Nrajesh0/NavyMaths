@@ -114,7 +114,7 @@ fun MascotAvatar2D(
             else -> 1650
         }
     }
-    val breath by infinite.animateFloat(
+    val breathState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -124,7 +124,7 @@ fun MascotAvatar2D(
         label = "mascot_breath"
     )
 
-    val fxPhase by infinite.animateFloat(
+    val fxPhaseState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -230,6 +230,8 @@ fun MascotAvatar2D(
         val w = this.size.width
         val h = this.size.height
         val cx = w * 0.5f
+        val breath = breathState.value
+        val fxPhase = fxPhaseState.value
         val jumpVal = rig.jumpAnim.value
         val shiftX = rig.shiftXAnim.value
         val tiltDeg = rig.tiltAnim.value

@@ -47,11 +47,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -323,13 +323,19 @@ fun UnifiedDailyGoalsCard(
         label = "chest_rail"
     )
 
-    val pulseInf = rememberInfiniteTransition(label = "chest_pulse")
-    val readyScale by pulseInf.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "ready_chest_scale"
-    )
+    val anyChestReady = dailyMilestoneChests.any { chest ->
+        val chestKey = "daily_milestone_${todayEpochDay}_${chest.tier}"
+        totalMilestones >= chest.requiredSteps && !claimedChestIds.contains(chestKey)
+    }
+    val readyScaleState = if (anyChestReady) {
+        val pulseInf = rememberInfiniteTransition(label = "chest_pulse")
+        pulseInf.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.05f,
+            animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "ready_chest_scale"
+        )
+    } else null
 
     CleanCard(
         modifier = modifier
@@ -413,7 +419,11 @@ fun UnifiedDailyGoalsCard(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .scale(if (isReady) readyScale else 1f)
+                        .graphicsLayer {
+                            val s = if (isReady) (readyScaleState?.value ?: 1f) else 1f
+                            scaleX = s
+                            scaleY = s
+                        }
                         .testTag("daily_chest_${chest.tier}")
                 ) {
                     Column(

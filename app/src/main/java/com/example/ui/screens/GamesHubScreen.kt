@@ -672,7 +672,7 @@ private fun LiveAnimatedDropThumbnail(
     modifier: Modifier = Modifier
 ) {
     val inf = rememberInfiniteTransition(label = "drop_thumb")
-    val fall by inf.animateFloat(
+    val fallState = inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart),
@@ -689,6 +689,7 @@ private fun LiveAnimatedDropThumbnail(
         border = BorderStroke(1.dp, palette.border)
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+            val fall = fallState.value
             val w = size.width
             val h = size.height
             val colW = w / 3f

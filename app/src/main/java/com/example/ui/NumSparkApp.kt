@@ -1,5 +1,11 @@
 package com.example.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,9 +53,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.audio.MusicEngine
+import com.example.audio.MusicScene
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.Difficulty
 import com.example.data.model.ExamTricksCatalog
+import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.OperationType
 import com.example.data.repository.NumSparkRepository
@@ -142,8 +151,20 @@ fun NumSparkApp(
         onDarkThemeChanged(activeSurfacePreset.isDark)
     }
 
-    LaunchedEffect(profile.soundEnabled) {
+    LaunchedEffect(
+        profile.soundEnabled,
+        profile.sfxVolume,
+        profile.mascotVoicesEnabled,
+        profile.musicEnabled,
+        profile.musicVolume,
+        profile.musicStyleId
+    ) {
         SoundEffectEngine.enabled = profile.soundEnabled
+        SoundEffectEngine.sfxVolume = profile.sfxVolume
+        SoundEffectEngine.mascotVoicesEnabled = profile.mascotVoicesEnabled
+        MusicEngine.setEnabled(profile.musicEnabled)
+        MusicEngine.setVolume(profile.musicVolume)
+        MusicEngine.setStylePreset(profile.musicStyleId)
     }
 
     val bestScoreByMode = remember(modeRecords) {
@@ -170,6 +191,37 @@ fun NumSparkApp(
         val isFullScreenRoute = currentRoute?.startsWith("play/") == true ||
             currentRoute?.startsWith("arcade/") == true ||
             currentRoute?.startsWith("sub/") == true
+
+        // Adaptive Scene Soundtrack Driver — automatically shifts atmosphere across tabs & game modes
+        val playModeArg = navBackStackEntry?.arguments?.getString("mode")
+        val playParamArg = navBackStackEntry?.arguments?.getString("paramId")
+        LaunchedEffect(currentRoute, playModeArg, playParamArg) {
+            val scene = when (currentRoute) {
+                ROUTE_HOME, ROUTE_STATS, ROUTE_VAULT, ROUTE_SETTINGS, null -> MusicScene.AMBIENT_LOBBY
+                ROUTE_QUESTS -> MusicScene.QUEST_ADVENTURE
+                ROUTE_EXAM_DOJO -> MusicScene.DOJO_FOCUS
+                ROUTE_GAMES,
+                ROUTE_GAME_DROP,
+                ROUTE_GAME_TF,
+                ROUTE_GAME_MATRIX,
+                ROUTE_GAME_OPERATOR,
+                ROUTE_SPLIT_DUEL -> MusicScene.ARCADE_PLAY
+                ROUTE_BOT_ARENA -> MusicScene.BOSS_DUEL
+                ROUTE_CUSTOM_LAB -> MusicScene.SPEED_SPRINT
+                ROUTE_PLAY_PATTERN -> {
+                    when (playModeArg) {
+                        GameMode.BOT_DUEL.name -> MusicScene.BOSS_DUEL
+                        GameMode.QUEST.name -> {
+                            val questNode = playParamArg?.let { GameCatalog.getQuestById(it) }
+                            if (questNode?.isBoss == true) MusicScene.BOSS_DUEL else MusicScene.QUEST_ADVENTURE
+                        }
+                        else -> MusicScene.SPEED_SPRINT
+                    }
+                }
+                else -> MusicScene.AMBIENT_LOBBY
+            }
+            MusicEngine.setScene(scene)
+        }
 
         fun launchGame(
             mode: GameMode,
@@ -277,10 +329,56 @@ fun NumSparkApp(
                         }
                     }
 
+                    val primaryRouteSet = remember { primaryTabs.map { it.route }.toSet() }
                     NavHost(
                         navController = navController,
                         startDestination = ROUTE_HOME,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        enterTransition = {
+                            val isTabSwitch = initialState.destination.route in primaryRouteSet &&
+                                targetState.destination.route in primaryRouteSet
+                            if (isTabSwitch) {
+                                fadeIn(animationSpec = tween(160, easing = FastOutSlowInEasing))
+                            } else {
+                                slideInHorizontally(
+                                    animationSpec = tween(230, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { (it * 0.14f).toInt() }
+                                ) + fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing))
+                            }
+                        },
+                        exitTransition = {
+                            val isTabSwitch = initialState.destination.route in primaryRouteSet &&
+                                targetState.destination.route in primaryRouteSet
+                            if (isTabSwitch) {
+                                fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing))
+                            } else {
+                                fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
+                            }
+                        },
+                        popEnterTransition = {
+                            val isTabSwitch = initialState.destination.route in primaryRouteSet &&
+                                targetState.destination.route in primaryRouteSet
+                            if (isTabSwitch) {
+                                fadeIn(animationSpec = tween(160, easing = FastOutSlowInEasing))
+                            } else {
+                                slideInHorizontally(
+                                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { -(it * 0.08f).toInt() }
+                                ) + fadeIn(animationSpec = tween(180, easing = FastOutSlowInEasing))
+                            }
+                        },
+                        popExitTransition = {
+                            val isTabSwitch = initialState.destination.route in primaryRouteSet &&
+                                targetState.destination.route in primaryRouteSet
+                            if (isTabSwitch) {
+                                fadeOut(animationSpec = tween(120, easing = FastOutSlowInEasing))
+                            } else {
+                                slideOutHorizontally(
+                                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { (it * 0.16f).toInt() }
+                                ) + fadeOut(animationSpec = tween(160, easing = FastOutSlowInEasing))
+                            }
+                        }
                     ) {
                         composable(ROUTE_HOME) {
                             val completedLessons = remember(profile.completedLessonIds) {
@@ -356,6 +454,7 @@ fun NumSparkApp(
                             CustomDrillLabScreen(
                                 profile = profile,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onBack = { navController.popBackStack() }
@@ -440,8 +539,10 @@ fun NumSparkApp(
                                 colorId = profile.equippedColorId,
                                 fxId = profile.equippedFxId,
                                 soundEnabled = profile.soundEnabled,
+                                musicEnabled = profile.musicEnabled,
                                 hapticsEnabled = profile.hapticsEnabled,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onExit = { navController.popBackStack() }
@@ -463,8 +564,10 @@ fun NumSparkApp(
                                 colorId = profile.equippedColorId,
                                 fxId = profile.equippedFxId,
                                 soundEnabled = profile.soundEnabled,
+                                musicEnabled = profile.musicEnabled,
                                 hapticsEnabled = profile.hapticsEnabled,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onExit = { navController.popBackStack() }
@@ -486,8 +589,10 @@ fun NumSparkApp(
                                 colorId = profile.equippedColorId,
                                 fxId = profile.equippedFxId,
                                 soundEnabled = profile.soundEnabled,
+                                musicEnabled = profile.musicEnabled,
                                 hapticsEnabled = profile.hapticsEnabled,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onExit = { navController.popBackStack() }
@@ -509,8 +614,10 @@ fun NumSparkApp(
                                 colorId = profile.equippedColorId,
                                 fxId = profile.equippedFxId,
                                 soundEnabled = profile.soundEnabled,
+                                musicEnabled = profile.musicEnabled,
                                 hapticsEnabled = profile.hapticsEnabled,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onExit = { navController.popBackStack() }
@@ -557,6 +664,11 @@ fun NumSparkApp(
                                 onSelectAccentColor = appViewModel::selectAccentColor,
                                 onToggleAutoSubmit = appViewModel::toggleAutoSubmit,
                                 onToggleSound = appViewModel::toggleSound,
+                                onToggleMusic = appViewModel::toggleMusic,
+                                onUpdateMusicVolume = appViewModel::updateMusicVolume,
+                                onUpdateSfxVolume = appViewModel::updateSfxVolume,
+                                onToggleMascotVoices = appViewModel::toggleMascotVoices,
+                                onSelectMusicStyle = appViewModel::selectMusicStyle,
                                 onToggleHaptics = appViewModel::toggleHaptics,
                                 onUpdateDailyGoalMinutes = appViewModel::updateDailyGoalMinutes,
                                 onUpdateReminderSettings = appViewModel::updateReminderSettings,
@@ -615,12 +727,14 @@ fun NumSparkApp(
                                 viewModel = sessionVm,
                                 highScore = bestScoreByMode[mode.name] ?: 0,
                                 soundEnabled = profile.soundEnabled,
+                                musicEnabled = profile.musicEnabled,
                                 hapticsEnabled = profile.hapticsEnabled,
                                 equippedMascotId = profile.equippedMascotId,
                                 equippedHatId = profile.equippedHatId,
                                 equippedColorId = profile.equippedColorId,
                                 equippedFxId = profile.equippedFxId,
                                 onToggleSound = { appViewModel.toggleSound(!profile.soundEnabled) },
+                                onToggleMusic = { appViewModel.toggleMusic(!profile.musicEnabled) },
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onExit = { navController.popBackStack() },
                                 onPlayAgain = {

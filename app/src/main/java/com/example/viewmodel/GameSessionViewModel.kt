@@ -3,6 +3,7 @@ package com.example.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.audio.MusicEngine
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.BotOpponent
 import com.example.data.model.BotPlayStyle
@@ -92,6 +93,7 @@ class GameSessionViewModel(
     private var botJob: Job? = null
     private var survivalJob: Job? = null
     private var tierBannerJob: Job? = null
+    private var feedbackResetJob: Job? = null
     private var questionShownAtMs: Long = System.currentTimeMillis()
     private val attemptRecords = mutableListOf<OperationAttemptRecord>()
     private val missedReviews = mutableListOf<MissedQuestionReview>()
@@ -196,6 +198,13 @@ class GameSessionViewModel(
             summary = null
         )
 
+        MusicEngine.setIntensity(0f)
+        if (mode == GameMode.QUEST) {
+            SoundEffectEngine.playQuestStart()
+        } else {
+            SoundEffectEngine.playSprintStart()
+        }
+
         if (mode == GameMode.SURVIVAL) {
             startSurvivalQuestionTimer()
             startElapsedCounter()
@@ -212,8 +221,22 @@ class GameSessionViewModel(
         if (_uiState.value.isFinished) return
         if (!paused) {
             questionShownAtMs = System.currentTimeMillis()
+            updateDynamicMusicIntensity(_uiState.value.currentCombo, _uiState.value.remainingSeconds)
+        } else {
+            MusicEngine.setIntensity(0f)
         }
         _uiState.update { it.copy(isPaused = paused) }
+    }
+
+    private fun updateDynamicMusicIntensity(combo: Int, remainingSec: Int) {
+        val comboBoost = when {
+            combo >= 15 -> 0.85f
+            combo >= 10 -> 0.65f
+            combo >= 5 -> 0.45f
+            else -> 0f
+        }
+        val finalPush = if (remainingSec in 1..15) 0.55f else 0f
+        MusicEngine.setIntensity(maxOf(comboBoost, finalPush))
     }
 
     fun toggleAutoSubmitInSession() {
@@ -234,7 +257,14 @@ class GameSessionViewModel(
         SoundEffectEngine.playTap()
 
         val nextInput = state.typedInput + digit
-        _uiState.update { it.copy(typedInput = nextInput) }
+        _uiState.update {
+            it.copy(
+                typedInput = nextInput,
+                feedbackFlash = if (it.feedbackFlash == FeedbackFlash.RETRY || it.feedbackFlash == FeedbackFlash.WRONG) {
+                    FeedbackFlash.NONE
+                } else it.feedbackFlash
+            )
+        }
 
         if (state.autoSubmitEnabled) {
             val targetStr = state.currentQuestion.correctAnswer.toString()
@@ -321,11 +351,12 @@ class GameSessionViewModel(
             )
             questionShownAtMs = System.currentTimeMillis()
 
-            if (leveledUpTier || newCombo == 5 || newCombo == 10 || newCombo == 15) {
-                SoundEffectEngine.playFever()
-            } else {
-                SoundEffectEngine.playCorrect(newCombo)
+            when {
+                leveledUpTier -> SoundEffectEngine.playTierUp()
+                newCombo == 5 || newCombo == 10 || newCombo == 15 -> SoundEffectEngine.playFever()
+                else -> SoundEffectEngine.playCorrect(newCombo)
             }
+            updateDynamicMusicIntensity(newCombo, state.remainingSeconds)
 
             val pipLine = when {
                 wasReview -> "Conquered that review!"
@@ -360,6 +391,8 @@ class GameSessionViewModel(
                 )
             }
 
+            scheduleFeedbackReset(680L)
+
             if (leveledUpTier) {
                 tierBannerJob?.cancel()
                 tierBannerJob = viewModelScope.launch {
@@ -373,9 +406,10 @@ class GameSessionViewModel(
             }
         } else {
             // 3-CHANCE SYSTEM: Give up to 3 tries on the same question without counting multiple wrongs!
-            SoundEffectEngine.playWrong()
             val nextTries = if (timedOut) 0 else state.triesRemaining - 1
             if (nextTries > 0) {
+                SoundEffectEngine.playRetrySoft()
+                updateDynamicMusicIntensity(0, state.remainingSeconds)
                 val triesLabel = "$nextTries ${if (nextTries == 1) "try" else "tries"} left"
                 val wrongSnippet = lastWrongTyped?.takeIf { it.isNotBlank() }
                 val retryTierProgress = generator.computeTierProgress(
@@ -397,8 +431,16 @@ class GameSessionViewModel(
                         pipReactionLine = "Try again — you've got this!"
                     )
                 }
+                scheduleFeedbackReset(720L)
                 return
             }
+
+            if (state.mode == GameMode.SURVIVAL) {
+                SoundEffectEngine.playHeartLost()
+            } else {
+                SoundEffectEngine.playWrong()
+            }
+            updateDynamicMusicIntensity(0, state.remainingSeconds)
 
             // All 3 tries exhausted (or survival timer ran out) -> count as ONLY 1 wrong,
             // record for Mistake Review, and schedule Spaced Repetition!
@@ -482,8 +524,20 @@ class GameSessionViewModel(
                 )
             }
 
+            scheduleFeedbackReset(750L)
+
             if (state.mode == GameMode.SURVIVAL) {
                 startSurvivalQuestionTimer()
+            }
+        }
+    }
+
+    private fun scheduleFeedbackReset(delayMs: Long) {
+        feedbackResetJob?.cancel()
+        feedbackResetJob = viewModelScope.launch {
+            delay(delayMs)
+            _uiState.update { s ->
+                if (s.feedbackFlash != FeedbackFlash.NONE) s.copy(feedbackFlash = FeedbackFlash.NONE) else s
             }
         }
     }
@@ -501,6 +555,9 @@ class GameSessionViewModel(
                     val nextRem = (_uiState.value.remainingSeconds - 1).coerceAtLeast(0)
                     if (nextRem in 1..5) {
                         SoundEffectEngine.playCountdownTick(urgent = nextRem <= 2)
+                    }
+                    if (nextRem == 15) {
+                        updateDynamicMusicIntensity(_uiState.value.currentCombo, nextRem)
                     }
                     _uiState.update {
                         it.copy(
@@ -676,6 +733,7 @@ class GameSessionViewModel(
         if (hasRecordedSession) return
         hasRecordedSession = true
         cancelJobs()
+        MusicEngine.setIntensity(0f)
         SoundEffectEngine.playVictory()
         val s = _uiState.value
         _uiState.update { it.copy(isPaused = false, isFinished = true) }
@@ -706,10 +764,12 @@ class GameSessionViewModel(
         botJob?.cancel()
         survivalJob?.cancel()
         tierBannerJob?.cancel()
+        feedbackResetJob?.cancel()
     }
 
     override fun onCleared() {
         super.onCleared()
+        MusicEngine.setIntensity(0f)
         cancelJobs()
     }
 

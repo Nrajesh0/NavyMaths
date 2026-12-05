@@ -300,7 +300,7 @@ fun VaultProfileScreen(
                                     if (profile.hapticsEnabled) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
-                                    SoundEffectEngine.playMascotJoy(trickNonce)
+                                    SoundEffectEngine.playMascotJoy(trickNonce, activeMascot.id)
                                     studioSpeech = CompanionVoice.playfulReply(
                                         mascotId = activeMascot.id,
                                         userName = profile.displayName,

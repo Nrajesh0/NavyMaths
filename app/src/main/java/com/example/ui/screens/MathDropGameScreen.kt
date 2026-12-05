@@ -43,10 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -62,6 +62,7 @@ import com.example.data.model.OperationType
 import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.MathQuestionGenerator
+import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.CleanSpeedNumpad
 import com.example.ui.components.GamePauseOverlay
 import com.example.ui.components.HighScorePill
@@ -112,8 +113,10 @@ fun MathDropGameScreen(
     colorId: String,
     fxId: String,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         mode: GameMode,
@@ -161,6 +164,10 @@ fun MathDropGameScreen(
 
     BackHandler {
         if (isGameOver) onExit() else isPaused = !isPaused
+    }
+
+    AutoPauseOnBackground(enabled = !isGameOver && !isPaused) {
+        isPaused = true
     }
 
     fun spawnBlock() {
@@ -250,6 +257,7 @@ fun MathDropGameScreen(
     LaunchedEffect(restartKey, isGameOver, isPaused) {
         if (isGameOver || isPaused) return@LaunchedEffect
         if (blocks.isEmpty() && solvedCount == 0 && missedCount == 0) {
+            SoundEffectEngine.playSprintStart()
             generator.resetHistory()
             spawnBlock()
         }
@@ -304,7 +312,7 @@ fun MathDropGameScreen(
                     if (nextY >= 0.89f) {
                         blocks.removeAt(i)
                         emitExplosion(b.lane, 0.89f, palette.coral)
-                        SoundEffectEngine.playWrong()
+                        SoundEffectEngine.playHeartLost()
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         val fallMs = ((elapsedSec - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
                         attempts.add(OperationAttemptRecord(b.question.operation, false, fallMs))
@@ -375,10 +383,10 @@ fun MathDropGameScreen(
 
             if (blasted.isGolden) {
                 freezeSeconds = 3.2f
-                SoundEffectEngine.playFever()
+                SoundEffectEngine.playBlockBlast(isGolden = true)
                 bannerText = "Golden Blast! +$pts · Time Frozen!"
             } else {
-                if (combo == 5 || combo == 12) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
+                if (combo == 5 || combo == 12) SoundEffectEngine.playFever() else SoundEffectEngine.playBlockBlast(isGolden = false)
                 bannerText = "Blasted ${blasted.question.expression}! +$pts"
             }
             typedInput = ""
@@ -525,7 +533,7 @@ fun MathDropGameScreen(
                         }
                     }
 
-                    // Falling Equation Tiles
+                    // Falling Equation Tiles (GPU-translated for 60–120fps zero-relayout smoothness)
                     blocks.forEach { block ->
                         val isDanger = block.yFraction > 0.64f
                         val tileBg = when {
@@ -549,7 +557,10 @@ fun MathDropGameScreen(
 
                         Surface(
                             modifier = Modifier
-                                .offset(x = xOffset, y = yOffset)
+                                .graphicsLayer {
+                                    translationX = xOffset.toPx()
+                                    translationY = yOffset.toPx()
+                                }
                                 .width(laneW - 12.dp)
                                 .height(50.dp),
                             shape = RoundedCornerShape(14.dp),
@@ -583,9 +594,12 @@ fun MathDropGameScreen(
                         val xOff = laneW * tag.lane + 4.dp
                         Box(
                             modifier = Modifier
-                                .offset(x = xOff, y = yOff)
-                                .width(laneW - 8.dp)
-                                .alpha(tag.life.coerceIn(0f, 1f)),
+                                .graphicsLayer {
+                                    translationX = xOff.toPx()
+                                    translationY = yOff.toPx()
+                                    alpha = tag.life.coerceIn(0f, 1f)
+                                }
+                                .width(laneW - 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -734,8 +748,10 @@ fun MathDropGameScreen(
             colorId = colorId,
             fxId = fxId,
             soundEnabled = soundEnabled,
+            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { isPaused = false },
             onRestart = { restartKey++ },

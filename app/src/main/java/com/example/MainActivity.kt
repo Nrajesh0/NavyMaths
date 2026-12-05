@@ -51,4 +51,14 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        com.example.audio.MusicEngine.setAppForeground(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        com.example.audio.MusicEngine.setAppForeground(false)
+    }
 }

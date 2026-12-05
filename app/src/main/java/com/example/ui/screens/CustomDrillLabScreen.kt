@@ -99,6 +99,7 @@ private enum class CustomLabStage { BUILDER, PLAYING, SUMMARY }
 fun CustomDrillLabScreen(
     profile: UserProfileEntity,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         GameMode, Difficulty, Int, Int, Int, Int, Int, Int, Int,
@@ -815,8 +816,10 @@ fun CustomDrillLabScreen(
                     colorId = profile.equippedColorId,
                     fxId = profile.equippedFxId,
                     soundEnabled = profile.soundEnabled,
+                    musicEnabled = profile.musicEnabled,
                     hapticsEnabled = profile.hapticsEnabled,
                     onToggleSound = onToggleSound,
+                    onToggleMusic = onToggleMusic,
                     onToggleHaptics = onToggleHaptics,
                     onResume = { isPaused = false },
                     onRestart = { launchDrill() },

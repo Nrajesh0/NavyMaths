@@ -83,6 +83,7 @@ import com.example.data.model.OperationType
 import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.MathQuestionGenerator
+import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.ConfettiBurstOverlay
@@ -119,8 +120,10 @@ fun TrueFalseBlitzScreen(
     colorId: String,
     fxId: String,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         GameMode, Difficulty, Int, Int, Int, Int, Int, Int, Int,
@@ -217,6 +220,7 @@ fun TrueFalseBlitzScreen(
     val shakeX = remember { Animatable(0f) }
 
     BackHandler { if (isFinished) onExit() else isPaused = !isPaused }
+    AutoPauseOnBackground(enabled = !isFinished && !isPaused) { isPaused = true }
 
     fun finish() {
         if (isFinished) return
@@ -537,8 +541,10 @@ fun TrueFalseBlitzScreen(
             colorId = colorId,
             fxId = fxId,
             soundEnabled = soundEnabled,
+            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { isPaused = false },
             onRestart = { restartKey++ },
@@ -567,8 +573,10 @@ fun TargetMatrixScreen(
     colorId: String,
     fxId: String,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         GameMode, Difficulty, Int, Int, Int, Int, Int, Int, Int,
@@ -671,6 +679,7 @@ fun TargetMatrixScreen(
     var summary by remember(restartKey) { mutableStateOf<SessionSummaryResult?>(null) }
 
     BackHandler { if (isFinished) onExit() else isPaused = !isPaused }
+    AutoPauseOnBackground(enabled = !isFinished && !isPaused) { isPaused = true }
 
     LaunchedEffect(restartKey, isFinished, isPaused) {
         if (!isPaused && !isFinished) puzzleShownAtMs = System.currentTimeMillis()
@@ -861,7 +870,7 @@ fun TargetMatrixScreen(
                                                 val nextSel = selectedIndices + idx
                                                 selectedIndices = nextSel
                                                 if (nextSel.size == 1) {
-                                                    SoundEffectEngine.playTap()
+                                                    SoundEffectEngine.playMatrixSelect(combo % 5)
                                                 } else if (nextSel.size == 2) {
                                                     val v1 = p.grid[nextSel[0]]
                                                     val v2 = p.grid[nextSel[1]]
@@ -951,8 +960,10 @@ fun TargetMatrixScreen(
             colorId = colorId,
             fxId = fxId,
             soundEnabled = soundEnabled,
+            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { isPaused = false },
             onRestart = { restartKey++ },
@@ -982,8 +993,10 @@ fun OperatorRushScreen(
     colorId: String,
     fxId: String,
     soundEnabled: Boolean,
+    musicEnabled: Boolean = true,
     hapticsEnabled: Boolean,
     onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit = {},
     onToggleHaptics: () -> Unit,
     onRecordSession: (
         GameMode, Difficulty, Int, Int, Int, Int, Int, Int, Int,
@@ -1108,6 +1121,7 @@ fun OperatorRushScreen(
     var summary by remember(restartKey) { mutableStateOf<SessionSummaryResult?>(null) }
 
     BackHandler { if (isFinished) onExit() else isPaused = !isPaused }
+    AutoPauseOnBackground(enabled = !isFinished && !isPaused) { isPaused = true }
 
     LaunchedEffect(restartKey, isFinished, isPaused) {
         if (!isPaused && !isFinished) puzzleShownAtMs = System.currentTimeMillis()
@@ -1376,8 +1390,10 @@ fun OperatorRushScreen(
             colorId = colorId,
             fxId = fxId,
             soundEnabled = soundEnabled,
+            musicEnabled = musicEnabled,
             hapticsEnabled = hapticsEnabled,
             onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
             onToggleHaptics = onToggleHaptics,
             onResume = { isPaused = false },
             onRestart = { restartKey++ },

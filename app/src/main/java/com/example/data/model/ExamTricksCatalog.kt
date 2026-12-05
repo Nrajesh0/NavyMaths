@@ -784,7 +784,7 @@ object ExamTricksCatalog {
                             Triple(20, 10, 8), Triple(25, 12, 10), Triple(30, 10, 17),
                             Triple(40, 10, 26), Triple(40, 20, 12), Triple(50, 20, 20),
                             Triple(50, 10, 35), Triple(60, 25, 20), Triple(80, 25, 35),
-                            Triple(25, 20, 0), Triple(35, 20, 8), Triple(45, 20, 16),
+                            Triple(25, 16, 5), Triple(35, 20, 8), Triple(45, 20, 16),
                             Triple(60, 15, 36), Triple(75, 20, 40), Triple(50, 30, 5)
                         )
                         val (m, d, net) = markups.random(rng)

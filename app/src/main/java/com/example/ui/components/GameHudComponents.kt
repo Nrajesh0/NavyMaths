@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -37,7 +39,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,7 +78,9 @@ fun GamePauseOverlay(
     onToggleHaptics: () -> Unit,
     onResume: () -> Unit,
     onRestart: () -> Unit,
-    onQuit: () -> Unit
+    onQuit: () -> Unit,
+    musicEnabled: Boolean = true,
+    onToggleMusic: (() -> Unit)? = null
 ) {
     val palette = LocalNumSparkPalette.current
     AnimatedVisibility(
@@ -171,18 +181,50 @@ fun GamePauseOverlay(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Quick Sound & Haptics Toggles
+                    // Quick Music, SFX & Haptics Toggles
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (onToggleMusic != null) {
+                            Surface(
+                                onClick = onToggleMusic,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("pause_toggle_music"),
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (musicEnabled) palette.emeraldSoft else palette.subtleSurface,
+                                border = BorderStroke(1.dp, if (musicEnabled) palette.emerald.copy(alpha = 0.45f) else palette.border)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                        contentDescription = "Toggle music",
+                                        tint = if (musicEnabled) palette.emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (musicEnabled) "Music" else "Off",
+                                        color = if (musicEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
                             onClick = {
                                 onToggleSound()
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .testTag("pause_toggle_sound"),
                             shape = RoundedCornerShape(14.dp),
                             color = if (soundEnabled) palette.skySoft else palette.subtleSurface,
@@ -196,13 +238,14 @@ fun GamePauseOverlay(
                                     imageVector = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                                     contentDescription = "Toggle sound",
                                     tint = if (soundEnabled) palette.sky else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = if (soundEnabled) "Sound On" else "Muted",
+                                    text = if (soundEnabled) "SFX" else "Muted",
                                     color = if (soundEnabled) palette.skyDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -211,7 +254,7 @@ fun GamePauseOverlay(
                             onClick = onToggleHaptics,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .testTag("pause_toggle_haptics"),
                             shape = RoundedCornerShape(14.dp),
                             color = if (hapticsEnabled) palette.indigoSoft else palette.subtleSurface,
@@ -225,13 +268,14 @@ fun GamePauseOverlay(
                                     imageVector = Icons.Rounded.Vibration,
                                     contentDescription = "Toggle haptics",
                                     tint = if (hapticsEnabled) palette.indigo else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = if (hapticsEnabled) "Haptics On" else "Off",
+                                    text = if (hapticsEnabled) "Haptics" else "Off",
                                     color = if (hapticsEnabled) palette.indigoDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -371,6 +415,32 @@ fun HighScorePill(
                 maxLines = 1,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+/**
+ * Automatically triggers [onPause] when the app moves to the background (e.g., incoming call or
+ * switching apps) so active timers and survival hearts never unfairly expire while away.
+ */
+@Composable
+fun AutoPauseOnBackground(
+    enabled: Boolean,
+    onPause: () -> Unit
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentOnPause by rememberUpdatedState(onPause)
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && currentEnabled) {
+                currentOnPause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 }

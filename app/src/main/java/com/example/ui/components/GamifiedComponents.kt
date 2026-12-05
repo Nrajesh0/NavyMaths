@@ -45,15 +45,17 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -129,7 +131,7 @@ fun ChunkyButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
     val lipHeight = if (height <= 42.dp) 3.dp else 4.dp
-    val pressOffset by animateDpAsState(
+    val pressOffsetState = animateDpAsState(
         targetValue = if (isPressed && enabled) lipHeight else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "chunky_press"
@@ -179,7 +181,7 @@ fun ChunkyButton(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = pressOffset)
+                .graphicsLayer { translationY = pressOffsetState.value.toPx() }
                 .fillMaxWidth()
                 .height(height)
                 .clip(RoundedCornerShape(corner))
@@ -428,17 +430,21 @@ fun ConfettiBurstOverlay(
         }
     }
     val progress = remember(triggerKey) { Animatable(0f) }
+    var active by remember(triggerKey) { mutableStateOf(triggerKey > 0) }
 
     LaunchedEffect(triggerKey) {
         if (triggerKey > 0) {
+            active = true
             progress.snapTo(0f)
             progress.animateTo(1f, tween(2400, easing = LinearEasing))
+            active = false
         }
     }
 
-    if (triggerKey > 0 && progress.value < 1f) {
+    if (active) {
         Canvas(modifier = modifier.fillMaxSize()) {
             val t = progress.value
+            if (t >= 1f) return@Canvas
             val alpha = if (t > 0.72f) ((1f - t) / 0.28f).coerceIn(0f, 1f) else 1f
             pieces.forEach { p ->
                 val x = (p.startX + sin(t * 5.5 + p.startX * 9.0).toFloat() * 0.035f + p.drift * t) * size.width
@@ -612,12 +618,12 @@ private fun CleanKey(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val lip = 3.dp
-    val offsetY by animateDpAsState(
+    val offsetYState = animateDpAsState(
         targetValue = if (pressed) lip else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "clean_key_y"
     )
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "clean_key_scale"
@@ -626,7 +632,11 @@ private fun CleanKey(
     Box(
         modifier = modifier
             .height(height + lip)
-            .scale(scale)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Box(
@@ -640,7 +650,7 @@ private fun CleanKey(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = offsetY)
+                .graphicsLayer { translationY = offsetYState.value.toPx() }
                 .fillMaxWidth()
                 .height(height)
                 .clip(RoundedCornerShape(14.dp))
@@ -674,7 +684,7 @@ private fun CleanIconKey(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val lip = 3.dp
-    val offsetY by animateDpAsState(
+    val offsetYState = animateDpAsState(
         targetValue = if (pressed) lip else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "clean_icon_y"
@@ -696,7 +706,7 @@ private fun CleanIconKey(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = offsetY)
+                .graphicsLayer { translationY = offsetYState.value.toPx() }
                 .fillMaxWidth()
                 .height(height)
                 .clip(RoundedCornerShape(14.dp))

@@ -14,6 +14,7 @@ import com.example.data.model.Difficulty
 import com.example.data.model.MascotDefinition
 import com.example.data.model.OperationType
 import com.example.data.model.RewardItem
+import com.example.audio.MusicEngine
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.RewardCategory
 import com.example.data.repository.NumSparkRepository
@@ -160,6 +161,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch {
             val ok = repository.claimMission(mission)
             if (ok) {
+                SoundEffectEngine.playCoinSparkle()
                 _toastMessage.value = "+${mission.rewardCoins} Coins & +${mission.rewardXp} XP claimed!"
             }
         }
@@ -169,6 +171,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch {
             val ok = repository.claimChapterChest(chest)
             if (ok) {
+                SoundEffectEngine.playChestOpen()
                 _toastMessage.value = "Opened ${chest.chapterName}! +${chest.rewardCoins} Coins"
             }
         }
@@ -181,7 +184,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
             when {
                 !ok -> _toastMessage.value = "Need ${mascot.costCoins} coins to unlock ${mascot.name}"
                 !alreadyUnlocked -> {
-                    SoundEffectEngine.playUnlockFanfare()
+                    SoundEffectEngine.playMascotUnlockFanfare(mascot.id)
                     val rarity = when {
                         mascot.costCoins >= 1400 -> "LEGENDARY COMPANION"
                         mascot.costCoins >= 700 -> "EPIC COMPANION"
@@ -202,7 +205,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                     )
                 }
                 else -> {
-                    SoundEffectEngine.playMascotJoy(1)
+                    SoundEffectEngine.playMascotJoy(variant = 0, mascotId = mascot.id)
                     _toastMessage.value = "${mascot.name} is now your active buddy!"
                 }
             }
@@ -238,7 +241,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                     )
                 }
                 else -> {
-                    SoundEffectEngine.playTap()
+                    SoundEffectEngine.playEquip()
                     _toastMessage.value = "Equipped ${item.name}!"
                 }
             }
@@ -252,7 +255,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     fun buyStreakFreeze() {
         viewModelScope.launch {
             val (ok, msg) = repository.buyStreakFreeze()
-            if (ok) SoundEffectEngine.playVictory() else SoundEffectEngine.playTap()
+            if (ok) SoundEffectEngine.playPurchase() else SoundEffectEngine.playTap()
             _toastMessage.value = msg
         }
     }
@@ -299,6 +302,40 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch { repository.updateSoundEnabled(enabled) }
     }
 
+    fun toggleMusic(enabled: Boolean) {
+        MusicEngine.setEnabled(enabled)
+        if (enabled) {
+            SoundEffectEngine.playLessonStep()
+        }
+        viewModelScope.launch { repository.updateMusicEnabled(enabled) }
+    }
+
+    fun updateMusicVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        MusicEngine.setVolume(clamped)
+        viewModelScope.launch { repository.updateMusicVolume(clamped) }
+    }
+
+    fun updateSfxVolume(volume: Float) {
+        val clamped = volume.coerceIn(0f, 1f)
+        SoundEffectEngine.sfxVolume = clamped
+        viewModelScope.launch { repository.updateSfxVolume(clamped) }
+    }
+
+    fun toggleMascotVoices(enabled: Boolean) {
+        SoundEffectEngine.mascotVoicesEnabled = enabled
+        if (enabled) {
+            SoundEffectEngine.playMascotJoy(variant = 0, mascotId = profile.value.equippedMascotId)
+        }
+        viewModelScope.launch { repository.updateMascotVoicesEnabled(enabled) }
+    }
+
+    fun selectMusicStyle(styleId: String) {
+        MusicEngine.setStylePreset(styleId)
+        SoundEffectEngine.playTap()
+        viewModelScope.launch { repository.updateMusicStyle(styleId) }
+    }
+
     fun toggleDarkTheme(enabled: Boolean) {
         viewModelScope.launch { repository.updateDarkTheme(enabled) }
     }
@@ -315,7 +352,10 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         viewModelScope.launch {
             val (firstToday, coins) = repository.highFiveMascot()
             if (firstToday) {
+                SoundEffectEngine.playCoinSparkle()
                 _toastMessage.value = "Daily High-Five! +$coins Coins & +20 Companion Bond!"
+            } else {
+                SoundEffectEngine.playMascotJoy(variant = (System.currentTimeMillis() % 3).toInt(), mascotId = profile.value.equippedMascotId)
             }
         }
     }

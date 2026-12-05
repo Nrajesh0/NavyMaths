@@ -212,7 +212,7 @@ fun HomeScreen(
     fun triggerCompanionReaction() {
         trickNonce++
         if (profile.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        SoundEffectEngine.playMascotJoy(trickNonce)
+        SoundEffectEngine.playMascotJoy(trickNonce, activeMascot.id)
         speechLine = CompanionVoice.playfulReply(
             mascotId = activeMascot.id,
             userName = profile.displayName,
