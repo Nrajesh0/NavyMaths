@@ -27,11 +27,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,6 +92,8 @@ fun VaultProfileScreen(
     unlockedRewardIds: Set<String>,
     onBuyOrEquipMascot: (MascotDefinition) -> Unit,
     onBuyOrEquipReward: (RewardItem) -> Unit,
+    onBuyStreakFreeze: () -> Unit,
+    onBuyPrestigeStar: () -> Unit,
     onUpdateDisplayName: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -323,14 +327,42 @@ fun VaultProfileScreen(
                             }
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "${profile.sparkCoins} Spark Coins available",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = palette.skyDeep
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${profile.sparkCoins} Coins",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = palette.skyDeep
+                            )
+                            Text(
+                                text = "·",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "❄ ${profile.streakFreezes} Freeze",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.skyDeep
+                            )
+                            if (profile.prestigeStars > 0) {
+                                Text(
+                                    text = "·",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "★${profile.prestigeStars}",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = palette.amberDeep
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -507,6 +539,160 @@ fun VaultProfileScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+            } else if (selectedCategory == RewardCategory.BOOST) {
+                // ONGOING COIN SINKS: Streak Freezes & Repeatable Mastery Prestige Stars
+                item(key = "boost_streak_freeze") {
+                    val atMax = profile.streakFreezes >= GameCatalog.STREAK_FREEZE_MAX
+                    val canAfford = profile.sparkCoins >= GameCatalog.STREAK_FREEZE_COST && !atMax
+                    CleanCard(contentPadding = PaddingValues(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(palette.skySoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AcUnit,
+                                        contentDescription = null,
+                                        tint = palette.sky,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Streak Freeze",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = palette.skySoft
+                                        ) {
+                                            Text(
+                                                text = "${profile.streakFreezes}/${GameCatalog.STREAK_FREEZE_MAX}",
+                                                color = palette.skyDeep,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Automatically saves your daily streak if you miss 1 day",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            ChunkyButton(
+                                text = if (atMax) "Max" else "${GameCatalog.STREAK_FREEZE_COST}",
+                                containerColor = if (canAfford) palette.sky else palette.subtleSurface,
+                                lipColor = if (canAfford) palette.skyDeep else palette.border,
+                                contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                height = 38.dp,
+                                onClick = onBuyStreakFreeze,
+                                testTag = "buy_streak_freeze",
+                                modifier = Modifier.width(82.dp)
+                            )
+                        }
+                    }
+                }
+
+                item(key = "boost_prestige_star") {
+                    val canAfford = profile.sparkCoins >= GameCatalog.PRESTIGE_STAR_COST
+                    CleanCard(contentPadding = PaddingValues(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(palette.amberSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = palette.amber,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Mastery Star",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (profile.prestigeStars > 0) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = palette.amberSoft
+                                            ) {
+                                                Text(
+                                                    text = "★${profile.prestigeStars}",
+                                                    color = palette.amberDeep,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Permanent Prestige ★ badge + 60 Companion Bond XP",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            ChunkyButton(
+                                text = "${GameCatalog.PRESTIGE_STAR_COST}",
+                                containerColor = if (canAfford) palette.amber else palette.subtleSurface,
+                                lipColor = if (canAfford) palette.amberDeep else palette.border,
+                                contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                height = 38.dp,
+                                onClick = onBuyPrestigeStar,
+                                testTag = "buy_prestige_star",
+                                modifier = Modifier.width(82.dp)
+                            )
                         }
                     }
                 }

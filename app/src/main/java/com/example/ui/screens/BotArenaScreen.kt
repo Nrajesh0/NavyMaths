@@ -52,6 +52,7 @@ import java.util.Locale
 fun BotArenaScreen(
     profile: UserProfileEntity,
     recentSessions: List<SessionHistoryEntity>,
+    todayEpochDay: Long,
     onChallengeBot: (BotOpponent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -61,6 +62,9 @@ fun BotArenaScreen(
     val botMatches = recentSessions.filter { it.mode == GameMode.BOT_DUEL.name }
     val wins = botMatches.count { it.wonBotMatch }
     val losses = botMatches.size - wins
+    val beatenTodayIds = if (profile.dailyBotWinsEpochDay == todayEpochDay && profile.dailyBotWinsIds.isNotBlank()) {
+        profile.dailyBotWinsIds.split(",").toSet()
+    } else emptySet()
 
     val rankTitle = when {
         profile.botElo >= 2200 -> "Apex Grandmaster"
@@ -192,6 +196,8 @@ fun BotArenaScreen(
             itemsIndexed(GameCatalog.bots, key = { _, b -> b.id }) { idx, bot ->
                 val accent = botColors[idx % botColors.size]
                 val beaten = botMatches.any { it.botName == bot.name && it.wonBotMatch }
+                val dailyClaimed = beatenTodayIds.contains(bot.id)
+                val repeatCoins = (bot.rewardCoins * 0.25).toInt().coerceAtLeast(10)
 
                 CleanCard(contentPadding = PaddingValues(16.dp)) {
                     Row(
@@ -214,20 +220,19 @@ fun BotArenaScreen(
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                if (beaten) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = palette.emeraldSoft
-                                    ) {
-                                        Text(
-                                            text = "Beaten",
-                                            color = palette.emeraldDeep,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = accent.copy(alpha = if (palette.isDark) 0.22f else 0.13f)
+                                ) {
+                                    Text(
+                                        text = bot.playStyle.badge,
+                                        color = if (palette.isDark) Color.White else accent,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
                                 }
                             }
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "ELO ${bot.elo} · ${bot.difficulty.label} · ${String.format(Locale.US, "~%.1fs/q", bot.avgSecondsPerQuestion)}",
                                 style = MaterialTheme.typography.labelMedium,
@@ -235,9 +240,13 @@ fun BotArenaScreen(
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
-                                text = "+${bot.rewardCoins} coins · ${bot.durationSeconds}s match",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = accent
+                                text = if (!dailyClaimed) {
+                                    "+${bot.rewardCoins} daily bounty · ${bot.durationSeconds}s"
+                                } else {
+                                    "Daily claimed · +$repeatCoins repeat · ${if (beaten) "Beaten" else ""}"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (!dailyClaimed) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(Modifier.width(10.dp))

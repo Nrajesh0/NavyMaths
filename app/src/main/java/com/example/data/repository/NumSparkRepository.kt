@@ -14,6 +14,7 @@ import com.example.data.model.Difficulty
 import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.MascotDefinition
+import com.example.data.model.MissedQuestionReview
 import com.example.data.model.OperationType
 import com.example.data.model.RewardCategory
 import com.example.data.model.RewardItem
@@ -173,7 +174,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         attempts: List<OperationAttemptRecord>,
         questNodeId: String? = null,
         botId: String? = null,
-        botScore: Int = 0
+        botScore: Int = 0,
+        missedQuestions: List<MissedQuestionReview> = emptyList()
     ): SessionSummaryResult {
         ensureInitialized()
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
@@ -190,8 +192,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         var xpEarned = (correctCount * difficulty.baseXpPerCorrect) +
             (maxCombo * 2) +
             if (accuracy >= 90 && totalAnswered >= 8) 25 else 0
-        var coinsEarned = (correctCount * 1.4 * difficulty.scoreMultiplier).roundToInt() +
-            (maxCombo / 2)
+        // Balanced long-term economy: ~650–850 coins/day at 30 mins/day -> 5–6 weeks to 100% vault
+        var coinsEarned = (correctCount * 0.85 * difficulty.scoreMultiplier).roundToInt() +
+            (maxCombo / 3)
 
         // Apply active Mascot Companion passive perk!
         when (profile.equippedMascotId) {
@@ -242,10 +245,17 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             }
         }
 
-        // Bot Arena ELO & bounty
+        // Bot Arena ELO & First-Win-Per-Day Bounty Cap (100% first win/day, 25% repeat wins)
         var wonBot = false
         var eloDelta = 0
         var botName: String? = null
+        var isFirstDailyBotWin = false
+        var nextDailyBotDay = profile.dailyBotWinsEpochDay
+        val beatenTodaySet = if (profile.dailyBotWinsEpochDay == today && profile.dailyBotWinsIds.isNotBlank()) {
+            profile.dailyBotWinsIds.split(",").filter { it.isNotBlank() }.toMutableSet()
+        } else {
+            mutableSetOf()
+        }
         if (mode == GameMode.BOT_DUEL && botId != null) {
             val bot = GameCatalog.getBotById(botId)
             botName = bot.name
@@ -255,17 +265,54 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             eloDelta = (32.0 * (actual - expected)).roundToInt()
             if (wonBot) {
                 if (eloDelta < 8) eloDelta = 8
-                xpEarned += bot.rewardXp
-                coinsEarned += bot.rewardCoins
+                isFirstDailyBotWin = !beatenTodaySet.contains(bot.id)
+                if (isFirstDailyBotWin) {
+                    xpEarned += bot.rewardXp
+                    coinsEarned += bot.rewardCoins
+                    beatenTodaySet.add(bot.id)
+                    nextDailyBotDay = today
+                } else {
+                    xpEarned += (bot.rewardXp * 0.35).roundToInt()
+                    coinsEarned += (bot.rewardCoins * 0.25).roundToInt().coerceAtLeast(10)
+                }
             } else {
                 if (eloDelta > -4) eloDelta = -4
             }
         }
 
-        // Streak update
+        // Daily Seeded Challenge Medal & Best Score Tracking
+        var earnedDailyMedal: String? = null
+        var nextDailyChallengeDay = profile.dailyChallengeDay
+        var nextDailyChallengeBest = if (profile.dailyChallengeDay == today) profile.dailyChallengeBestScore else 0
+        var nextDailyChallengeMedal = if (profile.dailyChallengeDay == today) profile.dailyChallengeMedal else ""
+        if (mode == GameMode.DAILY_CHALLENGE) {
+            nextDailyChallengeDay = today
+            val runMedal = GameCatalog.dailyChallengeMedalForScore(score)
+            if (runMedal.isNotEmpty()) {
+                earnedDailyMedal = runMedal
+                val prevRank = GameCatalog.dailyChallengeMedalRank(nextDailyChallengeMedal)
+                val newRank = GameCatalog.dailyChallengeMedalRank(runMedal)
+                if (newRank > prevRank) {
+                    val bonus = GameCatalog.dailyChallengeMedalBonus(runMedal) -
+                        GameCatalog.dailyChallengeMedalBonus(nextDailyChallengeMedal)
+                    if (bonus > 0) coinsEarned += bonus
+                    nextDailyChallengeMedal = runMedal
+                }
+            }
+            nextDailyChallengeBest = maxOf(nextDailyChallengeBest, score)
+        }
+
+        // Streak update with Automatic Streak Freeze Protection!
+        var streakFreezeUsed = false
+        var nextStreakFreezes = profile.streakFreezes
         val newStreak = when {
             profile.lastPlayedEpochDay == today -> maxOf(1, profile.currentStreak)
             profile.lastPlayedEpochDay == today - 1L -> profile.currentStreak + 1
+            profile.lastPlayedEpochDay == today - 2L && profile.currentStreak > 0 && profile.streakFreezes > 0 -> {
+                streakFreezeUsed = true
+                nextStreakFreezes = (profile.streakFreezes - 1).coerceAtLeast(0)
+                profile.currentStreak + 1
+            }
             else -> 1
         }
         val newBestStreak = maxOf(profile.bestStreak, newStreak)
@@ -298,7 +345,13 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 totalCorrect = profile.totalCorrect + correctCount,
                 bestQpm = newBestQpm,
                 bestScore = newBestScore,
-                mascotBondXp = profile.mascotBondXp + bondGain
+                mascotBondXp = profile.mascotBondXp + bondGain,
+                streakFreezes = nextStreakFreezes,
+                dailyBotWinsEpochDay = nextDailyBotDay,
+                dailyBotWinsIds = beatenTodaySet.joinToString(","),
+                dailyChallengeDay = nextDailyChallengeDay,
+                dailyChallengeBestScore = nextDailyChallengeBest,
+                dailyChallengeMedal = nextDailyChallengeMedal
             )
         )
 
@@ -398,7 +451,11 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             botName = botName,
             botScore = botScore,
             wonBotMatch = wonBot,
-            eloDelta = eloDelta
+            eloDelta = eloDelta,
+            isFirstDailyBotWin = isFirstDailyBotWin,
+            streakFreezeUsed = streakFreezeUsed,
+            dailyChallengeMedal = earnedDailyMedal,
+            missedQuestions = missedQuestions
         )
     }
 
@@ -478,7 +535,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                     sparkCoins = profile.sparkCoins - item.costCoins,
                     equippedFxId = item.id
                 )
-                RewardCategory.MASCOT -> profile
+                RewardCategory.MASCOT, RewardCategory.BOOST -> profile
             }
             dao.upsertProfile(updated)
             return true
@@ -488,11 +545,44 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 RewardCategory.HAT -> profile.copy(equippedHatId = item.id)
                 RewardCategory.COLOR -> profile.copy(equippedColorId = item.id)
                 RewardCategory.FX -> profile.copy(equippedFxId = item.id)
-                RewardCategory.MASCOT -> profile
+                RewardCategory.MASCOT, RewardCategory.BOOST -> profile
             }
             dao.upsertProfile(updated)
             return true
         }
+    }
+
+    suspend fun buyStreakFreeze(): Pair<Boolean, String> {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        if (p.streakFreezes >= GameCatalog.STREAK_FREEZE_MAX) {
+            return false to "You already hold the max (${GameCatalog.STREAK_FREEZE_MAX}) Streak Freezes!"
+        }
+        if (p.sparkCoins < GameCatalog.STREAK_FREEZE_COST) {
+            return false to "Need ${GameCatalog.STREAK_FREEZE_COST} coins for a Streak Freeze"
+        }
+        dao.upsertProfile(
+            p.copy(
+                sparkCoins = p.sparkCoins - GameCatalog.STREAK_FREEZE_COST,
+                streakFreezes = p.streakFreezes + 1
+            )
+        )
+        return true to "Streak Freeze stocked! (${p.streakFreezes + 1}/${GameCatalog.STREAK_FREEZE_MAX})"
+    }
+
+    suspend fun buyPrestigeStar(): Pair<Boolean, String> {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        if (p.sparkCoins < GameCatalog.PRESTIGE_STAR_COST) {
+            return false to "Need ${GameCatalog.PRESTIGE_STAR_COST} coins for a Mastery Prestige Star"
+        }
+        val nextStars = p.prestigeStars + 1
+        dao.upsertProfile(
+            p.copy(
+                sparkCoins = p.sparkCoins - GameCatalog.PRESTIGE_STAR_COST,
+                prestigeStars = nextStars,
+                mascotBondXp = (p.mascotBondXp + 60).coerceAtMost(9999)
+            )
+        )
+        return true to "Mastery Star ★$nextStars unlocked! (+60 Companion Bond)"
     }
 
     suspend fun updateAutoSubmit(enabled: Boolean) {
@@ -599,7 +689,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 currentStreak = maxOf(p.currentStreak, 14),
                 bestStreak = maxOf(p.bestStreak, 14),
                 botElo = maxOf(p.botElo, 2200),
-                mascotBondXp = maxOf(p.mascotBondXp, 800)
+                mascotBondXp = maxOf(p.mascotBondXp, 800),
+                streakFreezes = GameCatalog.STREAK_FREEZE_MAX,
+                prestigeStars = maxOf(p.prestigeStars, 3)
             )
         )
         return "POTATO Activated! Max Coins, Level $newLv, All Mascots, Gear & Quests Unlocked!"

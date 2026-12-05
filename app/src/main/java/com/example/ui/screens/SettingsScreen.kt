@@ -61,6 +61,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -96,6 +98,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val activeSurface = SurfaceThemePreset.fromId(profile.surfaceThemeId, fallbackDark = profile.darkThemeEnabled)
     val activeAccent = AccentColorPreset.fromId(profile.accentColorId)
 
@@ -605,11 +609,8 @@ fun SettingsScreen(
                         val submitCode = {
                             val trimmed = codeDraft.trim()
                             if (trimmed.isNotEmpty()) {
-                                if (trimmed.equals("POTATO", ignoreCase = true)) {
-                                    SoundEffectEngine.playUnlockFanfare()
-                                } else {
-                                    SoundEffectEngine.playTap()
-                                }
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
                                 onRedeemCode(trimmed)
                                 codeDraft = ""
                             }
@@ -638,9 +639,10 @@ fun SettingsScreen(
                             ChunkyButton(
                                 text = "Redeem",
                                 height = 52.dp,
+                                horizontalPadding = 12.dp,
                                 onClick = submitCode,
                                 testTag = "redeem_code_button",
-                                modifier = Modifier.width(104.dp)
+                                modifier = Modifier.width(108.dp)
                             )
                         }
                     }

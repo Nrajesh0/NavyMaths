@@ -40,7 +40,10 @@ data class UnlockCelebrationEvent(
     val colorId: String,
     val fxId: String,
     val accentHex: Long,
-    val isMascot: Boolean
+    val isMascot: Boolean,
+    val ctaLabel: String = "Awesome! Equipped",
+    val customNote: String? = null,
+    val highlightBadges: List<String> = emptyList()
 )
 
 class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
@@ -221,6 +224,40 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         _unlockEvent.value = null
     }
 
+    fun buyStreakFreeze() {
+        viewModelScope.launch {
+            val (ok, msg) = repository.buyStreakFreeze()
+            if (ok) SoundEffectEngine.playVictory() else SoundEffectEngine.playTap()
+            _toastMessage.value = msg
+        }
+    }
+
+    fun buyPrestigeStar() {
+        viewModelScope.launch {
+            val (ok, msg) = repository.buyPrestigeStar()
+            if (ok) {
+                SoundEffectEngine.playUnlockFanfare()
+                val p = profile.value
+                _unlockEvent.value = UnlockCelebrationEvent(
+                    id = "prestige_star_${p.prestigeStars + 1}",
+                    title = "Mastery Star ★${p.prestigeStars + 1}",
+                    subtitle = "Permanent Prestige Badge & +60 Companion Bond",
+                    rarityLabel = "PRESTIGE MILESTONE",
+                    perkLabel = "Displayed on Your Profile",
+                    mascotId = p.equippedMascotId,
+                    hatId = p.equippedHatId,
+                    colorId = p.equippedColorId,
+                    fxId = p.equippedFxId,
+                    accentHex = 0xFFF59E0B,
+                    isMascot = false
+                )
+            } else {
+                SoundEffectEngine.playTap()
+                _toastMessage.value = msg
+            }
+        }
+    }
+
     fun toggleAutoSubmit(enabled: Boolean) {
         viewModelScope.launch { repository.updateAutoSubmit(enabled) }
     }
@@ -258,7 +295,29 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     fun redeemCode(code: String) {
         viewModelScope.launch {
             val msg = repository.redeemCode(code)
-            _toastMessage.value = msg ?: "Invalid code. Try again!"
+            if (msg != null) {
+                SoundEffectEngine.playUnlockFanfare()
+                val p = profile.value
+                _unlockEvent.value = UnlockCelebrationEvent(
+                    id = "redeem_${code.trim().uppercase()}_${System.currentTimeMillis()}",
+                    title = "POTATO Activated!",
+                    subtitle = "Max vault coins, every companion, studio gear & all quest chapters unlocked!",
+                    rarityLabel = "SECRET CODE UNLOCKED",
+                    perkLabel = "Full Access Sandbox Ready",
+                    mascotId = p.equippedMascotId,
+                    hatId = "hat_crown",
+                    colorId = p.equippedColorId,
+                    fxId = "fx_aurora",
+                    accentHex = 0xFFF59E0B,
+                    isMascot = false,
+                    ctaLabel = "Let's Explore!",
+                    customNote = "Tap your buddy to celebrate — everything in NavyMaths is now unlocked!",
+                    highlightBadges = listOf("99,999 Coins", "6 Mascots", "All Gear", "All Quests")
+                )
+            } else {
+                SoundEffectEngine.playTap()
+                _toastMessage.value = "Invalid code. Try again!"
+            }
         }
     }
 

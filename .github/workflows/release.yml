@@ -1,4 +1,4 @@
-name: NavyMaths Auto Release
+name: NavyMaths Signed Release
 
 on:
   push:
@@ -40,7 +40,7 @@ jobs:
           echo "tag_name=v${CUR_NAME}" >> "$GITHUB_OUTPUT"
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "Manual dispatch — proceeding with build and release."
+            echo "Manual dispatch — proceeding with signed release build."
             echo "should_release=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -52,19 +52,19 @@ jobs:
             echo "Previous versionName=$PREV_NAME, versionCode=$PREV_CODE"
 
             if [ "$CUR_NAME" != "$PREV_NAME" ] || [ "$CUR_CODE" != "$PREV_CODE" ]; then
-              echo "Version bump detected! Proceeding to build release."
+              echo "Version bump detected! Proceeding to build signed release."
               echo "should_release=true" >> "$GITHUB_OUTPUT"
             else
               echo "No version bump in app/build.gradle.kts. Skipping release."
               echo "should_release=false" >> "$GITHUB_OUTPUT"
             fi
           else
-            echo "Initial commit detected — proceeding with initial release."
+            echo "Initial commit detected — proceeding with initial signed release."
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           fi
 
   build-and-release:
-    name: Build NavyMaths & Publish Release
+    name: Build Signed NavyMaths & Publish Release
     needs: detect-version-bump
     if: needs.detect-version-bump.outputs.should_release == 'true'
     runs-on: ubuntu-latest
@@ -81,57 +81,80 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare signing keystore
-        id: signing
+      - name: Decode & Validate Signing Keystore
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         shell: bash
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-            echo "Release upload keystore configured."
-          else
-            if [ -f debug.keystore.base64 ]; then
-              base64 --decode debug.keystore.base64 > debug.keystore
-            fi
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "No release signing secrets found — building installable debug-signed APK."
+
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing required GitHub Secrets! Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Repository Settings → Secrets and variables → Actions."
+            exit 1
           fi
 
-      - name: Build Android App (Release)
-        if: steps.signing.outputs.mode == 'release'
+          # Strip accidental whitespace/newlines before decoding
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > my-upload-key.jks
+
+          # app/build.gradle.kts signs using keyAlias = "upload".
+          # If a custom KEY_ALIAS secret was provided and differs from "upload", map it cleanly on the runner copy.
+          if [ -n "$KEY_ALIAS" ] && [ "$KEY_ALIAS" != "upload" ]; then
+            echo "Mapping custom key alias '$KEY_ALIAS' -> 'upload' on temporary CI keystore..."
+            keytool -changealias \
+              -keystore my-upload-key.jks \
+              -storepass "$STORE_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -destalias upload \
+              -keypass "$KEY_PASSWORD"
+          fi
+
+          # Verify the keystore & 'upload' alias before invoking Gradle
+          keytool -list \
+            -keystore my-upload-key.jks \
+            -storepass "$STORE_PASSWORD" \
+            -alias upload >/dev/null
+          echo "Release signing keystore verified (alias: upload)."
+
+      - name: Build Signed Release APK & AAB
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Build Android App (Installable Debug Fallback)
-        if: steps.signing.outputs.mode == 'debug'
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Verify Signed Release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+            echo "Signed release APK verified with apksigner!"
+          else
+            echo "apksigner not found on runner — skipping extra check (Gradle release signing already succeeded)."
+          fi
 
-      - name: Stage release artifacts
-        id: artifacts
+      - name: Stage Release Artifacts
         env:
           VER_NAME: ${{ needs.detect-version-bump.outputs.version_name }}
           VER_CODE: ${{ needs.detect-version-bump.outputs.version_code }}
-          BUILD_MODE: ${{ steps.signing.outputs.mode }}
         shell: bash
         run: |
           mkdir -p release-assets
-          if [ "$BUILD_MODE" = "release" ]; then
-            cp app/build/outputs/apk/release/app-release.apk "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.apk"
-            cp app/build/outputs/bundle/release/app-release.aab "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.aab"
-          else
-            cp app/build/outputs/apk/debug/app-debug.apk "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}.apk"
-          fi
+          cp app/build/outputs/apk/release/app-release.apk "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}-release.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "release-assets/NavyMaths-v${VER_NAME}-build${VER_CODE}-release.aab"
           ls -lh release-assets
 
-      - name: Create GitHub Release & Attach Artifacts
+      - name: Clean Up Temporary Keystore
+        if: always()
+        shell: bash
+        run: rm -f my-upload-key.jks
+
+      - name: Create GitHub Release & Attach Signed Artifacts
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.detect-version-bump.outputs.tag_name }}

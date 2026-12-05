@@ -14,6 +14,7 @@ enum class Difficulty(
 
 enum class GameMode(val label: String) {
     SPEED_DRILL("Speed Sprint"),
+    DAILY_CHALLENGE("Daily Challenge"),
     QUEST("Quest Stage"),
     BOT_DUEL("Bot Duel"),
     SURVIVAL("Endless Surge"),
@@ -29,7 +30,11 @@ enum class OperationType(val symbol: String, val label: String) {
     SUB("−", "Sub"),
     MUL("×", "Mul"),
     DIV("÷", "Div"),
-    SQUARES("x²", "Squares")
+    SQUARES("x²", "Squares"),
+    PERCENT("%", "Percent"),
+    ROOTS_CUBES("√³", "Roots & Cubes"),
+    MISSING("?=", "Missing"),
+    CHAINS("2-Step", "Chains")
 }
 
 data class MathQuestion(
@@ -38,8 +43,27 @@ data class MathQuestion(
     val correctAnswer: Int,
     val operation: OperationType,
     val tier: Int,
-    val tag: String = operation.label
+    val tag: String = operation.label,
+    val shortcutHint: String = "",
+    val isReview: Boolean = false
 )
+
+data class MissedQuestionReview(
+    val expression: String,
+    val correctAnswer: Int,
+    val userAnswer: String?,
+    val hint: String,
+    val operation: OperationType
+)
+
+enum class BotPlayStyle(val badge: String) {
+    STEADY("Steady Rhythm"),
+    FAST_OPENER("Fast Opener"),
+    BURST_WAVE("Burst Waves"),
+    LATE_SURGE("Final-30s Surge"),
+    PRECISION("Cold Sniper"),
+    ADAPTIVE_BOSS("Adaptive Overclock")
+}
 
 data class BotOpponent(
     val id: String,
@@ -55,7 +79,8 @@ data class BotOpponent(
     val rewardCoins: Int,
     val rewardXp: Int,
     val badgeSymbol: String,
-    val accentHex: Long
+    val accentHex: Long,
+    val playStyle: BotPlayStyle = BotPlayStyle.STEADY
 )
 
 enum class QuestRuleType(val badge: String) {
@@ -110,7 +135,8 @@ enum class RewardCategory(val label: String) {
     HAT("Hats"),
     FX("Effects"),
     COLOR("Coats"),
-    TITLE("Titles")
+    TITLE("Titles"),
+    BOOST("Boosts")
 }
 
 data class RewardItem(
@@ -156,5 +182,9 @@ data class SessionSummaryResult(
     val botName: String? = null,
     val botScore: Int = 0,
     val wonBotMatch: Boolean = false,
-    val eloDelta: Int = 0
+    val eloDelta: Int = 0,
+    val isFirstDailyBotWin: Boolean = false,
+    val streakFreezeUsed: Boolean = false,
+    val dailyChallengeMedal: String? = null,
+    val missedQuestions: List<MissedQuestionReview> = emptyList()
 )

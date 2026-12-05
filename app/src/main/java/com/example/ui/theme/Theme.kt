@@ -35,42 +35,42 @@ enum class SurfaceThemePreset(
         label = "Pure Snow",
         subtitle = "Crisp gallery white",
         isDark = false,
-        background = Color(0xFFF4F7FC),
+        background = Color(0xFFEEF2F8),
         surface = Color(0xFFFFFFFF),
-        subtleSurface = Color(0xFFEBF0FA),
-        border = Color(0xFFDCE4F2),
+        subtleSurface = Color(0xFFE3EAF5),
+        border = Color(0xFFC8D4E6),
         onBackground = Color(0xFF0C1830),
         onSurface = Color(0xFF0C1830),
-        onSurfaceVariant = Color(0xFF536482),
-        keyShadow = Color(0xFFD5DCE8)
+        onSurfaceVariant = Color(0xFF475569),
+        keyShadow = Color(0xFFC5D0E2)
     ),
     LIGHT_PAPER(
         id = "light_paper",
         label = "Warm Paper",
         subtitle = "Soft study cream",
         isDark = false,
-        background = Color(0xFFF8F5EE),
+        background = Color(0xFFF3EEE3),
         surface = Color(0xFFFFFDF9),
-        subtleSurface = Color(0xFFEFEAE0),
-        border = Color(0xFFE2DACB),
+        subtleSurface = Color(0xFFE8E0D0),
+        border = Color(0xFFD2C7B4),
         onBackground = Color(0xFF1F1C17),
         onSurface = Color(0xFF1F1C17),
-        onSurfaceVariant = Color(0xFF665E52),
-        keyShadow = Color(0xFFDDD4C5)
+        onSurfaceVariant = Color(0xFF574F44),
+        keyShadow = Color(0xFFCDC2AE)
     ),
     LIGHT_MIST(
         id = "light_mist",
         label = "Soft Mist",
         subtitle = "Cool slate porcelain",
         isDark = false,
-        background = Color(0xFFE9EEF6),
+        background = Color(0xFFE4EBF4),
         surface = Color(0xFFF9FBFE),
-        subtleSurface = Color(0xFFDDE5F0),
-        border = Color(0xFFCCD6E5),
+        subtleSurface = Color(0xFFD5DFEE),
+        border = Color(0xFFB8C7DC),
         onBackground = Color(0xFF111C2E),
         onSurface = Color(0xFF111C2E),
-        onSurfaceVariant = Color(0xFF4D5D78),
-        keyShadow = Color(0xFFC5D0E0)
+        onSurfaceVariant = Color(0xFF43536B),
+        keyShadow = Color(0xFFB3C2D8)
     ),
 
     // --- Shades of Black (Dark) ---
@@ -132,9 +132,9 @@ enum class SurfaceThemePreset(
     );
 
     companion object {
-        fun fromId(id: String, fallbackDark: Boolean = false): SurfaceThemePreset {
+        fun fromId(id: String, fallbackDark: Boolean = true): SurfaceThemePreset {
             return entries.firstOrNull { it.id == id }
-                ?: if (fallbackDark) DARK_NAVY else LIGHT_SNOW
+                ?: if (fallbackDark) DARK_AMOLED else LIGHT_SNOW
         }
     }
 }
@@ -292,9 +292,9 @@ val NumSparkShapes = Shapes(
 
 @Composable
 fun NumSparkTheme(
-    surfaceThemeId: String = SurfaceThemePreset.LIGHT_SNOW.id,
+    surfaceThemeId: String = SurfaceThemePreset.DARK_AMOLED.id,
     accentColorId: String = AccentColorPreset.EMERALD.id,
-    darkThemeFallback: Boolean = false,
+    darkThemeFallback: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val surfacePreset = SurfaceThemePreset.fromId(surfaceThemeId, fallbackDark = darkThemeFallback)

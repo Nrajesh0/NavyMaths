@@ -144,8 +144,32 @@ fun StatsScreen(
         OperationType.SUB -> palette.sky
         OperationType.MUL -> palette.indigo
         OperationType.DIV -> palette.amber
-        else -> palette.coral
+        OperationType.SQUARES -> palette.coral
+        OperationType.PERCENT -> palette.emerald
+        OperationType.ROOTS_CUBES -> palette.indigo
+        OperationType.MISSING -> palette.sky
+        else -> palette.amber
     }
+
+    fun opTextColor(op: OperationType): Color = when (op) {
+        OperationType.ADD -> palette.emeraldDeep
+        OperationType.SUB -> palette.skyDeep
+        OperationType.MUL -> palette.indigoDeep
+        OperationType.DIV -> palette.amberDeep
+        OperationType.SQUARES -> palette.coralDeep
+        OperationType.PERCENT -> palette.emeraldDeep
+        OperationType.ROOTS_CUBES -> palette.indigoDeep
+        OperationType.MISSING -> palette.skyDeep
+        else -> palette.amberDeep
+    }
+
+    val advancedOps = listOf(
+        OperationType.PERCENT,
+        OperationType.ROOTS_CUBES,
+        OperationType.MISSING,
+        OperationType.CHAINS
+    ).filter { (statsMap[it.name]?.totalAttempts ?: 0) > 0 }
+    val masteryOps = coreOps + advancedOps
 
     // Identify strongest & weakest skill for actionable coach insight
     val attemptedOps = coreOps.mapNotNull { op ->
@@ -254,7 +278,9 @@ fun StatsScreen(
         recentSessions.filter { s ->
             when (selectedFilter) {
                 RunFilter.ALL -> true
-                RunFilter.SPRINTS -> s.mode == GameMode.SPEED_DRILL.name || s.mode == GameMode.SURVIVAL.name
+                RunFilter.SPRINTS -> s.mode == GameMode.SPEED_DRILL.name ||
+                    s.mode == GameMode.SURVIVAL.name ||
+                    s.mode == GameMode.DAILY_CHALLENGE.name
                 RunFilter.ARCADE -> s.mode.startsWith("ARCADE_")
                 RunFilter.COMPETE -> s.mode == GameMode.BOT_DUEL.name || s.mode == GameMode.QUEST.name
             }
@@ -280,7 +306,7 @@ fun StatsScreen(
                 Surface(
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.2.dp, palette.sky.copy(alpha = if (palette.isDark) 0.35f else 0.22f)),
+                    border = BorderStroke(1.2.dp, palette.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(
@@ -289,8 +315,8 @@ fun StatsScreen(
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        palette.sky.copy(alpha = if (palette.isDark) 0.14f else 0.08f),
-                                        palette.indigo.copy(alpha = if (palette.isDark) 0.10f else 0.04f),
+                                        palette.sky.copy(alpha = if (palette.isDark) 0.14f else 0.06f),
+                                        palette.indigo.copy(alpha = if (palette.isDark) 0.09f else 0.03f),
                                         Color.Transparent
                                     )
                                 )
@@ -305,7 +331,7 @@ fun StatsScreen(
                                 SpeedIndexGauge(
                                     score = brainScore,
                                     rankLabel = rankLabel,
-                                    size = 132.dp
+                                    size = 128.dp
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(
@@ -324,15 +350,15 @@ fun StatsScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        MiniStatTile("Solved", "${profile.totalSolved}", palette.emerald, Modifier.weight(1f))
-                                        MiniStatTile("Accuracy", "$overallAcc%", palette.sky, Modifier.weight(1f))
+                                        MiniStatTile("Solved", "${profile.totalSolved}", palette.emeraldDeep, Modifier.weight(1f))
+                                        MiniStatTile("Accuracy", "$overallAcc%", palette.skyDeep, Modifier.weight(1f))
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        MiniStatTile("Peak QPM", String.format(Locale.US, "%.1f", profile.bestQpm), palette.indigo, Modifier.weight(1f))
-                                        MiniStatTile("Arena ELO", "${profile.botElo}", palette.amber, Modifier.weight(1f))
+                                        MiniStatTile("Peak QPM", String.format(Locale.US, "%.1f", profile.bestQpm), palette.indigoDeep, Modifier.weight(1f))
+                                        MiniStatTile("Arena ELO", "${profile.botElo}", palette.amberDeep, Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -340,7 +366,8 @@ fun StatsScreen(
                             // Actionable Coach Insight Strip (Strongest vs Focus Area + 1-tap Drill CTA)
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = palette.subtleSurface.copy(alpha = 0.9f),
+                                color = palette.subtleSurface,
+                                border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -352,16 +379,16 @@ fun StatsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         val insightTitle = if (strongestOp != null && weakestOp != OperationType.MIXED && strongestOp != weakestOp) {
-                                            "Strongest: ${strongestOp.label} · Focus: ${weakestOp.label}"
+                                            "Focus: ${weakestOp.label} · Top: ${strongestOp.label}"
                                         } else if (profile.totalSolved == 0) {
-                                            "Ready to calibrate your speed?"
+                                            "Calibrate your Speed Index"
                                         } else {
-                                            "Next boost: sharpen ${weakestOp.label}"
+                                            "Next boost: ${weakestOp.label}"
                                         }
                                         val insightSub = if (profile.totalSolved == 0) {
-                                            "Run a quick 60s sprint to map your brain radar"
+                                            "Run a 60s sprint to map your radar"
                                         } else {
-                                            "Targeted drills grow your Speed Index fastest"
+                                            "60s focus drill lifts your rank fast"
                                         }
                                         Text(
                                             text = insightTitle,
@@ -383,15 +410,16 @@ fun StatsScreen(
                                         text = "Train",
                                         leadingIcon = Icons.Rounded.PlayArrow,
                                         height = 38.dp,
-                                        containerColor = palette.sky,
-                                        lipColor = palette.skyDeep,
+                                        horizontalPadding = 12.dp,
+                                        containerColor = palette.emerald,
+                                        lipColor = palette.accentLip,
                                         contentColor = Color.White,
                                         onClick = {
                                             SoundEffectEngine.playTap()
                                             onTrainOperation(weakestOp)
                                         },
                                         testTag = "stats_train_weakest_btn",
-                                        modifier = Modifier.width(96.dp)
+                                        modifier = Modifier.width(102.dp)
                                     )
                                 }
                             }
@@ -447,34 +475,44 @@ fun StatsScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Metric Switcher Pills
-                    Row(
+                    // Unified Container-Backed Metric Switcher
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        shape = RoundedCornerShape(13.dp),
+                        color = palette.subtleSurface,
+                        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f))
                     ) {
-                        TrendMetric.entries.forEach { metric ->
-                            val selected = selectedMetric == metric
-                            Surface(
-                                onClick = {
-                                    SoundEffectEngine.playTap()
-                                    selectedMetric = metric
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("trend_metric_${metric.name.lowercase()}"),
-                                shape = RoundedCornerShape(11.dp),
-                                color = if (selected) trendColor else palette.subtleSurface
-                            ) {
-                                Text(
-                                    text = metric.label,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
-                                    ),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                                )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TrendMetric.entries.forEach { metric ->
+                                val selected = selectedMetric == metric
+                                Surface(
+                                    onClick = {
+                                        SoundEffectEngine.playTap()
+                                        selectedMetric = metric
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("trend_metric_${metric.name.lowercase()}"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) trendColor else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = metric.label,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        ),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -500,7 +538,8 @@ fun StatsScreen(
                         symbol = op.symbol,
                         label = op.label,
                         valueFraction = accFrac,
-                        accent = opColor(op)
+                        accent = opColor(op),
+                        textAccent = opTextColor(op)
                     )
                 }
 
@@ -533,12 +572,13 @@ fun StatsScreen(
                     HorizontalDivider(color = palette.border)
                     Spacer(Modifier.height(10.dp))
 
-                    coreOps.forEachIndexed { idx, op ->
+                    masteryOps.forEachIndexed { idx, op ->
                         val stat = statsMap[op.name]
                         val attempts = stat?.totalAttempts ?: 0
                         val acc = if (attempts > 0) ((stat!!.correctAttempts * 100.0) / attempts).roundToInt() else 0
                         val avgSec = if (attempts > 0) (stat!!.totalResponseMs / attempts) / 1000.0 else 0.0
                         val col = opColor(op)
+                        val textCol = opTextColor(op)
 
                         Row(
                             modifier = Modifier
@@ -555,8 +595,12 @@ fun StatsScreen(
                             ) {
                                 Text(
                                     text = op.symbol,
-                                    color = col,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                                    color = textCol,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = if (op.symbol.length >= 3) 10.sp else 15.sp
+                                    ),
+                                    maxLines = 1
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
@@ -595,18 +639,19 @@ fun StatsScreen(
                                     onTrainOperation(op)
                                 },
                                 shape = RoundedCornerShape(9.dp),
-                                color = col.copy(alpha = 0.14f),
+                                color = col.copy(alpha = 0.15f),
+                                border = BorderStroke(1.dp, col.copy(alpha = 0.25f)),
                                 modifier = Modifier.testTag("drill_op_${op.name.lowercase()}")
                             ) {
                                 Text(
                                     text = "Drill",
-                                    color = col,
+                                    color = textCol,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
-                        if (idx < coreOps.lastIndex) Spacer(Modifier.height(2.dp))
+                        if (idx < masteryOps.lastIndex) Spacer(Modifier.height(2.dp))
                     }
                 }
             }
@@ -628,20 +673,21 @@ fun StatsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         items(modeRecords, key = { it.first.name }) { (mode, best, runs) ->
-                            val accent = when (mode) {
-                                GameMode.SPEED_DRILL -> palette.emerald
-                                GameMode.ARCADE_DROP -> palette.sky
-                                GameMode.BOT_DUEL -> palette.indigo
-                                GameMode.SURVIVAL -> palette.coral
-                                GameMode.ARCADE_TRUE_FALSE -> palette.amber
-                                GameMode.ARCADE_MATRIX -> palette.indigo
-                                GameMode.ARCADE_OPERATOR -> palette.emerald
-                                GameMode.QUEST -> palette.amber
+                            val (accent, textAccent) = when (mode) {
+                                GameMode.SPEED_DRILL -> palette.emerald to palette.emeraldDeep
+                                GameMode.DAILY_CHALLENGE -> palette.amber to palette.amberDeep
+                                GameMode.ARCADE_DROP -> palette.sky to palette.skyDeep
+                                GameMode.BOT_DUEL -> palette.indigo to palette.indigoDeep
+                                GameMode.SURVIVAL -> palette.coral to palette.coralDeep
+                                GameMode.ARCADE_TRUE_FALSE -> palette.amber to palette.amberDeep
+                                GameMode.ARCADE_MATRIX -> palette.indigo to palette.indigoDeep
+                                GameMode.ARCADE_OPERATOR -> palette.emerald to palette.emeraldDeep
+                                GameMode.QUEST -> palette.amber to palette.amberDeep
                             }
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, if (best > 0) accent.copy(alpha = 0.35f) else palette.border),
+                                border = BorderStroke(1.dp, if (best > 0) accent.copy(alpha = 0.40f) else palette.border),
                                 modifier = Modifier.width(136.dp)
                             ) {
                                 Column(modifier = Modifier.padding(13.dp)) {
@@ -651,9 +697,9 @@ fun StatsScreen(
                                     ) {
                                         Text(
                                             text = "$runs ${if (runs == 1) "run" else "runs"}",
-                                            color = accent,
+                                            color = textAccent,
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 10.sp
                                             ),
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -1078,15 +1124,20 @@ private fun MiniStatTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = palette.subtleSurface.copy(alpha = 0.85f)
+        color = palette.subtleSurface,
+        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.65f))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall.copy(

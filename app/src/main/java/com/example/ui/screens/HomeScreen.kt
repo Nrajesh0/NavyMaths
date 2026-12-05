@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -94,7 +97,7 @@ fun HomeScreen(
     onSelectOperation: (OperationType) -> Unit,
     onStartSpeedDrill: () -> Unit,
     onStartSurvival: () -> Unit,
-    onStartSquaresQuick: () -> Unit,
+    onStartDailyChallenge: () -> Unit,
     onStartSmartDrill: (OperationType) -> Unit,
     onHighFiveMascot: () -> Unit,
     onClaimMission: (DailyMissionEntity) -> Unit,
@@ -506,12 +509,12 @@ fun HomeScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Crisp 6-Operation Pill Strip (Mix, +, −, ×, ÷, x²)
-                    Row(
+                    // Crisp Scrollable 10-Operation Strip (Mix, +, −, ×, ÷, x², %, √³, ?=, 2-Step)
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        OperationType.entries.forEach { op ->
+                        items(OperationType.entries) { op ->
                             val selected = quickConfig.operation == op
                             Surface(
                                 onClick = {
@@ -519,19 +522,21 @@ fun HomeScreen(
                                     onSelectOperation(op)
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
                                     .height(38.dp)
                                     .testTag("op_${op.name.lowercase()}"),
                                 shape = RoundedCornerShape(11.dp),
                                 color = if (selected) palette.emerald else palette.subtleSurface
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 13.dp)
+                                ) {
                                     Text(
                                         text = op.symbol,
                                         color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                            fontSize = if (op == OperationType.MIXED) 12.sp else 15.sp
+                                            fontSize = if (op.symbol.length >= 3) 12.sp else 14.sp
                                         ),
                                         maxLines = 1
                                     )
@@ -622,15 +627,24 @@ fun HomeScreen(
                         )
                     }
 
+                    val todayMedal = if (profile.dailyChallengeDay == todayEpochDay) profile.dailyChallengeMedal else ""
+                    val todayBest = if (profile.dailyChallengeDay == todayEpochDay) profile.dailyChallengeBestScore else 0
+                    val dailyBadgeText = when (todayMedal) {
+                        "DIAMOND" -> "💎 DIA"
+                        "GOLD" -> "🥇 GOLD"
+                        "SILVER" -> "🥈 SLV"
+                        "BRONZE" -> "🥉 BRZ"
+                        else -> "2m"
+                    }
                     CleanCard(
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("start_squares_quick_card"),
-                        borderColor = palette.indigo.copy(alpha = 0.25f),
+                            .testTag("start_daily_challenge_card"),
+                        borderColor = palette.amber.copy(alpha = 0.30f),
                         contentPadding = PaddingValues(15.dp),
                         onClick = {
                             SoundEffectEngine.playTap()
-                            onStartSquaresQuick()
+                            onStartDailyChallenge()
                         }
                     ) {
                         Row(
@@ -642,20 +656,20 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.indigoSoft),
+                                    .background(palette.amberSoft),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    Icons.Rounded.Bolt,
+                                    Icons.Rounded.EmojiEvents,
                                     contentDescription = null,
-                                    tint = palette.indigo,
+                                    tint = palette.amber,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Surface(shape = RoundedCornerShape(8.dp), color = palette.indigoSoft) {
+                            Surface(shape = RoundedCornerShape(8.dp), color = palette.amberSoft) {
                                 Text(
-                                    text = "50²",
-                                    color = palette.indigo,
+                                    text = dailyBadgeText,
+                                    color = palette.amberDeep,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold
@@ -666,14 +680,14 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Squares Blitz",
+                            text = "Daily Gauntlet",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "2 min up to 50²",
+                            text = if (todayBest > 0) "Today's best: $todayBest" else "Seeded medal run",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

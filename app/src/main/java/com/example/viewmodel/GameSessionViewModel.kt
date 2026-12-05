@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.BotOpponent
+import com.example.data.model.BotPlayStyle
 import com.example.data.model.Difficulty
 import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.MathQuestion
+import com.example.data.model.MissedQuestionReview
 import com.example.data.model.OperationType
 import com.example.data.model.QuestNode
 import com.example.data.model.SessionSummaryResult
@@ -36,7 +38,7 @@ data class GameSessionUiState(
     val elapsedSeconds: Int = 0,
     val currentQuestion: MathQuestion = MathQuestion(0, "12 + 8", 20, OperationType.ADD, 1),
     val typedInput: String = "",
-    val triesRemaining: Int = 3, // 3 chances per question before moving on!
+    val triesRemaining: Int = 3,
     val score: Int = 0,
     val correctCount: Int = 0,
     val wrongCount: Int = 0,
@@ -90,6 +92,8 @@ class GameSessionViewModel(
     private var survivalJob: Job? = null
     private var questionShownAtMs: Long = System.currentTimeMillis()
     private val attemptRecords = mutableListOf<OperationAttemptRecord>()
+    private val missedReviews = mutableListOf<MissedQuestionReview>()
+    private var lastWrongTyped: String? = null
     private var hasRecordedSession = false
 
     fun startSession(
@@ -103,8 +107,17 @@ class GameSessionViewModel(
     ) {
         cancelJobs()
         attemptRecords.clear()
-        generator.resetHistory()
+        missedReviews.clear()
+        lastWrongTyped = null
         hasRecordedSession = false
+
+        val isDailySeeded = mode == GameMode.DAILY_CHALLENGE
+        if (isDailySeeded) {
+            val today = repository.currentEpochDay()
+            generator.resetHistory(seed = today * 7919L + 1337L)
+        } else {
+            generator.resetHistory(seed = null)
+        }
 
         val questNode = if (mode == GameMode.QUEST && questNodeId != null) {
             GameCatalog.getQuestById(questNodeId)
@@ -114,11 +127,30 @@ class GameSessionViewModel(
             GameCatalog.getBotById(botId)
         } else null
 
-        val resolvedDiff = questNode?.difficulty ?: botOpponent?.difficulty ?: difficulty
-        val resolvedDur = questNode?.durationSeconds ?: botOpponent?.durationSeconds ?: durationSeconds
-        val resolvedOp = questNode?.operation ?: operation
+        val resolvedDiff = when {
+            isDailySeeded -> Difficulty.MEDIUM
+            questNode != null -> questNode.difficulty
+            botOpponent != null -> botOpponent.difficulty
+            else -> difficulty
+        }
+        val resolvedDur = when {
+            isDailySeeded -> 120
+            questNode != null -> questNode.durationSeconds
+            botOpponent != null -> botOpponent.durationSeconds
+            else -> durationSeconds
+        }
+        val resolvedOp = when {
+            isDailySeeded -> OperationType.MIXED
+            questNode != null -> questNode.operation
+            else -> operation
+        }
 
-        val firstQuestion = generator.nextQuestion(resolvedDiff, resolvedOp, tier = 1)
+        val firstQuestion = generator.nextQuestion(
+            difficulty = resolvedDiff,
+            operationFilter = resolvedOp,
+            tier = 1,
+            allowReview = !isDailySeeded
+        )
         questionShownAtMs = System.currentTimeMillis()
 
         _uiState.value = GameSessionUiState(
@@ -144,9 +176,10 @@ class GameSessionViewModel(
             botOpponent = botOpponent,
             botScore = 0,
             botSolvedCount = 0,
-            botStatusTicker = botOpponent?.let { "${it.name} locked in!" } ?: "",
+            botStatusTicker = botOpponent?.let { "${it.name} · ${it.playStyle.badge}" } ?: "",
             autoSubmitEnabled = autoSubmit,
             pipReactionLine = when (mode) {
+                GameMode.DAILY_CHALLENGE -> "Today's seeded gauntlet — chase Diamond!"
                 GameMode.BOT_DUEL -> "Outpace ${botOpponent?.name ?: "the bot"}!"
                 GameMode.QUEST -> if ((questNode?.targetCombo ?: 0) > 0) {
                     "Hit ${questNode?.targetCombo}× streak & ${questNode?.targetCorrect} solved!"
@@ -198,6 +231,7 @@ class GameSessionViewModel(
             if (nextInput == targetStr) {
                 handleAnswerEvaluation(isCorrect = true)
             } else if (nextInput.length >= targetStr.length) {
+                lastWrongTyped = nextInput
                 handleAnswerEvaluation(isCorrect = false)
             }
         }
@@ -221,15 +255,19 @@ class GameSessionViewModel(
         val state = _uiState.value
         if (state.isFinished || state.isPaused || state.typedInput.isEmpty()) return
         val parsed = state.typedInput.toIntOrNull()
-        handleAnswerEvaluation(parsed == state.currentQuestion.correctAnswer)
+        val ok = parsed == state.currentQuestion.correctAnswer
+        if (!ok) lastWrongTyped = state.typedInput
+        handleAnswerEvaluation(ok)
     }
 
     private fun handleAnswerEvaluation(isCorrect: Boolean, timedOut: Boolean = false) {
         val state = _uiState.value
         val now = System.currentTimeMillis()
         val responseMs = (now - questionShownAtMs).coerceAtLeast(150L)
+        val allowReview = state.mode != GameMode.DAILY_CHALLENGE
 
         if (isCorrect) {
+            val wasReview = state.currentQuestion.isReview
             attemptRecords.add(
                 OperationAttemptRecord(
                     operation = state.currentQuestion.operation,
@@ -237,6 +275,7 @@ class GameSessionViewModel(
                     responseMs = responseMs
                 )
             )
+            lastWrongTyped = null
             val isFirstTry = state.triesRemaining == 3
             val newCorrect = state.correctCount + 1
             val newCombo = if (isFirstTry) state.currentCombo + 1 else 1
@@ -249,11 +288,16 @@ class GameSessionViewModel(
             }
             val speedBonus = if (isFirstTry && responseMs < 1900L) 6 else if (isFirstTry && responseMs < 3300L) 3 else 0
             val pointsGained = (((10 + speedBonus) * state.difficulty.scoreMultiplier) * multiplier).roundToInt()
-            val newTier = generator.computeDynamicTier(newCorrect, newCombo)
+            val newTier = generator.computeDynamicTier(newCorrect, newCombo, state.totalDurationSeconds)
             val leveledUpTier = newTier > state.currentTier
             val newPeakTier = maxOf(state.peakTier, newTier)
 
-            val nextQ = generator.nextQuestion(state.difficulty, state.operationFilter, newTier)
+            val nextQ = generator.nextQuestion(
+                difficulty = state.difficulty,
+                operationFilter = state.operationFilter,
+                tier = newTier,
+                allowReview = allowReview
+            )
             questionShownAtMs = System.currentTimeMillis()
 
             if (leveledUpTier || newCombo == 5 || newCombo == 10 || newCombo == 15) {
@@ -263,6 +307,7 @@ class GameSessionViewModel(
             }
 
             val pipLine = when {
+                wasReview -> "Conquered that review!"
                 leveledUpTier -> "Level Up! Speed Tier $newTier!"
                 newCombo == 15 -> "×4 Hyper Fever! Unstoppable!"
                 newCombo == 10 -> "×3 Blazing streak!"
@@ -323,17 +368,36 @@ class GameSessionViewModel(
                 return
             }
 
-            // All 3 tries exhausted (or survival timer ran out) -> count as ONLY 1 wrong & advance!
+            // All 3 tries exhausted (or survival timer ran out) -> count as ONLY 1 wrong,
+            // record for Mistake Review, and schedule Spaced Repetition!
+            val missedQ = state.currentQuestion
             attemptRecords.add(
                 OperationAttemptRecord(
-                    operation = state.currentQuestion.operation,
+                    operation = missedQ.operation,
                     isCorrect = false,
                     responseMs = responseMs
                 )
             )
+            if (missedReviews.none { it.expression == missedQ.expression }) {
+                missedReviews.add(
+                    MissedQuestionReview(
+                        expression = missedQ.expression,
+                        correctAnswer = missedQ.correctAnswer,
+                        userAnswer = if (timedOut) "Timed out" else lastWrongTyped,
+                        hint = missedQ.shortcutHint.ifBlank { "${missedQ.expression} = ${missedQ.correctAnswer}" },
+                        operation = missedQ.operation
+                    )
+                )
+            }
+            lastWrongTyped = null
+
+            if (allowReview) {
+                generator.scheduleReview(missedQ)
+            }
+
             val newWrong = state.wrongCount + 1
             val newHearts = if (state.mode == GameMode.SURVIVAL) state.heartsRemaining - 1 else state.heartsRemaining
-            val correction = "${state.currentQuestion.expression} = ${state.currentQuestion.correctAnswer}"
+            val correction = "${missedQ.expression} = ${missedQ.correctAnswer}"
 
             if (state.mode == GameMode.SURVIVAL && newHearts <= 0) {
                 _uiState.update {
@@ -354,7 +418,12 @@ class GameSessionViewModel(
                 return
             }
 
-            val nextQ = generator.nextQuestion(state.difficulty, state.operationFilter, state.currentTier)
+            val nextQ = generator.nextQuestion(
+                difficulty = state.difficulty,
+                operationFilter = state.operationFilter,
+                tier = state.currentTier,
+                allowReview = allowReview
+            )
             questionShownAtMs = System.currentTimeMillis()
 
             _uiState.update {
@@ -443,14 +512,78 @@ class GameSessionViewModel(
         }
     }
 
+    /**
+     * Signature live bot pacing engine — each of the 6 bots feels distinct in a duel!
+     */
     private fun startBotSimulation(bot: BotOpponent) {
         botJob?.cancel()
         botJob = viewModelScope.launch {
             val rng = Random.Default
             var botCombo = 0
+            var burstStep = 0
+
             while (!_uiState.value.isFinished) {
+                val snap = _uiState.value
+                val progress = if (snap.totalDurationSeconds > 0) {
+                    (snap.elapsedSeconds.toDouble() / snap.totalDurationSeconds.toDouble()).coerceIn(0.0, 1.0)
+                } else 0.5
+                val remaining = snap.remainingSeconds
+
+                // Compute playStyle-specific pace & accuracy multipliers
+                var speedFactor = 1.0
+                var accAdjust = 0.0
+                var specialTicker: String? = null
+
+                when (bot.playStyle) {
+                    BotPlayStyle.STEADY -> {
+                        if (burstStep > 0 && burstStep % 6 == 0) {
+                            speedFactor = 1.25
+                            specialTicker = "${bot.name} recalibrating…"
+                        }
+                    }
+                    BotPlayStyle.FAST_OPENER -> {
+                        if (progress < 0.35) {
+                            speedFactor = 0.76
+                            specialTicker = "${bot.name} blazing early!"
+                        } else if (progress > 0.65) {
+                            speedFactor = 1.22
+                            accAdjust = -0.06
+                            specialTicker = "${bot.name} tiring out!"
+                        }
+                    }
+                    BotPlayStyle.BURST_WAVE -> {
+                        val inWave = (burstStep % 4) < 3
+                        speedFactor = if (inWave) 0.78 else 1.48
+                        if (!inWave) specialTicker = "${bot.name} tactical pause…"
+                    }
+                    BotPlayStyle.LATE_SURGE -> {
+                        if (remaining <= 30) {
+                            speedFactor = 0.72
+                            accAdjust = 0.03
+                            specialTicker = "${bot.name}: OVERDRIVE SURGE!"
+                        } else if (progress > 0.5) {
+                            speedFactor = 0.88
+                        }
+                    }
+                    BotPlayStyle.PRECISION -> {
+                        speedFactor = 0.96 + (rng.nextDouble() * 0.08)
+                        accAdjust = 0.02
+                    }
+                    BotPlayStyle.ADAPTIVE_BOSS -> {
+                        val playerAhead = snap.score > snap.botScore + 20
+                        if (playerAhead) {
+                            speedFactor = 0.78
+                            accAdjust = 0.02
+                            specialTicker = "${bot.name} overclocking!"
+                        } else if (snap.botScore > snap.score + 120) {
+                            speedFactor = 1.12
+                        }
+                    }
+                }
+
                 val jitter = (rng.nextDouble() * 2.0 - 1.0) * bot.varianceSeconds
-                val waitMs = ((bot.avgSecondsPerQuestion + jitter).coerceAtLeast(0.85) * 1000).toLong()
+                val waitSec = ((bot.avgSecondsPerQuestion * speedFactor) + jitter).coerceAtLeast(0.75)
+                val waitMs = (waitSec * 1000).toLong()
                 var waited = 0L
                 while (waited < waitMs && !_uiState.value.isFinished) {
                     delay(100L)
@@ -460,7 +593,9 @@ class GameSessionViewModel(
                 }
                 if (_uiState.value.isFinished) break
 
-                val solved = rng.nextDouble() <= bot.accuracyRate
+                burstStep++
+                val effectiveAcc = (bot.accuracyRate + accAdjust).coerceIn(0.65, 0.99)
+                val solved = rng.nextDouble() <= effectiveAcc
                 if (solved) {
                     botCombo++
                     val mult = when {
@@ -470,11 +605,16 @@ class GameSessionViewModel(
                         else -> 1
                     }
                     val pts = (12.0 * bot.difficulty.scoreMultiplier * mult).roundToInt()
+                    val ticker = specialTicker ?: if (botCombo >= 5) {
+                        "${bot.name} ${botCombo}× streak (+$pts)"
+                    } else {
+                        "${bot.name} +$pts"
+                    }
                     _uiState.update {
                         it.copy(
                             botScore = it.botScore + pts,
                             botSolvedCount = it.botSolvedCount + 1,
-                            botStatusTicker = if (botCombo >= 5) "${bot.name} ${botCombo}× streak (+$pts)" else "${bot.name} +$pts"
+                            botStatusTicker = ticker
                         )
                     }
                 } else {
@@ -511,7 +651,8 @@ class GameSessionViewModel(
                 attempts = attemptRecords.toList(),
                 questNodeId = s.questNode?.id,
                 botId = s.botOpponent?.id,
-                botScore = s.botScore
+                botScore = s.botScore,
+                missedQuestions = missedReviews.take(6)
             )
             _uiState.update { it.copy(summary = result) }
         }

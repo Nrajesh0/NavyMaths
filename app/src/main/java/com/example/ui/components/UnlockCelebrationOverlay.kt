@@ -61,8 +61,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.SoundEffectEngine
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NunitoFontFamily
 import com.example.viewmodel.UnlockCelebrationEvent
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -113,6 +115,16 @@ fun UnlockCelebrationOverlay(
         LaunchedEffect(current.id) {
             shockwave.snapTo(0f)
             shockwave.animateTo(1f, tween(850, easing = FastOutSlowInEasing))
+            // Second celebratory wave for multi-reward jackpots (e.g., Redeem Code)
+            if (current.highlightBadges.isNotEmpty()) {
+                delay(420L)
+                tapTrickNonce++
+                if (hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                shockwave.snapTo(0f)
+                shockwave.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
+            }
         }
 
         val inf = rememberInfiniteTransition(label = "unlock_rays")
@@ -333,19 +345,53 @@ fun UnlockCelebrationOverlay(
                     }
                 }
 
+                if (current.highlightBadges.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        current.highlightBadges.chunked(2).forEach { pair ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                pair.forEach { badge ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = accent.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, brightAccent.copy(alpha = 0.65f))
+                                    ) {
+                                        Text(
+                                            text = badge,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(10.dp))
 
                 Text(
-                    text = com.example.data.model.CompanionVoice.unlockWelcomeLine(current.mascotId),
+                    text = current.customNote ?: com.example.data.model.CompanionVoice.unlockWelcomeLine(current.mascotId),
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                     color = Color(0xFFA7BCE0),
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(24.dp))
 
                 ChunkyButton(
-                    text = "Awesome! Equipped",
+                    text = current.ctaLabel,
                     containerColor = accent,
                     lipColor = Color(
                         red = (accent.red * 0.65f).coerceIn(0f, 1f),

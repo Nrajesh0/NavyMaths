@@ -21,8 +21,8 @@ data class UserProfileEntity(
     val autoSubmitEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
-    val darkThemeEnabled: Boolean = false,
-    val surfaceThemeId: String = "light_snow",
+    val darkThemeEnabled: Boolean = true,
+    val surfaceThemeId: String = "dark_amoled",
     val accentColorId: String = "accent_emerald",
     val equippedMascotId: String = "mascot_pip",
     val equippedTitleId: String = "title_spark",
@@ -30,7 +30,14 @@ data class UserProfileEntity(
     val equippedColorId: String = "color_default",
     val equippedFxId: String = "fx_none",
     val mascotBondXp: Int = 0,
-    val lastMascotGiftDay: Long = 0L
+    val lastMascotGiftDay: Long = 0L,
+    val streakFreezes: Int = 1,
+    val prestigeStars: Int = 0,
+    val dailyBotWinsEpochDay: Long = 0L,
+    val dailyBotWinsIds: String = "",
+    val dailyChallengeDay: Long = 0L,
+    val dailyChallengeBestScore: Int = 0,
+    val dailyChallengeMedal: String = ""
 )
 
 @Entity(tableName = "session_history")

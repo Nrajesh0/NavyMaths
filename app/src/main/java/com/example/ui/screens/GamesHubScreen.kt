@@ -125,7 +125,11 @@ fun GamesHubScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Surface(shape = RoundedCornerShape(14.dp), color = palette.indigoSoft) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.indigoSoft,
+                        border = BorderStroke(1.dp, palette.indigo.copy(alpha = 0.28f))
+                    ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -133,13 +137,13 @@ fun GamesHubScreen(
                             Icon(
                                 Icons.Rounded.SportsEsports,
                                 contentDescription = null,
-                                tint = palette.indigo,
+                                tint = palette.indigoDeep,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
                                 text = "5 Games",
-                                color = palette.indigo,
+                                color = palette.indigoDeep,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
                             )
                         }
@@ -277,7 +281,7 @@ fun GamesHubScreen(
                 )
             }
 
-            // 2×2 VIBRANT ARCADE GRID (Balanced, Colorful, Zero Boring Rows!)
+            // 2×2 VIBRANT ARCADE GRID (Balanced, High-Contrast in Light & Dark)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -290,6 +294,7 @@ fun GamesHubScreen(
                         tag = "${profile.botElo} ELO",
                         highScoreText = "1v1 Duels",
                         accent = palette.indigo,
+                        textAccent = palette.indigoDeep,
                         soft = palette.indigoSoft,
                         testTag = "game_card_bot_arena",
                         onClick = {
@@ -309,6 +314,7 @@ fun GamesHubScreen(
                         tag = "3 LIVES",
                         highScoreText = if (bestTf > 0) "HI $bestTf" else "Reflex",
                         accent = palette.sky,
+                        textAccent = palette.skyDeep,
                         soft = palette.skySoft,
                         testTag = "game_card_true_false",
                         onClick = {
@@ -316,7 +322,7 @@ fun GamesHubScreen(
                             onLaunchTrueFalse(selectedDifficulty)
                         },
                         iconSlot = {
-                            IconTileBadge(Icons.Rounded.CheckCircle, palette.sky, palette.skySoft)
+                            IconTileBadge(Icons.Rounded.CheckCircle, palette.skyDeep, palette.skySoft, palette.sky)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -335,6 +341,7 @@ fun GamesHubScreen(
                         tag = "60S GRID",
                         highScoreText = if (bestMatrix > 0) "HI $bestMatrix" else "Visual",
                         accent = palette.amber,
+                        textAccent = palette.amberDeep,
                         soft = palette.amberSoft,
                         testTag = "game_card_target_matrix",
                         onClick = {
@@ -342,7 +349,7 @@ fun GamesHubScreen(
                             onLaunchTargetMatrix(selectedDifficulty)
                         },
                         iconSlot = {
-                            IconTileBadge(Icons.Rounded.GridView, palette.amber, palette.amberSoft)
+                            IconTileBadge(Icons.Rounded.GridView, palette.amberDeep, palette.amberSoft, palette.amber)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -354,6 +361,7 @@ fun GamesHubScreen(
                         tag = "60S RUSH",
                         highScoreText = if (bestOp > 0) "HI $bestOp" else "Speed",
                         accent = palette.coral,
+                        textAccent = palette.coralDeep,
                         soft = palette.coralSoft,
                         testTag = "game_card_operator_rush",
                         onClick = {
@@ -361,13 +369,82 @@ fun GamesHubScreen(
                             onLaunchOperatorRush(selectedDifficulty)
                         },
                         iconSlot = {
-                            IconTileBadge(Icons.Rounded.Calculate, palette.coral, palette.coralSoft)
+                            IconTileBadge(Icons.Rounded.Calculate, palette.coralDeep, palette.coralSoft, palette.coral)
                         },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
+
+            // COMPACT ARCADE PROGRESS FOOTER (Balances the bottom of the screen cleanly)
+            item {
+                val arcadeSessions = remember(recentSessions) {
+                    recentSessions.filter {
+                        it.mode.startsWith("ARCADE_") || it.mode == GameMode.BOT_DUEL.name
+                    }
+                }
+                val topArcadeScore = maxOf(bestDrop, bestTf, bestMatrix, bestOp)
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ArcadeFooterStat("Arcade Runs", "${arcadeSessions.size}", palette.emeraldDeep, Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(28.dp)
+                                .background(palette.border)
+                        )
+                        ArcadeFooterStat("Top Arcade", if (topArcadeScore > 0) "$topArcadeScore" else "—", palette.amberDeep, Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(28.dp)
+                                .background(palette.border)
+                        )
+                        ArcadeFooterStat("Arena ELO", "${profile.botElo}", palette.indigoDeep, Modifier.weight(1f))
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun ArcadeFooterStat(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.ExtraBold
+            ),
+            color = accent,
+            maxLines = 1
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 
@@ -378,6 +455,7 @@ private fun ArcadeGridTile(
     tag: String,
     highScoreText: String,
     accent: Color,
+    textAccent: Color,
     soft: Color,
     testTag: String,
     onClick: () -> Unit,
@@ -390,7 +468,8 @@ private fun ArcadeGridTile(
         modifier = modifier.testTag(testTag),
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.2.dp, accent.copy(alpha = if (palette.isDark) 0.35f else 0.24f))
+        border = BorderStroke(1.2.dp, accent.copy(alpha = if (palette.isDark) 0.40f else 0.34f)),
+        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp
     ) {
         Box(
             modifier = Modifier
@@ -405,24 +484,29 @@ private fun ArcadeGridTile(
                 )
                 .padding(14.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     iconSlot()
-                    Surface(shape = RoundedCornerShape(8.dp), color = soft) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = soft,
+                        border = BorderStroke(1.dp, accent.copy(alpha = if (palette.isDark) 0.30f else 0.26f))
+                    ) {
                         Text(
                             text = tag,
-                            color = accent,
+                            color = textAccent,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 9.5.sp
                             ),
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -435,7 +519,8 @@ private fun ArcadeGridTile(
                             fontWeight = FontWeight.ExtraBold
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
@@ -453,18 +538,22 @@ private fun ArcadeGridTile(
                 ) {
                     Text(
                         text = highScoreText,
-                        color = accent,
+                        color = textAccent,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         ),
                         maxLines = 1
                     )
-                    Surface(shape = CircleShape, color = accent.copy(alpha = 0.16f)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = soft,
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Play $title",
-                            tint = accent,
+                            tint = textAccent,
                             modifier = Modifier
                                 .padding(5.dp)
                                 .size(14.dp)
@@ -477,15 +566,16 @@ private fun ArcadeGridTile(
 }
 
 @Composable
-private fun IconTileBadge(icon: ImageVector, tint: Color, bg: Color) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg),
-        contentAlignment = Alignment.Center
+private fun IconTileBadge(icon: ImageVector, tint: Color, bg: Color, borderAccent: Color) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bg,
+        border = BorderStroke(1.dp, borderAccent.copy(alpha = 0.28f)),
+        modifier = Modifier.size(44.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
+        }
     }
 }
 

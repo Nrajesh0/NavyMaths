@@ -320,12 +320,12 @@ fun NumSparkApp(
                                         operation = OperationType.MIXED
                                     )
                                 },
-                                onStartSquaresQuick = {
+                                onStartDailyChallenge = {
                                     launchGame(
-                                        mode = GameMode.SPEED_DRILL,
-                                        difficulty = quickConfig.difficulty,
+                                        mode = GameMode.DAILY_CHALLENGE,
+                                        difficulty = Difficulty.MEDIUM,
                                         durationSeconds = 120,
-                                        operation = OperationType.SQUARES
+                                        operation = OperationType.MIXED
                                     )
                                 },
                                 onStartSmartDrill = { targetOp ->
@@ -378,6 +378,7 @@ fun NumSparkApp(
                             BotArenaScreen(
                                 profile = profile,
                                 recentSessions = recentSessions,
+                                todayEpochDay = appViewModel.todayEpochDay,
                                 onChallengeBot = { bot ->
                                     launchGame(
                                         mode = GameMode.BOT_DUEL,
@@ -507,6 +508,8 @@ fun NumSparkApp(
                                 unlockedRewardIds = unlockedRewards,
                                 onBuyOrEquipMascot = appViewModel::buyOrEquipMascot,
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
+                                onBuyStreakFreeze = appViewModel::buyStreakFreeze,
+                                onBuyPrestigeStar = appViewModel::buyPrestigeStar,
                                 onUpdateDisplayName = appViewModel::updateDisplayName
                             )
                         }

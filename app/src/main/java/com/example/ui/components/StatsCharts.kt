@@ -49,7 +49,8 @@ data class RadarAxisPoint(
     val symbol: String,
     val label: String,
     val valueFraction: Float, // 0f..1f
-    val accent: Color
+    val accent: Color,
+    val textAccent: Color = accent
 )
 
 /**
@@ -59,7 +60,7 @@ data class RadarAxisPoint(
 fun SpeedIndexGauge(
     score: Int,
     rankLabel: String,
-    size: Dp = 136.dp,
+    size: Dp = 132.dp,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -72,6 +73,7 @@ fun SpeedIndexGauge(
         animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
         label = "speed_gauge"
     )
+    val trackColor = if (palette.isDark) palette.subtleSurface else palette.border.copy(alpha = 0.85f)
 
     Box(
         modifier = modifier.size(size),
@@ -84,9 +86,9 @@ fun SpeedIndexGauge(
             val startAngle = 150f
             val maxSweep = 240f
 
-            // Track arc
+            // Crisp full 240-degree track arc
             drawArc(
-                color = palette.subtleSurface,
+                color = trackColor,
                 startAngle = startAngle,
                 sweepAngle = maxSweep,
                 useCenter = false,
@@ -96,7 +98,7 @@ fun SpeedIndexGauge(
             )
 
             // Active gradient arc
-            val activeSweep = (maxSweep * animatedFrac).coerceAtLeast(if (score > 0) 6f else 0f)
+            val activeSweep = (maxSweep * animatedFrac).coerceAtLeast(if (score > 0) 8f else 0f)
             if (activeSweep > 0f) {
                 drawArc(
                     brush = Brush.sweepGradient(
@@ -110,7 +112,7 @@ fun SpeedIndexGauge(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
 
-                // Glowing tip bead
+                // Crisp indicator bead at active arc tip
                 val endRad = Math.toRadians((startAngle + activeSweep).toDouble())
                 val cx = this.size.width / 2f
                 val cy = this.size.height / 2f
@@ -119,7 +121,7 @@ fun SpeedIndexGauge(
                 val tipY = cy + (radius * sin(endRad)).toFloat()
                 drawCircle(
                     color = Color.White,
-                    radius = strokePx * 0.34f,
+                    radius = strokePx * 0.32f,
                     center = Offset(tipX, tipY)
                 )
             }
@@ -134,7 +136,7 @@ fun SpeedIndexGauge(
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 30.sp
+                    fontSize = 29.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -146,7 +148,7 @@ fun SpeedIndexGauge(
                     letterSpacing = 0.8.sp,
                     fontSize = 10.sp
                 ),
-                color = palette.sky
+                color = palette.skyDeep
             )
         }
     }
@@ -171,14 +173,16 @@ fun SkillRadarChart(
     )
 
     val count = axes.size.coerceAtLeast(3)
+    val hasAnyData = axes.any { it.valueFraction > 0.01f }
+    val webColor = if (palette.isDark) palette.border else Color(0xFFB3C3DC)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(238.dp),
+            .height(236.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(182.dp)) {
+        Canvas(modifier = Modifier.size(176.dp)) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val maxR = size.minDimension * 0.44f
@@ -192,6 +196,19 @@ fun SkillRadarChart(
                 )
             }
 
+            // Subtle inner pentagon fill so the radar always anchors cleanly on light & dark cards
+            val outerBgPath = Path().apply {
+                for (i in 0 until count) {
+                    val p = pointFor(i, 1f)
+                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                }
+                close()
+            }
+            drawPath(
+                path = outerBgPath,
+                color = palette.subtleSurface.copy(alpha = if (palette.isDark) 0.35f else 0.50f)
+            )
+
             // 4 concentric pentagon web rings
             listOf(0.25f, 0.5f, 0.75f, 1f).forEach { ring ->
                 val ringPath = Path()
@@ -202,7 +219,7 @@ fun SkillRadarChart(
                 ringPath.close()
                 drawPath(
                     path = ringPath,
-                    color = palette.border.copy(alpha = if (ring == 1f) 0.9f else 0.45f),
+                    color = webColor.copy(alpha = if (ring == 1f) 0.95f else 0.55f),
                     style = Stroke(width = if (ring == 1f) 1.5.dp.toPx() else 1.dp.toPx())
                 )
             }
@@ -211,57 +228,79 @@ fun SkillRadarChart(
             for (i in 0 until count) {
                 val outer = pointFor(i, 1f)
                 drawLine(
-                    color = palette.border.copy(alpha = 0.5f),
+                    color = webColor.copy(alpha = 0.6f),
                     start = Offset(cx, cy),
                     end = outer,
                     strokeWidth = 1.dp.toPx()
                 )
             }
 
-            // Filled Skill Polygon
-            val polyPath = Path()
-            val vertices = mutableListOf<Offset>()
-            axes.forEachIndexed { idx, axis ->
-                val v = (axis.valueFraction.coerceIn(0.08f, 1f)) * animProgress
-                val pt = pointFor(idx, v)
-                vertices.add(pt)
-                if (idx == 0) polyPath.moveTo(pt.x, pt.y) else polyPath.lineTo(pt.x, pt.y)
-            }
-            polyPath.close()
+            if (hasAnyData) {
+                // Filled Skill Polygon
+                val polyPath = Path()
+                val vertices = mutableListOf<Offset>()
+                axes.forEachIndexed { idx, axis ->
+                    val v = (axis.valueFraction.coerceIn(0.14f, 1f)) * animProgress
+                    val pt = pointFor(idx, v)
+                    vertices.add(pt)
+                    if (idx == 0) polyPath.moveTo(pt.x, pt.y) else polyPath.lineTo(pt.x, pt.y)
+                }
+                polyPath.close()
 
-            drawPath(
-                path = polyPath,
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.sky.copy(alpha = 0.36f),
-                        palette.emerald.copy(alpha = 0.16f)
-                    ),
-                    center = Offset(cx, cy),
-                    radius = maxR
+                drawPath(
+                    path = polyPath,
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.sky.copy(alpha = 0.34f),
+                            palette.emerald.copy(alpha = 0.16f)
+                        ),
+                        center = Offset(cx, cy),
+                        radius = maxR
+                    )
                 )
-            )
-            drawPath(
-                path = polyPath,
-                color = palette.sky,
-                style = Stroke(
-                    width = 2.4.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
+                drawPath(
+                    path = polyPath,
+                    color = palette.sky,
+                    style = Stroke(
+                        width = 2.4.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
                 )
-            )
 
-            // Colored vertex nodes
-            vertices.forEachIndexed { idx, pt ->
-                drawCircle(
-                    color = axes[idx].accent,
-                    radius = 5.dp.toPx(),
-                    center = pt
+                // Colored vertex nodes
+                vertices.forEachIndexed { idx, pt ->
+                    drawCircle(
+                        color = axes[idx].accent,
+                        radius = 4.6.dp.toPx(),
+                        center = pt
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = 2.dp.toPx(),
+                        center = pt
+                    )
+                }
+            } else {
+                // Clean uncalibrated baseline ring (prevents 5 dots clumping into a center smudge)
+                val basePath = Path()
+                for (i in 0 until count) {
+                    val p = pointFor(i, 0.24f * animProgress)
+                    if (i == 0) basePath.moveTo(p.x, p.y) else basePath.lineTo(p.x, p.y)
+                }
+                basePath.close()
+                drawPath(
+                    path = basePath,
+                    color = palette.sky.copy(alpha = 0.45f),
+                    style = Stroke(
+                        width = 1.6.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                    )
                 )
-                drawCircle(
-                    color = Color.White,
-                    radius = 2.dp.toPx(),
-                    center = pt
-                )
+                for (i in 0 until count) {
+                    val pt = pointFor(i, 0.24f * animProgress)
+                    drawCircle(color = axes[i].accent.copy(alpha = 0.85f), radius = 3.2.dp.toPx(), center = pt)
+                }
             }
         }
 
@@ -269,8 +308,8 @@ fun SkillRadarChart(
         if (axes.size == 5) {
             RadarLabelBadge(axes[0], Modifier.align(Alignment.TopCenter))
             RadarLabelBadge(axes[1], Modifier.align(Alignment.CenterEnd).padding(bottom = 36.dp, end = 4.dp))
-            RadarLabelBadge(axes[2], Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 4.dp))
-            RadarLabelBadge(axes[3], Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 4.dp))
+            RadarLabelBadge(axes[2], Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 4.dp))
+            RadarLabelBadge(axes[3], Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 4.dp))
             RadarLabelBadge(axes[4], Modifier.align(Alignment.CenterStart).padding(bottom = 36.dp, start = 4.dp))
         }
     }
@@ -301,7 +340,7 @@ private fun RadarLabelBadge(
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp
             ),
-            color = axis.accent
+            color = axis.textAccent
         )
     }
 }
@@ -330,14 +369,46 @@ fun PerformanceTrendChart(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(132.dp),
+                .height(118.dp),
             contentAlignment = Alignment.Center
         ) {
+            // Subtle dashed preview grid so the empty state feels structured and purposeful
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 10.dp)
+            ) {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                listOf(0.12f, 0.5f, 0.88f).forEach { frac ->
+                    val y = size.height * frac
+                    drawLine(
+                        color = palette.border.copy(alpha = 0.65f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = dash
+                    )
+                }
+                val ghostPath = Path().apply {
+                    moveTo(0f, size.height * 0.75f)
+                    cubicTo(
+                        size.width * 0.30f, size.height * 0.68f,
+                        size.width * 0.55f, size.height * 0.42f,
+                        size.width, size.height * 0.25f
+                    )
+                }
+                drawPath(
+                    path = ghostPath,
+                    color = lineColor.copy(alpha = 0.22f),
+                    style = Stroke(width = 2.dp.toPx(), pathEffect = dash, cap = StrokeCap.Round)
+                )
+            }
             Text(
-                text = "Complete 2+ runs to unlock your live progression curve",
-                style = MaterialTheme.typography.bodySmall,
+                text = "Complete 2+ runs to plot your live curve",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
         return

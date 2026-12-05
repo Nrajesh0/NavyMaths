@@ -3,41 +3,108 @@ package com.example.domain
 import com.example.data.model.Difficulty
 import com.example.data.model.MathQuestion
 import com.example.data.model.OperationType
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
- * Refined anti-repetition mental arithmetic generator:
- * - Rolling 20-question canonical memory prevents repeats AND commutative duplicates (e.g. 14+27 vs 27+14).
- * - Prevents consecutive operation monotony in Mixed mode (never >2 identical ops in a row).
- * - Supports Squares up to 50² (2²..50²) scaled cleanly across Easy/Medium/Hard/Expert & live Speed Tiers.
- * - Filters out trivial round-only spam (like 20+10 or 10×5 repeatedly) so practice always feels sharp.
+ * Advanced anti-repetition mental arithmetic generator:
+ * - Rolling 20-question canonical memory prevents repeats AND commutative duplicates (14+27 vs 27+14).
+ * - Built-in Spaced Repetition queue: missed questions resurface 4–6 problems later marked as Review.
+ * - Supports 9 mental math types: +, −, ×, ÷, Squares (to 50²), Percentages, Roots & Cubes, Missing-Operand, and 2-Step Chains.
+ * - Computes a tailored 1-line mental math shortcut hint for every question (shown in post-run Mistake Review).
+ * - Supports deterministic offline seeding for Daily Seeded Challenges.
  */
-class MathQuestionGenerator(private val random: Random = Random.Default) {
+class MathQuestionGenerator(initialRandom: Random = Random.Default) {
 
+    private var random: Random = initialRandom
     private var nextId = 1
+    private var questionsServed = 0
     private val recentSignatures = ArrayDeque<String>(24)
     private val recentOps = ArrayDeque<OperationType>(4)
 
-    fun resetHistory() {
+    private data class ScheduledReview(
+        val dueAtIndex: Int,
+        val question: MathQuestion
+    )
+
+    private val reviewQueue = mutableListOf<ScheduledReview>()
+
+    fun resetHistory(seed: Long? = null) {
+        random = if (seed != null) Random(seed) else Random.Default
+        nextId = 1
+        questionsServed = 0
         recentSignatures.clear()
         recentOps.clear()
+        reviewQueue.clear()
     }
 
-    fun computeDynamicTier(correctCount: Int, currentCombo: Int): Int {
+    /**
+     * Spaced Repetition: schedule a missed question to resurface 4–6 problems later
+     * so the student actively reinforces what tripped them up.
+     */
+    fun scheduleReview(question: MathQuestion) {
+        if (question.isReview) return // Don't infinitely loop the same review item
+        if (reviewQueue.any { it.question.expression == question.expression }) return
+        val dueIn = random.nextInt(4, 7)
+        reviewQueue.add(
+            ScheduledReview(
+                dueAtIndex = questionsServed + dueIn,
+                question = question.copy(
+                    id = nextId++,
+                    isReview = true
+                )
+            )
+        )
+    }
+
+    /**
+     * Faster, duration-aware dynamic tier escalation so even 60s sprints smoothly reach Tier 4.
+     */
+    fun computeDynamicTier(
+        correctCount: Int,
+        currentCombo: Int,
+        durationSeconds: Int = 120
+    ): Int {
         val momentum = correctCount + (currentCombo / 2)
         return when {
-            momentum >= 28 -> 4
-            momentum >= 16 -> 3
-            momentum >= 7 -> 2
-            else -> 1
+            durationSeconds in 1..75 -> when {
+                momentum >= 15 -> 4
+                momentum >= 9 -> 3
+                momentum >= 4 -> 2
+                else -> 1
+            }
+            durationSeconds in 76..150 -> when {
+                momentum >= 22 -> 4
+                momentum >= 13 -> 3
+                momentum >= 6 -> 2
+                else -> 1
+            }
+            else -> when {
+                momentum >= 30 -> 4
+                momentum >= 18 -> 3
+                momentum >= 8 -> 2
+                else -> 1
+            }
         }
     }
 
     fun nextQuestion(
         difficulty: Difficulty,
         operationFilter: OperationType = OperationType.MIXED,
-        tier: Int = 1
+        tier: Int = 1,
+        allowReview: Boolean = true
     ): MathQuestion {
+        questionsServed++
+
+        // Serve due Spaced Repetition review problem first!
+        if (allowReview && reviewQueue.isNotEmpty()) {
+            val dueIdx = reviewQueue.indexOfFirst { it.dueAtIndex <= questionsServed }
+            if (dueIdx >= 0) {
+                val review = reviewQueue.removeAt(dueIdx).question.copy(id = nextId++)
+                return review
+            }
+        }
+
         val clampedTier = tier.coerceIn(1, 4)
         var bestCandidate: MathQuestion? = null
         var bestSignature = ""
@@ -67,39 +134,50 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
     }
 
     private fun pickBalancedMixedOperation(difficulty: Difficulty, tier: Int): OperationType {
-        // Avoid repeating the same operation 3 times in a row
         val blockedOp = if (recentOps.size >= 2 && recentOps[0] == recentOps[1]) recentOps[0] else null
 
-        for (i in 0 until 10) {
+        for (i in 0 until 12) {
             val roll = random.nextInt(100)
             val op = when (difficulty) {
                 Difficulty.EASY -> when {
-                    roll < 30 -> OperationType.ADD
-                    roll < 58 -> OperationType.SUB
-                    roll < 80 -> OperationType.MUL
-                    roll < 92 -> OperationType.DIV
-                    else -> OperationType.SQUARES
+                    roll < 28 -> OperationType.ADD
+                    roll < 54 -> OperationType.SUB
+                    roll < 74 -> OperationType.MUL
+                    roll < 86 -> OperationType.DIV
+                    roll < 93 -> OperationType.SQUARES
+                    else -> OperationType.MISSING
                 }
                 Difficulty.MEDIUM -> when {
-                    roll < 24 -> OperationType.ADD
-                    roll < 46 -> OperationType.SUB
-                    roll < 72 -> OperationType.MUL
-                    roll < 88 -> OperationType.DIV
-                    else -> OperationType.SQUARES
+                    roll < 20 -> OperationType.ADD
+                    roll < 38 -> OperationType.SUB
+                    roll < 60 -> OperationType.MUL
+                    roll < 73 -> OperationType.DIV
+                    roll < 82 -> OperationType.SQUARES
+                    roll < 89 -> OperationType.PERCENT
+                    roll < 95 -> OperationType.MISSING
+                    else -> OperationType.CHAINS
                 }
                 Difficulty.HARD -> when {
-                    roll < 20 -> OperationType.ADD
-                    roll < 40 -> OperationType.SUB
-                    roll < 66 -> OperationType.MUL
-                    roll < 84 -> OperationType.DIV
-                    else -> OperationType.SQUARES
+                    roll < 15 -> OperationType.ADD
+                    roll < 29 -> OperationType.SUB
+                    roll < 50 -> OperationType.MUL
+                    roll < 63 -> OperationType.DIV
+                    roll < 73 -> OperationType.SQUARES
+                    roll < 82 -> OperationType.PERCENT
+                    roll < 89 -> OperationType.ROOTS_CUBES
+                    roll < 95 -> OperationType.MISSING
+                    else -> OperationType.CHAINS
                 }
                 Difficulty.EXPERT -> when {
-                    roll < 18 -> OperationType.ADD
-                    roll < 36 -> OperationType.SUB
-                    roll < 64 -> OperationType.MUL
-                    roll < 82 -> OperationType.DIV
-                    else -> OperationType.SQUARES
+                    roll < 12 -> OperationType.ADD
+                    roll < 24 -> OperationType.SUB
+                    roll < 44 -> OperationType.MUL
+                    roll < 56 -> OperationType.DIV
+                    roll < 67 -> OperationType.SQUARES
+                    roll < 77 -> OperationType.PERCENT
+                    roll < 86 -> OperationType.ROOTS_CUBES
+                    roll < 93 -> OperationType.MISSING
+                    else -> OperationType.CHAINS
                 }
             }
             if (op != blockedOp) return op
@@ -119,6 +197,10 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
             OperationType.MUL -> generateMul(id, difficulty, tier)
             OperationType.DIV -> generateDiv(id, difficulty, tier)
             OperationType.SQUARES -> generateSquare(id, difficulty, tier)
+            OperationType.PERCENT -> generatePercent(id, difficulty, tier)
+            OperationType.ROOTS_CUBES -> generateRootsOrCubes(id, difficulty, tier)
+            OperationType.MISSING -> generateMissingOperand(id, difficulty, tier)
+            OperationType.CHAINS -> generateChain(id, difficulty, tier)
             OperationType.MIXED -> generateAdd(id, difficulty, tier)
         }
     }
@@ -158,8 +240,16 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
                 else -> pickNonRound(725, 2190) to pickNonRound(485, 1690)
             }
         }
+        val ans = a + b
+        val bRound = (b / 10) * 10
+        val bRem = b % 10
+        val hint = if (bRound > 0 && bRem > 0) {
+            "Left-to-right: $a + $bRound = ${a + bRound}, then + $bRem = $ans"
+        } else {
+            "Add cleanly: $a + $b = $ans"
+        }
         val sig = "ADD_${minOf(a, b)}_${maxOf(a, b)}"
-        return MathQuestion(id, "$a + $b", a + b, OperationType.ADD, tier, "Addition") to sig
+        return MathQuestion(id, "$a + $b", ans, OperationType.ADD, tier, "Addition", hint) to sig
     }
 
     private fun generateSub(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
@@ -191,8 +281,19 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
         }
         val a = maxOf(rawA, rawB + 4)
         val b = minOf(rawA, rawB)
+        val ans = a - b
+        val nextTen = ((b + 9) / 10) * 10
+        val pad = nextTen - b
+        val hint = if (pad in 1..4) {
+            "Round up $b → $nextTen: $a − $nextTen = ${a - nextTen}, then + $pad = $ans"
+        } else {
+            val bTens = (b / 10) * 10
+            val bOnes = b % 10
+            if (bTens > 0 && bOnes > 0) "Split $b: $a − $bTens = ${a - bTens}, then − $bOnes = $ans"
+            else "$a − $b = $ans"
+        }
         val sig = "SUB_${a}_$b"
-        return MathQuestion(id, "$a − $b", a - b, OperationType.SUB, tier, "Subtraction") to sig
+        return MathQuestion(id, "$a − $b", ans, OperationType.SUB, tier, "Subtraction", hint) to sig
     }
 
     private fun generateMul(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
@@ -222,8 +323,26 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
                 else -> pickNonRound(27, 94) to pickNonRound(16, 48)
             }
         }
+        val ans = a * b
+        val hint = when {
+            b == 5 || a == 5 -> {
+                val other = if (a == 5) b else a
+                "×5 trick: $other × 10 = ${other * 10}, halve it → $ans"
+            }
+            b == 9 || a == 9 -> {
+                val other = if (a == 9) b else a
+                "×9 trick: $other × 10 − $other = ${other * 10} − $other = $ans"
+            }
+            a >= 12 -> {
+                val tens = (a / 10) * 10
+                val ones = a % 10
+                if (ones > 0) "Split $a: ($tens×$b) + ($ones×$b) = ${tens * b} + ${ones * b} = $ans"
+                else "$a × $b = $ans"
+            }
+            else -> "Anchor fact: $a × $b = $ans"
+        }
         val sig = "MUL_${minOf(a, b)}_${maxOf(a, b)}"
-        return MathQuestion(id, "$a × $b", a * b, OperationType.MUL, tier, "Multiplication") to sig
+        return MathQuestion(id, "$a × $b", ans, OperationType.MUL, tier, "Multiplication", hint) to sig
     }
 
     private fun generateDiv(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
@@ -254,8 +373,14 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
             }
         }
         val dividend = divisor * quotient
+        val qTens = (quotient / 10) * 10
+        val hint = if (qTens >= 10 && quotient % 10 != 0) {
+            "Chunk it: $divisor×$qTens = ${divisor * qTens}, remainder ${dividend - divisor * qTens} ÷ $divisor = ${quotient % 10} → $quotient"
+        } else {
+            "Think reverse ×: $divisor × $quotient = $dividend"
+        }
         val sig = "DIV_${dividend}_$divisor"
-        return MathQuestion(id, "$dividend ÷ $divisor", quotient, OperationType.DIV, tier, "Division") to sig
+        return MathQuestion(id, "$dividend ÷ $divisor", quotient, OperationType.DIV, tier, "Division", hint) to sig
     }
 
     /**
@@ -288,7 +413,174 @@ class MathQuestionGenerator(private val random: Random = Random.Default) {
                 else -> random.nextInt(31, 51) // Up to 50² inclusive!
             }
         }
+        val ans = base * base
+        val hint = when {
+            base % 10 == 5 -> {
+                val n = base / 10
+                "Ends in 5: $n × ${n + 1} = ${n * (n + 1)}, attach 25 → $ans"
+            }
+            base in 36..50 -> {
+                val d = 50 - base
+                "Near 50 (d=−$d): (25−$d)×100 + ${d}² = ${(25 - d) * 100} + ${d * d} = $ans"
+            }
+            base >= 13 -> {
+                val prev = base - 1
+                "Step from ${prev}² (${prev * prev}): + $prev + $base = $ans"
+            }
+            else -> "Core square: $base × $base = $ans"
+        }
         val sig = "SQ_$base"
-        return MathQuestion(id, "${base}²", base * base, OperationType.SQUARES, tier, "Squares") to sig
+        return MathQuestion(id, "${base}²", ans, OperationType.SQUARES, tier, "Squares", hint) to sig
+    }
+
+    /**
+     * Generates clean mental Percentage problems with exact integer answers (e.g. 15% of 240 = 36).
+     */
+    private fun generatePercent(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
+        val (pct, base) = when (difficulty) {
+            Difficulty.EASY -> {
+                val pctChoices = if (tier <= 2) listOf(10, 20, 25, 50) else listOf(10, 20, 25, 30, 50, 75)
+                val p = pctChoices[random.nextInt(pctChoices.size)]
+                val step = when (p) {
+                    25, 75 -> 4
+                    20 -> 5
+                    50 -> 2
+                    else -> 10
+                }
+                val mult = random.nextInt(2, 8 + tier * 2)
+                p to (step * mult * (if (step == 10) 1 else 2))
+            }
+            Difficulty.MEDIUM -> {
+                val pctChoices = listOf(10, 15, 20, 25, 30, 40, 50, 60, 75)
+                val p = pctChoices[random.nextInt(pctChoices.size)]
+                val step = if (p == 15) 20 else if (p == 25 || p == 75) 4 else 10
+                val mult = random.nextInt(3, 12 + tier * 3)
+                p to (step * mult)
+            }
+            Difficulty.HARD -> {
+                val pctChoices = listOf(5, 12, 15, 25, 35, 45, 65, 75, 80)
+                val p = pctChoices[random.nextInt(pctChoices.size)]
+                val step = when {
+                    p % 25 == 0 -> 4
+                    p % 5 == 0 -> 20
+                    else -> 25
+                }
+                val mult = random.nextInt(4, 15 + tier * 3)
+                p to (step * mult)
+            }
+            Difficulty.EXPERT -> {
+                val pctChoices = listOf(8, 12, 15, 18, 24, 35, 45, 65, 85)
+                val p = pctChoices[random.nextInt(pctChoices.size)]
+                val step = if (p % 5 == 0) 20 else 25
+                val mult = random.nextInt(6, 20 + tier * 4)
+                p to (step * mult)
+            }
+        }
+        val ans = (pct * base) / 100
+        val hint = when (pct) {
+            50 -> "50% = half of $base = $ans"
+            25 -> "25% = divide $base by 4 = $ans"
+            75 -> "75% = 3 × ($base ÷ 4) = 3 × ${base / 4} = $ans"
+            15 -> "10% (${base / 10}) + 5% (${base / 20}) = $ans"
+            5 -> "Find 10% (${base / 10}), then halve it → $ans"
+            else -> "10% is ${base / 10.0} → scale by ${pct}% = $ans"
+        }
+        val sig = "PCT_${pct}_$base"
+        return MathQuestion(id, "$pct% of $base", ans, OperationType.PERCENT, tier, "Percent", hint) to sig
+    }
+
+    /**
+     * Generates Square Roots (√n²) and Mental Cubes (n³).
+     */
+    private fun generateRootsOrCubes(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
+        val pickCube = random.nextFloat() < 0.38f
+        return if (pickCube) {
+            val base = when (difficulty) {
+                Difficulty.EASY -> random.nextInt(2, 6 + (tier / 2))
+                Difficulty.MEDIUM -> random.nextInt(3, 9 + (tier / 2))
+                Difficulty.HARD -> random.nextInt(4, 12 + (tier / 2))
+                Difficulty.EXPERT -> random.nextInt(6, 15 + (tier / 3)).coerceAtMost(16)
+            }
+            val ans = base * base * base
+            val hint = "${base}² = ${base * base}, then × $base = $ans"
+            MathQuestion(id, "${base}³", ans, OperationType.ROOTS_CUBES, tier, "Cubes", hint) to "CUBE_$base"
+        } else {
+            val root = when (difficulty) {
+                Difficulty.EASY -> random.nextInt(3, 12 + tier * 2)
+                Difficulty.MEDIUM -> random.nextInt(8, 20 + tier * 3)
+                Difficulty.HARD -> random.nextInt(14, 30 + tier * 4)
+                Difficulty.EXPERT -> random.nextInt(20, 39 + tier * 3).coerceAtMost(50)
+            }
+            val sq = root * root
+            val lowTen = (root / 10) * 10
+            val hint = "Between ${lowTen}² (${lowTen * lowTen}) & ${lowTen + 10}²; last digit ${sq % 10} → $root"
+            MathQuestion(id, "√$sq", root, OperationType.ROOTS_CUBES, tier, "Roots", hint) to "SQRT_$root"
+        }
+    }
+
+    /**
+     * Generates Missing-Operand mental algebra (e.g., ? × 7 = 91, 48 + ? = 113).
+     */
+    private fun generateMissingOperand(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
+        val kind = random.nextInt(3) // 0=add, 1=sub, 2=mul
+        return when (kind) {
+            0 -> {
+                val (a, x) = when (difficulty) {
+                    Difficulty.EASY -> pickNonRound(8, 35) to pickNonRound(5, 25)
+                    Difficulty.MEDIUM -> pickNonRound(22, 85) to pickNonRound(14, 65)
+                    Difficulty.HARD -> pickNonRound(55, 210) to pickNonRound(35, 165)
+                    Difficulty.EXPERT -> pickNonRound(125, 480) to pickNonRound(85, 360)
+                }
+                val sum = a + x
+                val expr = if (random.nextBoolean()) "$a + ? = $sum" else "? + $a = $sum"
+                val hint = "Reverse to subtraction: $sum − $a = $x"
+                MathQuestion(id, expr, x, OperationType.MISSING, tier, "Missing", hint) to "MISS_ADD_${a}_$x"
+            }
+            1 -> {
+                val (b, x) = when (difficulty) {
+                    Difficulty.EASY -> pickNonRound(6, 28) to pickNonRound(5, 24)
+                    Difficulty.MEDIUM -> pickNonRound(18, 74) to pickNonRound(14, 58)
+                    Difficulty.HARD -> pickNonRound(45, 185) to pickNonRound(32, 145)
+                    Difficulty.EXPERT -> pickNonRound(110, 420) to pickNonRound(75, 310)
+                }
+                val start = b + x
+                val expr = "$start − ? = $b"
+                val hint = "Find the gap: $start − $b = $x"
+                MathQuestion(id, expr, x, OperationType.MISSING, tier, "Missing", hint) to "MISS_SUB_${start}_$b"
+            }
+            else -> {
+                val (factor, x) = when (difficulty) {
+                    Difficulty.EASY -> random.nextInt(3, 10) to random.nextInt(3, 11)
+                    Difficulty.MEDIUM -> random.nextInt(4, 13) to random.nextInt(5, 17)
+                    Difficulty.HARD -> random.nextInt(6, 17) to random.nextInt(8, 25)
+                    Difficulty.EXPERT -> random.nextInt(8, 22) to random.nextInt(11, 34)
+                }
+                val prod = factor * x
+                val expr = if (random.nextBoolean()) "? × $factor = $prod" else "$factor × ? = $prod"
+                val hint = "Divide back: $prod ÷ $factor = $x"
+                MathQuestion(id, expr, x, OperationType.MISSING, tier, "Missing", hint) to "MISS_MUL_${factor}_$x"
+            }
+        }
+    }
+
+    /**
+     * Generates crisp 2-Step Mental Chains (e.g., 14 × 3 + 19, 84 ÷ 6 + 27).
+     */
+    private fun generateChain(id: Int, difficulty: Difficulty, tier: Int): Pair<MathQuestion, String> {
+        val useSub = random.nextBoolean()
+        val (a, b, c) = when (difficulty) {
+            Difficulty.EASY -> Triple(random.nextInt(3, 9), random.nextInt(2, 8), random.nextInt(4, 16))
+            Difficulty.MEDIUM -> Triple(random.nextInt(5, 14), random.nextInt(3, 10), random.nextInt(9, 34))
+            Difficulty.HARD -> Triple(random.nextInt(8, 22), random.nextInt(4, 12), random.nextInt(14, 58))
+            Difficulty.EXPERT -> Triple(random.nextInt(12, 32), random.nextInt(5, 15), random.nextInt(22, 88))
+        }
+        val prod = a * b
+        val safeC = if (useSub && c >= prod) (prod / 2).coerceAtLeast(2) else c
+        val ans = if (useSub) prod - safeC else prod + safeC
+        val opSym = if (useSub) "−" else "+"
+        val expr = "$a × $b $opSym $safeC"
+        val hint = "Multiply first: $a × $b = $prod, then $opSym $safeC = $ans"
+        val sig = "CHAIN_${a}_${b}_${opSym}_$safeC"
+        return MathQuestion(id, expr, ans, OperationType.CHAINS, tier, "2-Step", hint) to sig
     }
 }

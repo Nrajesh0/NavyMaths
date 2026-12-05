@@ -44,14 +44,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -275,20 +279,42 @@ fun GamePlayScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.subtleSurface
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = state.currentQuestion.tag.uppercase(Locale.US),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.7.sp,
-                                    fontSize = 10.sp
-                                ),
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = palette.subtleSurface
+                            ) {
+                                Text(
+                                    text = state.currentQuestion.tag.uppercase(Locale.US),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.7.sp,
+                                        fontSize = 10.sp
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (state.currentQuestion.isReview) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = palette.amberSoft
+                                ) {
+                                    Text(
+                                        text = "REVIEW",
+                                        color = palette.amberDeep,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = 0.7.sp,
+                                            fontSize = 10.sp
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
 
                         // 3-Chance Visual Try Dots
@@ -519,6 +545,7 @@ fun GamePlayScreen(
         }
 
         val sessionTitle = when (state.mode) {
+            GameMode.DAILY_CHALLENGE -> "Daily Gauntlet · Seeded"
             GameMode.QUEST -> state.questNode?.title ?: "Quest Stage"
             GameMode.BOT_DUEL -> "vs ${state.botOpponent?.name ?: "Bot"}"
             GameMode.SURVIVAL -> "Endless Surge · ${state.difficulty.label}"
@@ -743,11 +770,51 @@ private fun MinimalModeStrip(state: GameSessionUiState) {
                 )
             }
 
+            GameMode.DAILY_CHALLENGE -> {
+                val (nextLabel, nextTarget) = when {
+                    state.score >= 2000 -> "💎 Diamond Unlocked!" to 2000
+                    state.score >= 1300 -> "Next: 💎 Diamond (2000)" to 2000
+                    state.score >= 750 -> "Next: 🥇 Gold (1300)" to 1300
+                    state.score >= 350 -> "Next: 🥈 Silver (750)" to 750
+                    else -> "Next: 🥉 Bronze (350)" to 350
+                }
+                val medalFrac by animateFloatAsState(
+                    targetValue = (state.score.toFloat() / nextTarget.toFloat()).coerceIn(0f, 1f),
+                    label = "daily_bar"
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Daily Gauntlet · Tier ${state.currentTier}/4",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.amberDeep
+                    )
+                    Text(
+                        text = nextLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { medalFrac },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = palette.amber,
+                    trackColor = palette.subtleSurface,
+                    strokeCap = StrokeCap.Round
+                )
+            }
+
             else -> {
                 val tierFrac = when (state.currentTier) {
-                    1 -> (state.correctCount / 8f).coerceIn(0f, 1f)
-                    2 -> ((state.correctCount - 8) / 10f).coerceIn(0f, 1f)
-                    3 -> ((state.correctCount - 18) / 12f).coerceIn(0f, 1f)
+                    1 -> (state.correctCount / 6f).coerceIn(0f, 1f)
+                    2 -> ((state.correctCount - 6) / 7f).coerceIn(0f, 1f)
+                    3 -> ((state.correctCount - 13) / 9f).coerceIn(0f, 1f)
                     else -> 1f
                 }
                 val animFrac by animateFloatAsState(tierFrac, label = "t_bar")
@@ -830,6 +897,9 @@ private fun SessionSummaryView(
             Spacer(Modifier.height(10.dp))
 
             val title = when {
+                summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null ->
+                    "${summary.dailyChallengeMedal} Medal Earned!"
+                summary.mode == GameMode.DAILY_CHALLENGE -> "Daily Gauntlet Done!"
                 summary.mode == GameMode.BOT_DUEL && summary.wonBotMatch -> "You beat ${summary.botName}!"
                 summary.mode == GameMode.BOT_DUEL -> "${summary.botName} edged ahead"
                 summary.mode == GameMode.QUEST && summary.questCleared -> "Stage cleared!"
@@ -844,6 +914,42 @@ private fun SessionSummaryView(
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
+
+            if (summary.streakFreezeUsed) {
+                Spacer(Modifier.height(8.dp))
+                Surface(shape = RoundedCornerShape(12.dp), color = palette.skySoft) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.AcUnit, null, tint = palette.sky, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "Streak Freeze saved your daily streak!",
+                            color = palette.skyDeep,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
+            }
+
+            if (summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null) {
+                Spacer(Modifier.height(8.dp))
+                Surface(shape = RoundedCornerShape(12.dp), color = palette.amberSoft) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.EmojiEvents, null, tint = palette.amber, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "Today's Seeded Run · ${summary.dailyChallengeMedal}",
+                            color = palette.amberDeep,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
+                        )
+                    }
+                }
+            }
 
             if (summary.mode == GameMode.QUEST) {
                 Spacer(Modifier.height(8.dp))
@@ -887,8 +993,13 @@ private fun SessionSummaryView(
                     }
                     Spacer(Modifier.height(6.dp))
                     val sign = if (summary.eloDelta >= 0) "+" else ""
+                    val bountySuffix = when {
+                        !summary.wonBotMatch -> ""
+                        summary.isFirstDailyBotWin -> "  ·  Full Daily Bounty!"
+                        else -> "  ·  Repeat Win (25%)"
+                    }
                     Text(
-                        text = "Arena ELO $sign${summary.eloDelta}",
+                        text = "Arena ELO $sign${summary.eloDelta}$bountySuffix",
                         color = if (summary.eloDelta >= 0) palette.emeraldDeep else palette.coral,
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -965,6 +1076,94 @@ private fun SessionSummaryView(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(10.dp)
                         )
+                    }
+                }
+            }
+
+            // END-OF-RUN MISTAKE COACH REVIEW CARD (Exact missed problems + 1-line mental shortcuts)
+            if (summary.missedQuestions.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                CleanCard(
+                    contentPadding = PaddingValues(16.dp),
+                    borderColor = palette.coral.copy(alpha = 0.28f),
+                    modifier = Modifier.testTag("mistake_review_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(palette.amberSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lightbulb,
+                                contentDescription = null,
+                                tint = palette.amber,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Mistake Coach",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${summary.missedQuestions.size} to master · quick mental shortcuts",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    summary.missedQuestions.forEachIndexed { idx, item ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${item.expression} = ${item.correctAnswer}",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = palette.emeraldDeep
+                                )
+                                if (!item.userAnswer.isNullOrBlank()) {
+                                    Text(
+                                        text = "You: ${item.userAnswer}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = palette.coral
+                                    )
+                                }
+                            }
+                            Text(
+                                text = item.hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (idx < summary.missedQuestions.lastIndex) {
+                            HorizontalDivider(
+                                color = palette.border,
+                                modifier = Modifier.padding(vertical = 9.dp)
+                            )
+                        }
                     }
                 }
             }

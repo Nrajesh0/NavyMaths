@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,13 +118,14 @@ fun ChunkyButton(
     leadingIcon: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = 52.dp,
+    horizontalPadding: Dp = if (height <= 42.dp) 10.dp else 16.dp,
     testTag: String = ""
 ) {
     val palette = LocalNumSparkPalette.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
-    val lipHeight = 4.dp
+    val lipHeight = if (height <= 42.dp) 3.dp else 4.dp
     val pressOffset by animateDpAsState(
         targetValue = if (isPressed && enabled) lipHeight else 0.dp,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
@@ -144,6 +146,9 @@ fun ChunkyButton(
 
     val activeFill = if (enabled) containerColor else containerColor.copy(alpha = 0.35f)
     val activeLip = if (enabled) resolvedLip else resolvedLip.copy(alpha = 0.25f)
+    val corner = if (height <= 42.dp) 13.dp else 16.dp
+    val labelSize = if (height <= 42.dp) 13.5.sp else 15.5.sp
+    val iconSize = if (height <= 42.dp) 17.dp else 20.dp
 
     Box(
         modifier = modifier
@@ -165,7 +170,7 @@ fun ChunkyButton(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(height)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(corner))
                 .background(activeLip)
         )
         Box(
@@ -174,9 +179,9 @@ fun ChunkyButton(
                 .offset(y = pressOffset)
                 .fillMaxWidth()
                 .height(height)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(corner))
                 .background(activeFill)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = horizontalPadding),
             contentAlignment = Alignment.Center
         ) {
             Row(
@@ -188,17 +193,20 @@ fun ChunkyButton(
                         imageVector = leadingIcon,
                         contentDescription = null,
                         tint = contentColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(iconSize)
                     )
-                    Spacer(Modifier.width(7.dp))
+                    Spacer(Modifier.width(5.dp))
                 }
                 Text(
                     text = text,
                     color = contentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontFamily = NunitoFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.5.sp
+                        fontSize = labelSize
                     )
                 )
             }
@@ -222,7 +230,8 @@ fun <T> SegmentedControl(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = palette.subtleSurface
+        color = palette.subtleSurface,
+        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.7f))
     ) {
         Row(
             modifier = Modifier
@@ -252,12 +261,16 @@ fun <T> SegmentedControl(
                         .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),
                     shape = RoundedCornerShape(11.dp),
                     color = bg,
-                    shadowElevation = if (isSelected && !palette.isDark) 1.dp else 0.dp
+                    border = if (isSelected) BorderStroke(1.dp, palette.border.copy(alpha = 0.7f)) else null,
+                    shadowElevation = if (isSelected && !palette.isDark) 1.5.dp else 0.dp
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = labelFor(option),
                             color = textColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
                             )
@@ -275,7 +288,8 @@ fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = palette.amberSoft
+        color = palette.amberSoft,
+        border = BorderStroke(1.dp, palette.amber.copy(alpha = if (palette.isDark) 0.32f else 0.28f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -284,13 +298,15 @@ fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Rounded.LocalFireDepartment,
                 contentDescription = "Daily streak",
-                tint = palette.amber,
+                tint = palette.amberDeep,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "$streak",
                 color = palette.amberDeep,
+                maxLines = 1,
+                softWrap = false,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = NunitoFontFamily,
                     fontWeight = FontWeight.ExtraBold
@@ -306,7 +322,8 @@ fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = palette.skySoft
+        color = palette.skySoft,
+        border = BorderStroke(1.dp, palette.sky.copy(alpha = if (palette.isDark) 0.32f else 0.28f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -315,13 +332,15 @@ fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Rounded.MonetizationOn,
                 contentDescription = "Spark coins",
-                tint = palette.sky,
+                tint = palette.skyDeep,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
             Text(
                 text = "$coins",
                 color = palette.skyDeep,
+                maxLines = 1,
+                softWrap = false,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontFamily = NunitoFontFamily,
                     fontWeight = FontWeight.ExtraBold

@@ -21,7 +21,7 @@ object GameCatalog {
             speciesLabel = "Cloud Bunny",
             personality = "Sweet floppy-eared combo cheerleader",
             perkLabel = "+15% Combo Coins",
-            costCoins = 250,
+            costCoins = 400,
             defaultColorHex = 0xFFF9A8D4,
             accentHex = 0xFFEC4899
         ),
@@ -31,7 +31,7 @@ object GameCatalog {
             speciesLabel = "Scholar Owl",
             personality = "Razor-sharp nocturnal mentalist",
             perkLabel = "+20% Squares XP",
-            costCoins = 450,
+            costCoins = 950,
             defaultColorHex = 0xFF38BDF8,
             accentHex = 0xFF0284C7
         ),
@@ -41,7 +41,7 @@ object GameCatalog {
             speciesLabel = "Red Panda",
             personality = "Cozy round bear-cub who loves streaks",
             perkLabel = "+15% Quest Coins",
-            costCoins = 700,
+            costCoins = 1650,
             defaultColorHex = 0xFFFB923C,
             accentHex = 0xFFEA580C
         ),
@@ -51,7 +51,7 @@ object GameCatalog {
             speciesLabel = "Coral Axolotl",
             personality = "Chill bubbly underwater speed genius",
             perkLabel = "+20% Arcade Coins",
-            costCoins = 1000,
+            costCoins = 2600,
             defaultColorHex = 0xFFFB7185,
             accentHex = 0xFFE11D48
         ),
@@ -61,7 +61,7 @@ object GameCatalog {
             speciesLabel = "Star Dragon",
             personality = "Legendary cosmic grandmaster companion",
             perkLabel = "+20% All Rewards",
-            costCoins = 1450,
+            costCoins = 4200,
             defaultColorHex = 0xFF818CF8,
             accentHex = 0xFF4F46E5
         )
@@ -79,80 +79,85 @@ object GameCatalog {
             avgSecondsPerQuestion = 4.6,
             varianceSeconds = 1.1,
             accuracyRate = 0.88,
-            rewardCoins = 45,
+            rewardCoins = 55,
             rewardXp = 70,
             badgeSymbol = "B1",
-            accentHex = 0xFF18B86A
+            accentHex = 0xFF18B86A,
+            playStyle = BotPlayStyle.STEADY
         ),
         BotOpponent(
             id = "bot_zappy",
             name = "Zappy",
             title = "Bolt Runner",
-            tagline = "Fast on additions, trips up under pressure.",
+            tagline = "Sprints blazing fast early, then slips under fatigue.",
             elo = 1100,
             difficulty = Difficulty.EASY,
             durationSeconds = 90,
             avgSecondsPerQuestion = 3.5,
             varianceSeconds = 0.9,
             accuracyRate = 0.91,
-            rewardCoins = 65,
+            rewardCoins = 80,
             rewardXp = 100,
             badgeSymbol = "Z2",
-            accentHex = 0xFF0EA5E9
+            accentHex = 0xFF0EA5E9,
+            playStyle = BotPlayStyle.FAST_OPENER
         ),
         BotOpponent(
             id = "bot_prism",
             name = "Prism-7",
             title = "Grid Tactician",
-            tagline = "Crisp multiplication reflex across 2-minute sprints.",
+            tagline = "Strikes in sharp 3-question bursts with calm resets.",
             elo = 1400,
             difficulty = Difficulty.MEDIUM,
             durationSeconds = 120,
             avgSecondsPerQuestion = 3.1,
             varianceSeconds = 0.7,
             accuracyRate = 0.93,
-            rewardCoins = 95,
+            rewardCoins = 115,
             rewardXp = 145,
             badgeSymbol = "P7",
-            accentHex = 0xFF6366F1
+            accentHex = 0xFF6366F1,
+            playStyle = BotPlayStyle.BURST_WAVE
         ),
         BotOpponent(
             id = "bot_nova",
             name = "Nova Core",
             title = "Turbo Solver",
-            tagline = "Accelerates every 20 seconds. Hold your combo!",
+            tagline = "Ignites Overdrive in the final 30 seconds. Hold your combo!",
             elo = 1750,
             difficulty = Difficulty.HARD,
             durationSeconds = 120,
             avgSecondsPerQuestion = 2.7,
             varianceSeconds = 0.6,
             accuracyRate = 0.94,
-            rewardCoins = 135,
+            rewardCoins = 155,
             rewardXp = 210,
             badgeSymbol = "NC",
-            accentHex = 0xFFF59E0B
+            accentHex = 0xFFF59E0B,
+            playStyle = BotPlayStyle.LATE_SURGE
         ),
         BotOpponent(
             id = "bot_cipher",
             name = "Cipher X",
             title = "Speed Architect",
-            tagline = "Ice-cold mental arithmetic with near-zero slips.",
+            tagline = "Ice-cold mental sniper with near-zero misses.",
             elo = 2100,
             difficulty = Difficulty.HARD,
             durationSeconds = 120,
             avgSecondsPerQuestion = 2.25,
             varianceSeconds = 0.45,
             accuracyRate = 0.96,
-            rewardCoins = 180,
+            rewardCoins = 200,
             rewardXp = 290,
             badgeSymbol = "CX",
-            accentHex = 0xFFEF4444
+            accentHex = 0xFFEF4444,
+            playStyle = BotPlayStyle.PRECISION
         ),
         BotOpponent(
             id = "bot_quantum",
             name = "Quantum Apex",
             title = "Grandmaster AI",
-            tagline = "The ultimate offline boss. Pure human lightning required.",
+            tagline = "Adapts live and overclocks whenever you take the lead.",
             elo = 2450,
             difficulty = Difficulty.EXPERT,
             durationSeconds = 120,
@@ -162,7 +167,8 @@ object GameCatalog {
             rewardCoins = 260,
             rewardXp = 420,
             badgeSymbol = "QA",
-            accentHex = 0xFFD97706
+            accentHex = 0xFFD97706,
+            playStyle = BotPlayStyle.ADAPTIVE_BOSS
         )
     )
 
@@ -296,43 +302,71 @@ object GameCatalog {
     )
 
     val rewards: List<RewardItem> = listOf(
-        // Universal + Mascot-Exclusive Hats
+        // Universal + Mascot-Exclusive Hats (Balanced for 5-6 week progression)
         RewardItem("hat_none", "Classic Crest", "Natural signature mascot look", RewardCategory.HAT, 0, 0xFF18B86A, "sprout"),
-        RewardItem("hat_headphones", "Focus Pods", "Crisp studio headphones for deep flow", RewardCategory.HAT, 95, 0xFF6366F1, "headphones"),
-        RewardItem("hat_beanie", "Cozy Beanie", "Soft coral knit beanie with pom-pom", RewardCategory.HAT, 160, 0xFFF43F5E, "beanie"),
-        RewardItem("hat_visor", "Aero Visor", "Sleek sky-blue speed visor", RewardCategory.HAT, 240, 0xFF0EA5E9, "visor"),
-        RewardItem("hat_halo", "Solar Halo", "Floating golden streak halo", RewardCategory.HAT, 360, 0xFFF59E0B, "halo"),
-        RewardItem("hat_crown", "Royal Crown", "Grandmaster jeweled golden crown", RewardCategory.HAT, 540, 0xFFEAB308, "crown"),
+        RewardItem("hat_headphones", "Focus Pods", "Crisp studio headphones for deep flow", RewardCategory.HAT, 150, 0xFF6366F1, "headphones"),
+        RewardItem("hat_beanie", "Cozy Beanie", "Soft coral knit beanie with pom-pom", RewardCategory.HAT, 280, 0xFFF43F5E, "beanie"),
+        RewardItem("hat_visor", "Aero Visor", "Sleek sky-blue speed visor", RewardCategory.HAT, 450, 0xFF0EA5E9, "visor"),
+        RewardItem("hat_halo", "Solar Halo", "Floating golden streak halo", RewardCategory.HAT, 720, 0xFFF59E0B, "halo"),
+        RewardItem("hat_crown", "Royal Crown", "Grandmaster jeweled golden crown", RewardCategory.HAT, 1200, 0xFFEAB308, "crown"),
         // Mascot-Exclusive Signature Hats!
-        RewardItem("hat_mochi_bow", "Sakura Ribbon", "Mochi Exclusive · Pastel ribbon bow", RewardCategory.HAT, 190, 0xFFEC4899, "bow", exclusiveMascotId = "mascot_mochi"),
-        RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 320, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
-        RewardItem("hat_pebble_chef", "Master Toque", "Pebble Exclusive · Cozy chef hat", RewardCategory.HAT, 340, 0xFFEA580C, "chef", exclusiveMascotId = "mascot_pebble"),
-        RewardItem("hat_bloop_tiara", "Pearl Tiara", "Bloop Exclusive · Shimmering ocean tiara", RewardCategory.HAT, 420, 0xFFE11D48, "tiara", exclusiveMascotId = "mascot_bloop"),
-        RewardItem("hat_astro_supernova", "Supernova Crown", "Astro Exclusive · Cosmic star diadem", RewardCategory.HAT, 680, 0xFF7C3AED, "supernova", exclusiveMascotId = "mascot_astro"),
+        RewardItem("hat_mochi_bow", "Sakura Ribbon", "Mochi Exclusive · Pastel ribbon bow", RewardCategory.HAT, 380, 0xFFEC4899, "bow", exclusiveMascotId = "mascot_mochi"),
+        RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 650, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
+        RewardItem("hat_pebble_chef", "Master Toque", "Pebble Exclusive · Cozy chef hat", RewardCategory.HAT, 750, 0xFFEA580C, "chef", exclusiveMascotId = "mascot_pebble"),
+        RewardItem("hat_bloop_tiara", "Pearl Tiara", "Bloop Exclusive · Shimmering ocean tiara", RewardCategory.HAT, 950, 0xFFE11D48, "tiara", exclusiveMascotId = "mascot_bloop"),
+        RewardItem("hat_astro_supernova", "Supernova Crown", "Astro Exclusive · Cosmic star diadem", RewardCategory.HAT, 1600, 0xFF7C3AED, "supernova", exclusiveMascotId = "mascot_astro"),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),
-        RewardItem("fx_sparkles", "Soft Sparkles", "Gentle twinkling pastel stars", RewardCategory.FX, 180, 0xFFF59E0B, "sparkles"),
-        RewardItem("fx_bubbles", "Floating Bubbles", "Dreamy rising pastel bubbles", RewardCategory.FX, 280, 0xFF38BDF8, "bubbles"),
-        RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 420, 0xFF6366F1, "orbit"),
-        RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 560, 0xFF18B86A, "lightning"),
-        RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 780, 0xFFEC4899, "aurora"),
+        RewardItem("fx_sparkles", "Soft Sparkles", "Gentle twinkling pastel stars", RewardCategory.FX, 280, 0xFFF59E0B, "sparkles"),
+        RewardItem("fx_bubbles", "Floating Bubbles", "Dreamy rising pastel bubbles", RewardCategory.FX, 480, 0xFF38BDF8, "bubbles"),
+        RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 780, 0xFF6366F1, "orbit"),
+        RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 1150, 0xFF18B86A, "lightning"),
+        RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 1850, 0xFFEC4899, "aurora"),
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
-        RewardItem("color_sky", "Cloud Sky", "Crisp cerulean blue coat", RewardCategory.COLOR, 120, 0xFF38BDF8, "sky"),
-        RewardItem("color_peach", "Warm Peach", "Sunny apricot pastel coat", RewardCategory.COLOR, 180, 0xFFFB923C, "peach"),
-        RewardItem("color_lavender", "Soft Lilac", "Dreamy modern lavender coat", RewardCategory.COLOR, 260, 0xFFA78BFA, "lavender"),
-        RewardItem("color_gold", "Championship Gold", "Precious warm honey-gold finish", RewardCategory.COLOR, 480, 0xFFFBBF24, "gold"),
-        RewardItem("color_midnight", "Obsidian Star", "Sleek midnight indigo collector coat", RewardCategory.COLOR, 620, 0xFF334155, "midnight"),
+        RewardItem("color_sky", "Cloud Sky", "Crisp cerulean blue coat", RewardCategory.COLOR, 180, 0xFF38BDF8, "sky"),
+        RewardItem("color_peach", "Warm Peach", "Sunny apricot pastel coat", RewardCategory.COLOR, 320, 0xFFFB923C, "peach"),
+        RewardItem("color_lavender", "Soft Lilac", "Dreamy modern lavender coat", RewardCategory.COLOR, 520, 0xFFA78BFA, "lavender"),
+        RewardItem("color_gold", "Championship Gold", "Precious warm honey-gold finish", RewardCategory.COLOR, 980, 0xFFFBBF24, "gold"),
+        RewardItem("color_midnight", "Obsidian Star", "Sleek midnight indigo collector coat", RewardCategory.COLOR, 1450, 0xFF334155, "midnight"),
 
         // Profile Titles
         RewardItem("title_spark", "Spark Rookie", "Starting profile title", RewardCategory.TITLE, 0, 0xFF18B86A, "bolt"),
-        RewardItem("title_flash", "Flash Solver", "Clean rapid mental pace", RewardCategory.TITLE, 120, 0xFF0EA5E9, "flash"),
-        RewardItem("title_squares", "Square Savant", "Master of squares up to 50²", RewardCategory.TITLE, 240, 0xFF6366F1, "squares"),
-        RewardItem("title_bot_slayer", "Arena Champion", "Conqueror of the Bot Arena", RewardCategory.TITLE, 380, 0xFFF43F5E, "bot"),
-        RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 650, 0xFFF59E0B, "crown")
+        RewardItem("title_flash", "Flash Solver", "Clean rapid mental pace", RewardCategory.TITLE, 220, 0xFF0EA5E9, "flash"),
+        RewardItem("title_squares", "Square Savant", "Master of squares up to 50²", RewardCategory.TITLE, 480, 0xFF6366F1, "squares"),
+        RewardItem("title_bot_slayer", "Arena Champion", "Conqueror of the Bot Arena", RewardCategory.TITLE, 850, 0xFFF43F5E, "bot"),
+        RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 1600, 0xFFF59E0B, "crown")
     )
+
+    const val STREAK_FREEZE_COST = 350
+    const val STREAK_FREEZE_MAX = 5
+    const val PRESTIGE_STAR_COST = 1500
+
+    fun dailyChallengeMedalForScore(score: Int): String = when {
+        score >= 2000 -> "DIAMOND"
+        score >= 1300 -> "GOLD"
+        score >= 750 -> "SILVER"
+        score >= 350 -> "BRONZE"
+        else -> ""
+    }
+
+    fun dailyChallengeMedalRank(medal: String): Int = when (medal) {
+        "DIAMOND" -> 4
+        "GOLD" -> 3
+        "SILVER" -> 2
+        "BRONZE" -> 1
+        else -> 0
+    }
+
+    fun dailyChallengeMedalBonus(medal: String): Int = when (medal) {
+        "DIAMOND" -> 160
+        "GOLD" -> 110
+        "SILVER" -> 65
+        "BRONZE" -> 35
+        else -> 0
+    }
 
     val mathTricks: List<MathTrick> = listOf(
         MathTrick(
