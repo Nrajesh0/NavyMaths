@@ -569,7 +569,8 @@ fun QuestChestOpeningOverlay(
                                 val a1 = Math.toRadians(startDeg.toDouble())
                                 val a2 = Math.toRadians((startDeg + sweep).toDouble())
                                 val r = maxRadius * (0.95f + 0.12f * lidOpen.value)
-                                val rayPath = Path().apply {
+                                val rayPath = chestScratchPathA.apply {
+                                    rewind()
                                     moveTo(cx, cy)
                                     lineTo(cx + (cos(a1) * r).toFloat(), cy + (sin(a1) * r).toFloat())
                                     lineTo(cx + (cos(a2) * r).toFloat(), cy + (sin(a2) * r).toFloat())
@@ -660,7 +661,8 @@ fun QuestChestOpeningOverlay(
                                     1 -> {
                                         // Chapter-colored diamond gem
                                         rotate(degrees = localT * p.spinSpeed * 0.5f, pivot = Offset(px, py)) {
-                                            val gem = Path().apply {
+                                            val gem = chestScratchPathA.apply {
+                                                rewind()
                                                 moveTo(px, py - r * 1.15f)
                                                 lineTo(px + r * 0.85f, py)
                                                 lineTo(px, py + r * 1.15f)
@@ -907,7 +909,8 @@ private fun DrawScope.drawTreasureChestInRect(
                 if (open > 0.25f) {
                     val backLidLift = h * (0.20f + 0.17f * open)
                     val lidTopY = seamY - backLidLift
-                    val lidPath = Path().apply {
+                    val lidPath = chestScratchPathA.apply {
+                        rewind()
                         moveTo(bodyLeft + w * 0.03f, seamY + h * 0.01f)
                         lineTo(bodyLeft + w * 0.01f, lidTopY + h * 0.09f)
                         quadraticTo(cx, lidTopY - h * 0.07f, bodyRight - w * 0.01f, lidTopY + h * 0.09f)
@@ -958,7 +961,8 @@ private fun DrawScope.drawTreasureChestInRect(
 
                     // Upward golden light beam leaking from inside the chest
                     val beamAlpha = (0.35f + 0.55f * open).coerceIn(0f, 0.92f)
-                    val beamPath = Path().apply {
+                    val beamPath = chestScratchPathA.apply {
+                        rewind()
                         moveTo(bodyLeft + w * 0.07f, seamY + h * 0.01f)
                         lineTo(bodyLeft - w * 0.05f, seamY - h * (0.16f + 0.24f * open))
                         lineTo(bodyRight + w * 0.05f, seamY - h * (0.16f + 0.24f * open))
@@ -1003,7 +1007,8 @@ private fun DrawScope.drawTreasureChestInRect(
                         // Faceted chapter-colored gem shining atop the gold pile
                         val gemCy = seamY - h * 0.085f
                         val gemR = w * 0.078f
-                        val gemPath = Path().apply {
+                        val gemPath = chestScratchPathA.apply {
+                            rewind()
                             moveTo(cx, gemCy - gemR * 1.1f)
                             lineTo(cx + gemR * 0.9f, gemCy)
                             lineTo(cx, gemCy + gemR * 0.75f)
@@ -1020,7 +1025,8 @@ private fun DrawScope.drawTreasureChestInRect(
                 }
 
                 // 5. Chest Base (Front Body)
-                val bodyPath = Path().apply {
+                val bodyPath = chestScratchPathA.apply {
+                    rewind()
                     addRoundRect(
                         androidx.compose.ui.geometry.RoundRect(
                             left = bodyLeft,
@@ -1089,7 +1095,8 @@ private fun DrawScope.drawTreasureChestInRect(
                 // Diagonal specular sheen sweep clipped to chest base
                 clipPath(bodyPath) {
                     val sx = bodyLeft + bodyWidth * sheenProgress
-                    val sheenPath = Path().apply {
+                    val sheenPath = chestScratchPathB.apply {
+                        rewind()
                         moveTo(sx, seamY)
                         lineTo(sx + w * 0.11f, seamY)
                         lineTo(sx - w * 0.02f, bodyBottom)
@@ -1119,7 +1126,8 @@ private fun DrawScope.drawTreasureChestInRect(
                     val lidLeft = bodyLeft - w * 0.02f
                     val lidRight = bodyRight + w * 0.02f
 
-                    val domePath = Path().apply {
+                    val domePath = chestScratchPathA.apply {
+                        rewind()
                         moveTo(lidLeft, lidBottom)
                         lineTo(lidLeft + w * 0.015f, lidTop + lidHeight * 0.48f)
                         quadraticTo(cx, lidTop - lidHeight * 0.32f, lidRight - w * 0.015f, lidTop + lidHeight * 0.48f)
@@ -1172,7 +1180,8 @@ private fun DrawScope.drawTreasureChestInRect(
                         )
                         // Diagonal sheen across lid
                         val sx = lidLeft + (lidRight - lidLeft) * sheenProgress
-                        val lidSheen = Path().apply {
+                        val lidSheen = chestScratchPathB.apply {
+                            rewind()
                             moveTo(sx + w * 0.04f, lidTop - lidHeight * 0.2f)
                             lineTo(sx + w * 0.15f, lidTop - lidHeight * 0.2f)
                             lineTo(sx + w * 0.02f, lidBottom)
@@ -1197,7 +1206,8 @@ private fun DrawScope.drawTreasureChestInRect(
                 val claspW = w * 0.19f
                 val claspH = h * 0.20f
                 val claspTop = seamY - claspH * 0.30f
-                val claspPath = Path().apply {
+                val claspPath = chestScratchPathA.apply {
+                    rewind()
                     addRoundRect(
                         androidx.compose.ui.geometry.RoundRect(
                             left = cx - claspW * 0.5f,
@@ -1230,7 +1240,8 @@ private fun DrawScope.drawTreasureChestInRect(
                         radius = w * 0.028f,
                         center = Offset(cx, claspCenterY - h * 0.015f)
                     )
-                    val keyholeSlot = Path().apply {
+                    val keyholeSlot = chestScratchPathA.apply {
+                        rewind()
                         moveTo(cx - w * 0.016f, claspCenterY - h * 0.005f)
                         lineTo(cx + w * 0.016f, claspCenterY - h * 0.005f)
                         lineTo(cx + w * 0.024f, claspCenterY + h * 0.052f)
@@ -1241,7 +1252,8 @@ private fun DrawScope.drawTreasureChestInRect(
                 } else {
                     // Chapter-colored faceted jewel emblem on clasp
                     val jr = w * 0.050f
-                    val gem = Path().apply {
+                    val gem = chestScratchPathA.apply {
+                        rewind()
                         moveTo(cx, claspCenterY - jr)
                         lineTo(cx + jr * 0.82f, claspCenterY)
                         lineTo(cx, claspCenterY + jr)
@@ -1290,6 +1302,9 @@ private fun DrawScope.drawTreasureChestInRect(
     }
 }
 
+private val chestScratchPathA = Path()
+private val chestScratchPathB = Path()
+
 private fun DrawScope.drawFourPointSparkle(
     center: Offset,
     radius: Float,
@@ -1297,7 +1312,8 @@ private fun DrawScope.drawFourPointSparkle(
 ) {
     if (radius <= 0.5f) return
     val inner = radius * 0.28f
-    val path = Path().apply {
+    val path = chestScratchPathA.apply {
+        rewind()
         moveTo(center.x, center.y - radius)
         quadraticTo(center.x + inner * 0.4f, center.y - inner * 0.4f, center.x + radius, center.y)
         quadraticTo(center.x + inner * 0.4f, center.y + inner * 0.4f, center.x, center.y + radius)

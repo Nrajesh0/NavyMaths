@@ -698,6 +698,8 @@ internal suspend fun playMascotSignatureTrick(
     onMoodChange(null)
 }
 
+private val choreographyScratchPath = Path()
+
 /**
  * Art-style-aware, mascot-specific particle bursts accompanying each signature trick.
  */
@@ -742,7 +744,8 @@ internal fun DrawScope.drawMascotTrickBurst(
                     val hr = w * 0.044f * (0.75f + bp * 0.30f)
                     drawCircle(heartCol, hr, Offset(hx - hr * 0.52f, hy))
                     drawCircle(heartCol, hr, Offset(hx + hr * 0.52f, hy))
-                    val hp = Path().apply {
+                    val hp = choreographyScratchPath.apply {
+                        reset()
                         moveTo(hx - hr * 1.40f, hy + hr * 0.28f)
                         lineTo(hx, hy + hr * 1.75f)
                         lineTo(hx + hr * 1.40f, hy + hr * 0.28f)

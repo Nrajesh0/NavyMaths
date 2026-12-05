@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -624,7 +624,7 @@ fun StatsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.TrendingUp, null, tint = trendColor, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Rounded.TrendingUp, null, tint = trendColor, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 text = "Progression",
@@ -720,8 +720,8 @@ fun StatsScreen(
                 val radarAxes = coreOps.map { op ->
                     val stat = statsMap[op.name]
                     val isTested = stat != null && stat.totalAttempts > 0
-                    val masteryFrac = if (isTested) {
-                        val accFrac = (stat!!.correctAttempts.toFloat() / stat.totalAttempts.toFloat()).coerceIn(0f, 1f)
+                    val masteryFrac = if (stat != null && stat.totalAttempts > 0) {
+                        val accFrac = (stat.correctAttempts.toFloat() / stat.totalAttempts.toFloat()).coerceIn(0f, 1f)
                         val avgMs = (stat.totalResponseMs.toFloat() / stat.totalAttempts.toFloat()).coerceAtLeast(300f)
                         val speedFrac = (1f - ((avgMs - 1500f) / 7600f)).coerceIn(0.15f, 1f)
                         (accFrac * 0.70f + speedFrac * 0.30f).coerceIn(0f, 1f)

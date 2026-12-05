@@ -23,6 +23,9 @@ import kotlin.math.sin
  * - Continuous live cyan-white boot repulsor thrusters + deployable back jet-stabilizer flaps
  * - Glowing palm repulsor emitters & expressive cyan LED visor eyes that curve into happy `^ ^` arcs on tap!
  */
+private val aeroScratchPathA = Path()
+private val aeroScratchPathB = Path()
+
 internal fun DrawScope.drawAeroArcSuitHero(
     coat: MascotCoatColors,
     mood: PipMood,
@@ -114,7 +117,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
             val dir = if (isLeft) -1f else 1f
             val pivot = Offset(cx + dir * torsoW * 0.36f, flapY)
             rotate(degrees = if (isLeft) flapSpread else -flapSpread, pivot = pivot) {
-                val flapPath = Path().apply {
+                val flapPath = aeroScratchPathA.apply {
+                    rewind()
                     moveTo(pivot.x, pivot.y)
                     lineTo(pivot.x + dir * w * 0.175f, pivot.y - h * 0.075f)
                     lineTo(pivot.x + dir * w * 0.150f, pivot.y + h * 0.055f)
@@ -168,7 +172,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
                 size = Size(jetW * 3.8f, jetH * 1.25f)
             )
             // Outer electric cyan jet cone
-            val outerJet = Path().apply {
+            val outerJet = aeroScratchPathA.apply {
+                rewind()
                 moveTo(bx - jetW, soleY - h * 0.005f)
                 quadraticTo(bx - jetW * 0.65f, soleY + jetH * 0.65f, bx, soleY + jetH)
                 quadraticTo(bx + jetW * 0.65f, soleY + jetH * 0.65f, bx + jetW, soleY - h * 0.005f)
@@ -176,7 +181,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
             }
             drawPath(outerJet, arcCyan)
             // Blazing white-hot plasma core
-            val coreJet = Path().apply {
+            val coreJet = aeroScratchPathA.apply {
+                rewind()
                 moveTo(bx - jetW * 0.52f, soleY - h * 0.005f)
                 quadraticTo(bx, soleY + jetH * 0.72f, bx + jetW * 0.52f, soleY - h * 0.005f)
                 close()
@@ -232,7 +238,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
         // =========================================================================
         // 3. SLEEK ARMORED CHEST TORSO + GLOWING CYAN ARC-REACTOR CORE!
         // =========================================================================
-        val torsoPath = Path().apply {
+        val torsoPath = aeroScratchPathA.apply {
+            rewind()
             moveTo(cx - torsoW * 0.52f, torsoTop + torsoH * 0.10f)
             quadraticTo(cx, torsoTop - h * 0.012f, cx + torsoW * 0.52f, torsoTop + torsoH * 0.10f)
             lineTo(cx + torsoW * 0.42f, torsoTop + torsoH * 0.94f)
@@ -280,7 +287,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawCircle(gunmetal, coreR * 1.08f, coreCenter)
         // Glowing triangular-circle cyan arc energy core
         drawCircle(arcCyan, coreR * 0.84f, coreCenter)
-        val arcTri = Path().apply {
+        val arcTri = aeroScratchPathA.apply {
+            rewind()
             moveTo(coreCenter.x - coreR * 0.62f, coreCenter.y - coreR * 0.38f)
             lineTo(coreCenter.x + coreR * 0.62f, coreCenter.y - coreR * 0.38f)
             lineTo(coreCenter.x, coreCenter.y + coreR * 0.68f)
@@ -361,7 +369,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawRoundRect(darkSeam, Offset(cx + headW * 0.54f - earPodW, earPodY), Size(earPodW, earPodH), CornerRadius(earPodW * 0.45f, earPodW * 0.45f), style = Stroke(seamW * 0.8f))
 
         // Main Glossy Crimson Armored Helmet Dome (sleek rounded-heroic silhouette)
-        val helmetPath = Path().apply {
+        val helmetPath = aeroScratchPathA.apply {
+            rewind()
             val left = cx - headW * 0.50f
             val right = cx + headW * 0.50f
             val top = headTop
@@ -383,7 +392,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
         )
 
         // ICONIC SCULPTED BRUSHED-GOLD FACEPLATE MASK (with signature crimson brow notch!)
-        val facePath = Path().apply {
+        val facePath = aeroScratchPathB.apply {
+            rewind()
             val fTop = headTop + headH * 0.16f
             val fBot = headTop + headH * 0.93f
             val fW = headW * 0.40f
@@ -495,7 +505,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
                     val dir = if (isLeft) -1f else 1f
                     val slitW = w * 0.112f
                     val slitH = h * 0.052f
-                    val eyePath = Path().apply {
+                    val eyePath = aeroScratchPathA.apply {
+                        rewind()
                         moveTo(center.x - dir * slitW * 0.48f, center.y + slitH * 0.10f)
                         lineTo(center.x + dir * slitW * 0.50f, center.y - slitH * 0.45f)
                         lineTo(center.x + dir * slitW * 0.44f, center.y + slitH * 0.46f)
@@ -534,13 +545,15 @@ internal fun DrawScope.drawAeroArcSuitHero(
         when {
             isHappy -> {
                 // Warm joyful beaming smile right on Aero's gold faceplate!
-                val happyArc = Path().apply {
+                val happyArc = aeroScratchPathA.apply {
+                    rewind()
                     moveTo(cx - w * 0.072f, mouthY - h * 0.008f)
                     quadraticTo(cx, mouthY + h * 0.056f, cx + w * 0.072f, mouthY - h * 0.008f)
                     close()
                 }
                 drawPath(happyArc, gunmetal)
-                val ledSmile = Path().apply {
+                val ledSmile = aeroScratchPathB.apply {
+                    rewind()
                     moveTo(cx - w * 0.058f, mouthY - h * 0.002f)
                     quadraticTo(cx, mouthY + h * 0.044f, cx + w * 0.058f, mouthY - h * 0.002f)
                     close()
@@ -554,7 +567,8 @@ internal fun DrawScope.drawAeroArcSuitHero(
             }
             else -> {
                 // Sleek confident slightly-upturned metallic faceplate smile slit
-                val ventSmile = Path().apply {
+                val ventSmile = aeroScratchPathA.apply {
+                    rewind()
                     moveTo(cx - w * 0.068f, mouthY + h * 0.002f)
                     quadraticTo(cx, mouthY + h * 0.022f, cx + w * 0.068f, mouthY + h * 0.002f)
                 }

@@ -930,7 +930,7 @@ fun VaultProfileScreen(
                                         }
                                     }
                                     Text(
-                                        text = if (lockedByMascot && exclusiveMascot != null) {
+                                        text = if (lockedByMascot) {
                                             "Unlock ${exclusiveMascot.name} first to collect this"
                                         } else item.description,
                                         style = MaterialTheme.typography.bodySmall,

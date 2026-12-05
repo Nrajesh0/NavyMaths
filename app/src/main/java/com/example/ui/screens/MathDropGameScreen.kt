@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -76,33 +77,39 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-private data class FallingBlock(
+private class FallingBlock(
     val id: Int,
     val lane: Int,
     val question: MathQuestion,
-    val yFraction: Float,
+    initialYFraction: Float,
     val speedPerSec: Float,
     val spawnedAtSec: Float,
     val isGolden: Boolean = false
-)
+) {
+    var yFraction by mutableFloatStateOf(initialYFraction)
+    var isDanger by mutableStateOf(initialYFraction > 0.64f)
+}
 
-private data class BlastParticle(
-    val xFrac: Float,
-    val yFrac: Float,
+private class BlastParticle(
+    var xFrac: Float,
+    var yFrac: Float,
     val vx: Float,
     val vy: Float,
     val color: Color,
-    val life: Float
+    var life: Float
 )
 
-private data class FloatingScoreTag(
+private class FloatingScoreTag(
     val id: Int,
     val lane: Int,
-    val yFrac: Float,
+    initialYFrac: Float,
     val text: String,
     val color: Color,
-    val life: Float
-)
+    initialLife: Float
+) {
+    var yFrac by mutableFloatStateOf(initialYFrac)
+    var life by mutableFloatStateOf(initialLife)
+}
 
 @Composable
 fun MathDropGameScreen(
@@ -139,9 +146,14 @@ fun MathDropGameScreen(
 
     var restartKey by remember { mutableIntStateOf(0) }
     val blocks = remember(restartKey) { mutableStateListOf<FallingBlock>() }
-    val particles = remember(restartKey) { mutableStateListOf<BlastParticle>() }
+    val particles = remember(restartKey) { ArrayList<BlastParticle>(32) }
+    var particleDrawTick by remember(restartKey) { mutableIntStateOf(0) }
     val popups = remember(restartKey) { mutableStateListOf<FloatingScoreTag>() }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
+
+    // Non-observable loop clock [0] = elapsedSec, [1] = freezeSeconds so 60fps ticks don't recompose the screen
+    val clockRef = remember(restartKey) { FloatArray(2) }
+    var isFrozen by remember(restartKey) { mutableStateOf(false) }
 
     var typedInput by remember(restartKey) { mutableStateOf("") }
     var lives by remember(restartKey) { mutableIntStateOf(3) }
@@ -150,8 +162,6 @@ fun MathDropGameScreen(
     var missedCount by remember(restartKey) { mutableIntStateOf(0) }
     var combo by remember(restartKey) { mutableIntStateOf(0) }
     var maxCombo by remember(restartKey) { mutableIntStateOf(0) }
-    var freezeSeconds by remember(restartKey) { mutableFloatStateOf(0f) }
-    var elapsedSec by remember(restartKey) { mutableFloatStateOf(0f) }
     var nextBlockId by remember(restartKey) { mutableIntStateOf(1) }
     var reactionNonce by remember(restartKey) { mutableIntStateOf(0) }
     var isPaused by remember(restartKey) { mutableStateOf(false) }
@@ -207,9 +217,9 @@ fun MathDropGameScreen(
                 id = nextBlockId++,
                 lane = lane,
                 question = q,
-                yFraction = -0.04f,
+                initialYFraction = -0.04f,
                 speedPerSec = baseSpeed + speedRamp + rng.nextFloat() * 0.014f,
-                spawnedAtSec = elapsedSec,
+                spawnedAtSec = clockRef[0],
                 isGolden = isGolden
             )
         )
@@ -231,17 +241,19 @@ fun MathDropGameScreen(
                 )
             )
         }
+        particleDrawTick++
     }
 
     fun triggerGameOver() {
         if (isGameOver) return
         isGameOver = true
         if (solvedCount > 0) SoundEffectEngine.playVictory() else SoundEffectEngine.playWrong()
+        val totalSec = clockRef[0].roundToInt()
         onRecordSession(
             GameMode.ARCADE_DROP,
             difficulty,
-            elapsedSec.roundToInt().coerceAtLeast(10),
-            elapsedSec.roundToInt().coerceAtLeast(5),
+            totalSec.coerceAtLeast(10),
+            totalSec.coerceAtLeast(5),
             solvedCount,
             missedCount,
             score,
@@ -251,9 +263,11 @@ fun MathDropGameScreen(
         ) { res -> summary = res }
     }
 
-    // 60fps smooth falling loop — cleanly pauses when isPaused == true!
-    LaunchedEffect(restartKey, isGameOver, isPaused) {
-        if (isGameOver || isPaused) return@LaunchedEffect
+    val isLifecycleStarted = com.example.ui.components.rememberIsLifecycleStarted()
+
+    // 60fps smooth falling loop — cleanly pauses when isPaused == true or app is backgrounded!
+    LaunchedEffect(restartKey, isGameOver, isPaused, isLifecycleStarted) {
+        if (isGameOver || isPaused || !isLifecycleStarted) return@LaunchedEffect
         if (blocks.isEmpty() && solvedCount == 0 && missedCount == 0) {
             SoundEffectEngine.playSprintStart()
             generator.resetHistory()
@@ -262,7 +276,7 @@ fun MathDropGameScreen(
         var lastNanos = 0L
         var spawnAccumulator = 0f
 
-        while (!isGameOver && !isPaused) {
+        while (!isGameOver && !isPaused && isLifecycleStarted) {
             withFrameNanos { frameNanos ->
                 if (lastNanos == 0L) {
                     lastNanos = frameNanos
@@ -270,39 +284,45 @@ fun MathDropGameScreen(
                 }
                 val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = frameNanos
-                elapsedSec += dt
+                clockRef[0] += dt
 
-                if (freezeSeconds > 0f) {
-                    freezeSeconds = (freezeSeconds - dt).coerceAtLeast(0f)
-                }
-
-                // Update shatter particles
-                for (i in particles.lastIndex downTo 0) {
-                    val p = particles[i]
-                    val nextLife = p.life - dt * 2.0f
-                    if (nextLife <= 0f) {
-                        particles.removeAt(i)
-                    } else {
-                        particles[i] = p.copy(
-                            xFrac = p.xFrac + p.vx * dt,
-                            yFrac = p.yFrac + p.vy * dt,
-                            life = nextLife
-                        )
+                if (clockRef[1] > 0f) {
+                    val nextFreeze = (clockRef[1] - dt).coerceAtLeast(0f)
+                    clockRef[1] = nextFreeze
+                    if (nextFreeze <= 0f && isFrozen) {
+                        isFrozen = false
                     }
                 }
 
-                // Update floating +pts tags
+                // Update shatter particles in-place (zero object allocations per frame)
+                if (particles.isNotEmpty()) {
+                    for (i in particles.lastIndex downTo 0) {
+                        val p = particles[i]
+                        val nextLife = p.life - dt * 2.0f
+                        if (nextLife <= 0f) {
+                            particles.removeAt(i)
+                        } else {
+                            p.xFrac += p.vx * dt
+                            p.yFrac += p.vy * dt
+                            p.life = nextLife
+                        }
+                    }
+                    particleDrawTick++
+                }
+
+                // Update floating +pts tags in-place (read only inside graphicsLayer)
                 for (i in popups.lastIndex downTo 0) {
                     val tag = popups[i]
                     val nextLife = tag.life - dt * 1.45f
                     if (nextLife <= 0f) {
                         popups.removeAt(i)
                     } else {
-                        popups[i] = tag.copy(yFrac = tag.yFrac - dt * 0.14f, life = nextLife)
+                        tag.yFrac -= dt * 0.14f
+                        tag.life = nextLife
                     }
                 }
 
-                val speedFactor = if (freezeSeconds > 0f) 0.12f else 1f
+                val speedFactor = if (clockRef[1] > 0f) 0.12f else 1f
                 var hitFloor = false
                 for (i in blocks.lastIndex downTo 0) {
                     val b = blocks[i]
@@ -312,7 +332,7 @@ fun MathDropGameScreen(
                         emitExplosion(b.lane, 0.89f, palette.coral)
                         SoundEffectEngine.playHeartLost()
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val fallMs = ((elapsedSec - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
+                        val fallMs = ((clockRef[0] - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
                         attempts.add(OperationAttemptRecord(b.question.operation, false, fallMs))
                         missedCount++
                         combo = 0
@@ -321,7 +341,10 @@ fun MathDropGameScreen(
                         bannerText = "${b.question.expression} = ${b.question.correctAnswer} · Lost a heart!"
                         hitFloor = true
                     } else {
-                        blocks[i] = b.copy(yFraction = nextY)
+                        b.yFraction = nextY
+                        if (!b.isDanger && nextY > 0.64f) {
+                            b.isDanger = true
+                        }
                     }
                 }
 
@@ -331,7 +354,7 @@ fun MathDropGameScreen(
                 }
 
                 val spawnInterval = (2.75f - (solvedCount * 0.045f)).coerceAtLeast(1.15f)
-                spawnAccumulator += dt * (if (freezeSeconds > 0f) 0.3f else 1f)
+                spawnAccumulator += dt * (if (clockRef[1] > 0f) 0.3f else 1f)
                 if (blocks.isEmpty() || (spawnAccumulator >= spawnInterval && blocks.size < 5)) {
                     spawnAccumulator = 0f
                     spawnBlock()
@@ -353,7 +376,7 @@ fun MathDropGameScreen(
             val blasted = blocks.removeAt(matchIndex)
             val blastColor = if (blasted.isGolden) palette.amber else palette.success
             emitExplosion(blasted.lane, blasted.yFraction, blastColor)
-            val responseMs = ((elapsedSec - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
+            val responseMs = ((clockRef[0] - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
             attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
             solvedCount++
             combo++
@@ -372,15 +395,16 @@ fun MathDropGameScreen(
                 FloatingScoreTag(
                     id = nextBlockId++,
                     lane = blasted.lane,
-                    yFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
+                    initialYFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
                     text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
                     color = if (blasted.isGolden) palette.amberDeep else palette.successDeep,
-                    life = 1f
+                    initialLife = 1f
                 )
             )
 
             if (blasted.isGolden) {
-                freezeSeconds = 3.2f
+                clockRef[1] = 3.2f
+                isFrozen = true
                 SoundEffectEngine.playBlockBlast(isGolden = true)
                 bannerText = "Golden Blast! +$pts · Time Frozen!"
             } else {
@@ -416,7 +440,7 @@ fun MathDropGameScreen(
 
     val mascotMood = when {
         lives <= 1 -> PipMood.OOPS
-        freezeSeconds > 0f || combo >= 5 -> PipMood.FEVER
+        isFrozen || combo >= 5 -> PipMood.FEVER
         combo >= 1 -> PipMood.CHEER
         else -> PipMood.FOCUSED
     }
@@ -483,8 +507,8 @@ fun MathDropGameScreen(
                 shape = RoundedCornerShape(24.dp),
                 color = arenaBg,
                 border = BorderStroke(
-                    width = if (freezeSeconds > 0f) 2.dp else 1.2.dp,
-                    color = if (freezeSeconds > 0f) palette.sky else palette.border
+                    width = if (isFrozen) 2.dp else 1.2.dp,
+                    color = if (isFrozen) palette.sky else palette.border
                 )
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -493,12 +517,15 @@ fun MathDropGameScreen(
                     val laneW = fieldW / 3f
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
+                        // Subscribe Canvas draw phase to particle updates only when particles exist
+                        val tick = particleDrawTick
+                        if (tick < 0) return@Canvas
                         val w = size.width
                         val h = size.height
                         drawLine(laneDividerColor, Offset(w / 3f, 0f), Offset(w / 3f, h * 0.89f), 1.5f)
                         drawLine(laneDividerColor, Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h * 0.89f), 1.5f)
 
-                        if (freezeSeconds > 0f) {
+                        if (isFrozen) {
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     listOf(palette.sky.copy(alpha = if (palette.isDark) 0.18f else 0.14f), Color.Transparent)
@@ -522,7 +549,8 @@ fun MathDropGameScreen(
                             strokeWidth = 4.5f
                         )
 
-                        particles.forEach { p ->
+                        for (i in 0 until particles.size) {
+                            val p = particles[i]
                             drawCircle(
                                 color = p.color.copy(alpha = p.life.coerceIn(0f, 1f)),
                                 radius = (7.5f * p.life).coerceAtLeast(2f) * density,
@@ -531,88 +559,94 @@ fun MathDropGameScreen(
                         }
                     }
 
-                    // Falling Equation Tiles (GPU-translated for 60–120fps zero-relayout smoothness)
+                    // Falling Equation Tiles (keyed + GPU-translated so yFraction is only read inside graphicsLayer!)
                     blocks.forEach { block ->
-                        val isDanger = block.yFraction > 0.64f
-                        val tileBg = when {
-                            block.isGolden -> palette.amber
-                            isDanger -> palette.coral
-                            palette.isDark -> palette.subtleSurface
-                            else -> MaterialTheme.colorScheme.surface
-                        }
-                        val tileBorder = when {
-                            block.isGolden -> palette.amberLip
-                            isDanger -> palette.coralLip
-                            else -> palette.emerald.copy(alpha = if (palette.isDark) 0.65f else 0.55f)
-                        }
-                        val tileTextCol = when {
-                            block.isGolden -> palette.onAmber
-                            isDanger -> palette.onCoral
-                            else -> MaterialTheme.colorScheme.onSurface
-                        }
-                        val yOffset = (fieldH - 58.dp) * block.yFraction.coerceIn(-0.04f, 0.91f)
-                        val xOffset = laneW * block.lane + 6.dp
+                        key(block.id) {
+                            val isDanger = block.isDanger
+                            val tileBg = when {
+                                block.isGolden -> palette.amber
+                                isDanger -> palette.coral
+                                palette.isDark -> palette.subtleSurface
+                                else -> MaterialTheme.colorScheme.surface
+                            }
+                            val tileBorder = when {
+                                block.isGolden -> palette.amberLip
+                                isDanger -> palette.coralLip
+                                else -> palette.emerald.copy(alpha = if (palette.isDark) 0.65f else 0.55f)
+                            }
+                            val tileTextCol = when {
+                                block.isGolden -> palette.onAmber
+                                isDanger -> palette.onCoral
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
+                            val xOffset = laneW * block.lane + 6.dp
+                            val travelRange = fieldH - 58.dp
 
-                        Surface(
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    translationX = xOffset.toPx()
-                                    translationY = yOffset.toPx()
+                            Surface(
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        val yOffset = travelRange * block.yFraction.coerceIn(-0.04f, 0.91f)
+                                        translationX = xOffset.toPx()
+                                        translationY = yOffset.toPx()
+                                    }
+                                    .width(laneW - 12.dp)
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = tileBg,
+                                border = BorderStroke(1.5.dp, tileBorder),
+                                shadowElevation = if (palette.isDark) 4.dp else 2.dp
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                    Text(
+                                        text = block.question.expression,
+                                        color = tileTextCol,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = when {
+                                                block.question.expression.length > 9 -> 12.5.sp
+                                                block.question.expression.length > 7 -> 14.sp
+                                                else -> 16.sp
+                                            }
+                                        ),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1
+                                    )
                                 }
-                                .width(laneW - 12.dp)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = tileBg,
-                            border = BorderStroke(1.5.dp, tileBorder),
-                            shadowElevation = if (palette.isDark) 4.dp else 2.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                            }
+                        }
+                    }
+
+                    // Floating "+pts" Popups (keyed + deferred into graphicsLayer so animation skips composition/layout)
+                    popups.forEach { tag ->
+                        key(tag.id) {
+                            val xOff = laneW * tag.lane + 4.dp
+                            val popupTravel = fieldH - 40.dp
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer {
+                                        val yOff = popupTravel * tag.yFrac.coerceIn(0.04f, 0.85f)
+                                        translationX = xOff.toPx()
+                                        translationY = yOff.toPx()
+                                        alpha = tag.life.coerceIn(0f, 1f)
+                                    }
+                                    .width(laneW - 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
-                                    text = block.question.expression,
-                                    color = tileTextCol,
-                                    style = MaterialTheme.typography.titleMedium.copy(
+                                    text = tag.text,
+                                    color = tag.color,
+                                    style = MaterialTheme.typography.labelLarge.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = when {
-                                            block.question.expression.length > 9 -> 12.5.sp
-                                            block.question.expression.length > 7 -> 14.sp
-                                            else -> 16.sp
-                                        }
-                                    ),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 )
                             }
                         }
                     }
 
-                    // Floating "+pts" Popups!
-                    popups.forEach { tag ->
-                        val yOff = (fieldH - 40.dp) * tag.yFrac.coerceIn(0.04f, 0.85f)
-                        val xOff = laneW * tag.lane + 4.dp
-                        Box(
-                            modifier = Modifier
-                                .graphicsLayer {
-                                    translationX = xOff.toPx()
-                                    translationY = yOff.toPx()
-                                    alpha = tag.life.coerceIn(0f, 1f)
-                                }
-                                .width(laneW - 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tag.text,
-                                color = tag.color,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            )
-                        }
-                    }
-
                     // Freeze Banner Pill if active
-                    if (freezeSeconds > 0f) {
+                    if (isFrozen) {
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)

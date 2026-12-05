@@ -329,6 +329,8 @@ fun UnlockCelebrationOverlay(
     }
 }
 
+private val studioRevealScratchPath = Path()
+
 /**
  * Clean, sleek vertical museum spotlight + soft expanding glass diamond reticle for non-mascot items.
  */
@@ -341,7 +343,8 @@ private fun DrawScope.drawStudioShowcaseReveal(
     pulse: Float
 ) {
     // Soft vertical studio spotlight cone
-    val cone = Path().apply {
+    val cone = studioRevealScratchPath.apply {
+        reset()
         moveTo(cx - 56.dp.toPx(), 0f)
         lineTo(cx + 56.dp.toPx(), 0f)
         lineTo(cx + 210.dp.toPx(), cy + 140.dp.toPx())
@@ -376,7 +379,8 @@ private fun DrawScope.drawStudioShowcaseReveal(
     // Sleek expanding diamond glass reticle
     if (wave < 0.98f) {
         val r = 46.dp.toPx() + 185.dp.toPx() * wave
-        val diamond = Path().apply {
+        val diamond = studioRevealScratchPath.apply {
+            reset()
             moveTo(cx, cy - r)
             lineTo(cx + r, cy)
             lineTo(cx, cy + r)

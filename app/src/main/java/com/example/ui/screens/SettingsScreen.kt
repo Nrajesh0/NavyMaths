@@ -7,13 +7,6 @@ import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,41 +32,43 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -98,8 +93,8 @@ import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
 import com.example.notifications.DailyReminderScheduler
 import com.example.ui.components.ChunkyButton
-import com.example.ui.components.CleanCard
-import com.example.ui.components.SegmentedControl
+import com.example.ui.components.MascotAvatar2D
+import com.example.ui.components.PipMood
 import com.example.ui.theme.AccentColorPreset
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
@@ -107,6 +102,15 @@ import com.example.ui.theme.NunitoFontFamily
 import com.example.ui.theme.SurfaceThemePreset
 import kotlin.math.roundToInt
 
+private enum class SettingsSheet {
+    SURFACE_THEME,
+    ACCENT_COLOR,
+    SOUND_AND_VOICES,
+    DAILY_GOAL,
+    REDEEM_CODE
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     profile: UserProfileEntity,
@@ -132,12 +136,17 @@ fun SettingsScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val activeSurface = SurfaceThemePreset.fromId(profile.surfaceThemeId, fallbackDark = profile.darkThemeEnabled)
     val activeAccent = AccentColorPreset.fromId(profile.accentColorId)
+    val activePack = SoundPackPreset.fromId(profile.soundPackId)
+    val activeMascot = remember(profile.equippedMascotId) {
+        GameCatalog.getMascotById(profile.equippedMascotId)
+    }
 
-    var surfaceExpanded by remember { mutableStateOf(false) }
-    var accentExpanded by remember { mutableStateOf(false) }
-    var sfxExpanded by remember { mutableStateOf(false) }
+    var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var showPrivacyPage by remember { mutableStateOf(false) }
     var codeDraft by remember { mutableStateOf("") }
     var reminderNotice by remember { mutableStateOf<String?>(null) }
+    var sfxVolDraft by remember(profile.sfxVolume) { mutableStateOf(profile.sfxVolume) }
+    var previewIndex by remember { mutableIntStateOf(0) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -145,32 +154,29 @@ fun SettingsScreen(
         if (granted) {
             DailyReminderScheduler.scheduleDailyReminder(context, profile.reminderHour, profile.reminderMinute)
             onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
-            reminderNotice = "Daily reminder scheduled for ${DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)}"
+            reminderNotice = null
         } else {
             DailyReminderScheduler.cancelDailyReminder(context)
             onUpdateReminderSettings(false, profile.reminderHour, profile.reminderMinute)
-            reminderNotice = "Notification permission denied — enable in Android Settings anytime."
+            reminderNotice = "Notification permission denied — enable in Android Settings."
         }
     }
 
-    val lightPresets = SurfaceThemePreset.entries.filter { !it.isDark }
-    val darkPresets = SurfaceThemePreset.entries.filter { it.isDark }
+    val openReminderTimePicker = {
+        SoundEffectEngine.playTap()
+        TimePickerDialog(
+            context,
+            { _, pickedHour, pickedMinute ->
+                DailyReminderScheduler.scheduleDailyReminder(context, pickedHour, pickedMinute)
+                onUpdateReminderSettings(true, pickedHour, pickedMinute)
+            },
+            profile.reminderHour,
+            profile.reminderMinute,
+            DateFormat.is24HourFormat(context)
+        ).show()
+    }
 
-    val surfaceChevronAngle by animateFloatAsState(
-        targetValue = if (surfaceExpanded) 180f else 0f,
-        animationSpec = tween(220),
-        label = "surface_chevron"
-    )
-    val accentChevronAngle by animateFloatAsState(
-        targetValue = if (accentExpanded) 180f else 0f,
-        animationSpec = tween(220),
-        label = "accent_chevron"
-    )
-    val sfxChevronAngle by animateFloatAsState(
-        targetValue = if (sfxExpanded) 180f else 0f,
-        animationSpec = tween(220),
-        label = "sfx_chevron"
-    )
+    val dividerColor = palette.border.copy(alpha = 0.45f)
 
     Box(
         modifier = modifier
@@ -185,11 +191,11 @@ fun SettingsScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Crisp Settings Top Bar
+            // Clean Unboxed Top Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -208,858 +214,129 @@ fun SettingsScreen(
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                Column {
-                    Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Themes, audio & reminders",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = NunitoFontFamily,
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             }
 
+            // Borderless Editorial List (Zero boxes, zero pills, crisp readable typography)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 32.dp)
             ) {
-                // 1. APPEARANCE GROUP (Collapsible Surface Theme + Collapsible Accent Color)
+                // ------------------------------------------------------------
+                // 1. APPEARANCE & AUDIO
+                // ------------------------------------------------------------
                 item {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(start = 2.dp)
-                    )
+                    SettingsSectionHeading("APPEARANCE & AUDIO")
                 }
 
                 item {
-                    CleanCard(contentPadding = PaddingValues(0.dp)) {
-                        // Collapsible Surface Theme Accordion Header
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    SoundEffectEngine.playTap()
-                                    surfaceExpanded = !surfaceExpanded
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("toggle_surface_theme_section"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(palette.subtleSurface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Palette,
-                                        contentDescription = null,
-                                        tint = palette.emerald,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Surface Theme",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Light & dark study palettes",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                    SettingsValueRow(
+                        icon = Icons.Rounded.Palette,
+                        title = "Surface Theme",
+                        value = activeSurface.label,
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            activeSheet = SettingsSheet.SURFACE_THEME
+                        },
+                        testTag = "toggle_surface_theme_section"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = activeSurface.background,
-                                    border = BorderStroke(1.dp, activeSurface.border)
-                                ) {
-                                    Text(
-                                        text = activeSurface.label,
-                                        color = activeSurface.onBackground,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = if (surfaceExpanded) "Collapse" else "Expand",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .rotate(surfaceChevronAngle)
-                                )
-                            }
-                        }
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.ColorLens,
+                        title = "Accent Color",
+                        value = activeAccent.label.substringBefore(" "),
+                        leadingValueDotColor = palette.emerald,
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            activeSheet = SettingsSheet.ACCENT_COLOR
+                        },
+                        testTag = "toggle_accent_color_section"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
 
-                        AnimatedVisibility(
-                            visible = surfaceExpanded,
-                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Rounded.LightMode, null, tint = palette.amber, modifier = Modifier.size(14.dp))
-                                    Text(
-                                        text = "LIGHT STUDY PALETTES",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.8.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    lightPresets.forEach { preset ->
-                                        SurfaceThemeTile(
-                                            preset = preset,
-                                            selected = activeSurface == preset,
-                                            accentColor = palette.emerald,
-                                            onClick = {
-                                                SoundEffectEngine.playTap()
-                                                onSelectSurfaceTheme(preset.id)
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(14.dp))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Rounded.DarkMode, null, tint = palette.sky, modifier = Modifier.size(14.dp))
-                                    Text(
-                                        text = "DARK FOCUS PALETTES",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.8.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    darkPresets.chunked(2).forEach { pair ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            pair.forEach { preset ->
-                                                SurfaceThemeTile(
-                                                    preset = preset,
-                                                    selected = activeSurface == preset,
-                                                    accentColor = palette.emerald,
-                                                    onClick = {
-                                                        SoundEffectEngine.playTap()
-                                                        onSelectSurfaceTheme(preset.id)
-                                                    },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-
-                        // Collapsible Accent Color Accordion Header
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    SoundEffectEngine.playTap()
-                                    accentExpanded = !accentExpanded
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("toggle_accent_color_section"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(palette.emeraldSoft),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ColorLens,
-                                        contentDescription = null,
-                                        tint = palette.emerald,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Accent Color",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Buttons & tabs (game green/red stay clear)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = palette.emeraldSoft
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.emerald)
-                                        )
-                                        Text(
-                                            text = activeAccent.label.substringBefore(" "),
-                                            color = palette.emeraldDeep,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                    }
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = if (accentExpanded) "Collapse" else "Expand",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .rotate(accentChevronAngle)
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = accentExpanded,
-                            enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                AccentColorPreset.entries.chunked(3).forEach { rowPresets ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        rowPresets.forEach { preset ->
-                                            val isSelected = activeAccent == preset
-                                            val swatchColor = if (palette.isDark) preset.darkPrimary else preset.lightPrimary
-                                            val textCol = if (palette.isDark) preset.darkTextOnSoft else preset.lightTextOnSoft
-                                            val softBg = if (palette.isDark) preset.darkSoft else preset.lightSoft
-
-                                            Surface(
-                                                onClick = {
-                                                    SoundEffectEngine.playTap()
-                                                    onSelectAccentColor(preset.id)
-                                                },
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .testTag("accent_${preset.id}"),
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = if (isSelected) softBg else palette.subtleSurface,
-                                                border = BorderStroke(
-                                                    width = if (isSelected) 1.8.dp else 1.dp,
-                                                    color = if (isSelected) swatchColor else palette.border
-                                                )
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(20.dp)
-                                                            .clip(CircleShape)
-                                                            .background(swatchColor),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        if (isSelected) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Check,
-                                                                contentDescription = "Selected",
-                                                                tint = if (palette.isDark) preset.onDarkPrimary else preset.onLightPrimary,
-                                                                modifier = Modifier.size(13.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = preset.label.substringBefore(" "),
-                                                        style = MaterialTheme.typography.labelMedium.copy(
-                                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
-                                                        ),
-                                                        color = if (isSelected) textCol else MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                item {
+                    val audioSummary = if (profile.soundEnabled) {
+                        "${activePack.label} · ${(sfxVolDraft * 100f).roundToInt()}%"
+                    } else {
+                        "Muted"
                     }
+                    SettingsValueRow(
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        title = "Sound & Voices",
+                        value = audioSummary,
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            activeSheet = SettingsSheet.SOUND_AND_VOICES
+                        },
+                        testTag = "toggle_sfx_section"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
                 }
 
-                // 2. SOUND EFFECTS (Collapsible & Compact — Focus-First, No Distracting Music)
                 item {
-                    Text(
-                        text = "Sound Effects",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Vibration,
+                        title = "Haptic Feedback",
+                        checked = profile.hapticsEnabled,
+                        onCheckedChange = onToggleHaptics,
+                        testTag = "setting_haptics"
                     )
                 }
 
+                // ------------------------------------------------------------
+                // 2. PRACTICE
+                // ------------------------------------------------------------
                 item {
-                    val activePack = SoundPackPreset.fromId(profile.soundPackId)
-                    val activeMascot = remember(profile.equippedMascotId) {
-                        GameCatalog.getMascotById(profile.equippedMascotId)
-                    }
-                    var sfxVolDraft by remember(profile.sfxVolume) { mutableStateOf(profile.sfxVolume) }
-                    var previewIndex by remember { mutableStateOf(0) }
-
-                    CleanCard(contentPadding = PaddingValues(0.dp)) {
-                        // Collapsible Sound Effects Header
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    SoundEffectEngine.playTap()
-                                    sfxExpanded = !sfxExpanded
-                                }
-                                .padding(horizontal = 16.dp, vertical = 13.dp)
-                                .testTag("toggle_sfx_section"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (profile.soundEnabled) palette.skySoft else palette.subtleSurface),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = null,
-                                        tint = if (profile.soundEnabled) palette.sky else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "Sound Effects & Voices",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = if (profile.soundEnabled) {
-                                            val voiceText = if (profile.mascotVoicesEnabled) "${activeMascot.name} voice" else "Voices off"
-                                            "${activePack.label} · ${(sfxVolDraft * 100f).roundToInt()}% · $voiceText"
-                                        } else {
-                                            "Sound cues & mascot voices muted"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (profile.soundEnabled) palette.skySoft else palette.subtleSurface,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (profile.soundEnabled) palette.sky.copy(alpha = 0.4f) else palette.border
-                                    )
-                                ) {
-                                    Text(
-                                        text = if (profile.soundEnabled) activePack.label else "Off",
-                                        color = if (profile.soundEnabled) palette.skyDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = if (sfxExpanded) "Collapse" else "Expand",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .rotate(sfxChevronAngle)
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = sfxExpanded,
-                            enter = expandVertically(tween(200)) + fadeIn(tween(160)),
-                            exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Compact Enable Toggle
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "Enable Sound Effects",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Switch(
-                                        checked = profile.soundEnabled,
-                                        onCheckedChange = onToggleSound,
-                                        modifier = Modifier.testTag("setting_sound")
-                                    )
-                                }
-
-                                if (profile.soundEnabled) {
-                                    // Compact SFX Volume Row
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Text(
-                                            text = "Volume",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Slider(
-                                            value = sfxVolDraft,
-                                            onValueChange = {
-                                                sfxVolDraft = it
-                                                SoundEffectEngine.sfxVolume = it
-                                            },
-                                            onValueChangeFinished = {
-                                                onUpdateSfxVolume(sfxVolDraft)
-                                                SoundEffectEngine.playCorrect(3)
-                                            },
-                                            valueRange = 0.1f..1f,
-                                            colors = SliderDefaults.colors(
-                                                thumbColor = palette.sky,
-                                                activeTrackColor = palette.sky,
-                                                inactiveTrackColor = palette.border
-                                            ),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(30.dp)
-                                                .testTag("setting_sfx_volume")
-                                        )
-                                        Text(
-                                            text = "${(sfxVolDraft * 100f).roundToInt()}%",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.ExtraBold
-                                            ),
-                                            color = palette.skyDeep
-                                        )
-                                    }
-
-                                    // Compact Sound Pack Header
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.GraphicEq,
-                                                contentDescription = null,
-                                                tint = palette.sky,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Text(
-                                                text = "SOUND STYLE",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    letterSpacing = 0.8.sp
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        Text(
-                                            text = activePack.subtitle,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            color = palette.skyDeep,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // 5 Distinctive App-Wide Sound Pack Chips (3 + 2 compact rows)
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        SoundPackPreset.entries.chunked(3).forEach { rowPacks ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                rowPacks.forEach { preset ->
-                                                    val selected = activePack == preset
-                                                    Surface(
-                                                        onClick = { onSelectSoundPack(preset.id) },
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        color = if (selected) palette.skySoft else palette.subtleSurface,
-                                                        border = BorderStroke(
-                                                            width = if (selected) 1.5.dp else 1.dp,
-                                                            color = if (selected) palette.sky else palette.border
-                                                        ),
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .testTag("sound_pack_${preset.id}")
-                                                    ) {
-                                                        Text(
-                                                            text = preset.label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                                fontSize = 11.5.sp
-                                                            ),
-                                                            color = if (selected) palette.skyDeep else MaterialTheme.colorScheme.onSurface,
-                                                            textAlign = TextAlign.Center,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
-
-                                    // Compact Mascot Voices Toggle Row
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Mascot Signature Voices",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Expressive cheers for ${activeMascot.name} & friends",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Switch(
-                                            checked = profile.mascotVoicesEnabled,
-                                            onCheckedChange = onToggleMascotVoices,
-                                            modifier = Modifier.testTag("setting_mascot_voices")
-                                        )
-                                    }
-
-                                    // Compact Preview Strip
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Surface(
-                                            onClick = {
-                                                previewIndex++
-                                                SoundEffectEngine.playMascotJoy(
-                                                    variant = previewIndex,
-                                                    mascotId = profile.equippedMascotId
-                                                )
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = palette.indigoSoft,
-                                            border = BorderStroke(1.dp, palette.indigo.copy(alpha = 0.35f)),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("setting_preview_mascot_voice")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.PlayArrow,
-                                                    contentDescription = null,
-                                                    tint = palette.indigo,
-                                                    modifier = Modifier.size(15.dp)
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Hear ${activeMascot.name}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = palette.indigoDeep,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-
-                                        Surface(
-                                            onClick = {
-                                                SoundEffectEngine.playMascotUnlockFanfare(profile.equippedMascotId)
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = palette.amberSoft,
-                                            border = BorderStroke(1.dp, palette.amber.copy(alpha = 0.4f)),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("setting_preview_fanfare")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.AutoAwesome,
-                                                    contentDescription = null,
-                                                    tint = palette.amberDeep,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(
-                                                    text = "Test Fanfare",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = palette.amberDeep,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(18.dp))
+                    SettingsSectionHeading("PRACTICE")
                 }
 
-                // 2B. GAMEPLAY & TACTILE PREFERENCES
                 item {
-                    Text(
-                        text = "Gameplay & Feel",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                    val goalMinutes = if (profile.dailyGoalMinutes in listOf(5, 10, 15, 25)) profile.dailyGoalMinutes else 10
+                    SettingsValueRow(
+                        icon = Icons.Rounded.LocalFireDepartment,
+                        title = "Daily Goal",
+                        value = "${goalMinutes} min · ${GameCatalog.dailyGoalSolvedTarget(goalMinutes)} / day",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            activeSheet = SettingsSheet.DAILY_GOAL
+                        },
+                        testTag = "toggle_daily_goal_section"
                     )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
                 }
 
                 item {
-                    CleanCard(contentPadding = PaddingValues(0.dp)) {
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.AutoMode,
-                            title = "Auto-Submit Answers",
-                            subtitle = "Advance when digits match",
-                            checked = profile.autoSubmitEnabled,
-                            onCheckedChange = onToggleAutoSubmit,
-                            testTag = "setting_auto_submit"
-                        )
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.Vibration,
-                            title = "Haptic Feedback",
-                            subtitle = "Tactile keypad taps",
-                            checked = profile.hapticsEnabled,
-                            onCheckedChange = onToggleHaptics,
-                            testTag = "setting_haptics"
-                        )
-                    }
-                }
-
-                // 2B. DAILY GOAL, REMINDERS & GUIDED TOUR
-                item {
-                    Text(
-                        text = "Daily Habit & Reminders",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-                    )
-                }
-
-                item {
-                    val goalOptions = listOf(5, 10, 15, 25)
-                    val timePresets = listOf(
-                        Triple("7:30 AM", 7, 30),
-                        Triple("5:00 PM", 17, 0),
-                        Triple("8:00 PM", 20, 0)
-                    )
-
-                    CleanCard(contentPadding = PaddingValues(0.dp)) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocalFireDepartment,
-                                        contentDescription = null,
-                                        tint = palette.amber,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "Daily Speed Goal",
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${GameCatalog.dailyGoalSolvedTarget(profile.dailyGoalMinutes)} problems / day",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            SegmentedControl(
-                                options = goalOptions,
-                                selected = if (profile.dailyGoalMinutes in goalOptions) profile.dailyGoalMinutes else 10,
-                                labelFor = { "${it}m" },
-                                tagFor = { "setting_goal_$it" },
-                                onSelect = { mins ->
-                                    SoundEffectEngine.playTap()
-                                    onUpdateDailyGoalMinutes(mins)
-                                }
-                            )
-                        }
-
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-
-                        SettingsSwitchRow(
-                            icon = Icons.Rounded.NotificationsActive,
-                            title = "Daily Streak Reminder",
-                            subtitle = if (profile.reminderEnabled) {
-                                "Daily at ${DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)}"
-                            } else {
-                                "Daily streak ping"
-                            },
-                            checked = profile.reminderEnabled,
-                            onCheckedChange = { wantEnable ->
-                                SoundEffectEngine.playTap()
-                                if (wantEnable) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val granted = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (granted) {
-                                            DailyReminderScheduler.scheduleDailyReminder(
-                                                context,
-                                                profile.reminderHour,
-                                                profile.reminderMinute
-                                            )
-                                            onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
-                                            reminderNotice = null
-                                        } else {
-                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    } else {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = "Daily Reminder",
+                        actionText = if (profile.reminderEnabled) {
+                            DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)
+                        } else {
+                            null
+                        },
+                        onActionClick = openReminderTimePicker,
+                        checked = profile.reminderEnabled,
+                        onCheckedChange = { wantEnable ->
+                            SoundEffectEngine.playTap()
+                            if (wantEnable) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
                                         DailyReminderScheduler.scheduleDailyReminder(
                                             context,
                                             profile.reminderHour,
@@ -1067,259 +344,567 @@ fun SettingsScreen(
                                         )
                                         onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
                                         reminderNotice = null
+                                    } else {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
                                 } else {
-                                    DailyReminderScheduler.cancelDailyReminder(context)
-                                    onUpdateReminderSettings(false, profile.reminderHour, profile.reminderMinute)
+                                    DailyReminderScheduler.scheduleDailyReminder(
+                                        context,
+                                        profile.reminderHour,
+                                        profile.reminderMinute
+                                    )
+                                    onUpdateReminderSettings(true, profile.reminderHour, profile.reminderMinute)
                                     reminderNotice = null
                                 }
-                            },
-                            testTag = "setting_daily_reminder"
+                            } else {
+                                DailyReminderScheduler.cancelDailyReminder(context)
+                                onUpdateReminderSettings(false, profile.reminderHour, profile.reminderMinute)
+                                reminderNotice = null
+                            }
+                        },
+                        testTag = "setting_daily_reminder"
+                    )
+                    if (reminderNotice != null) {
+                        Text(
+                            text = reminderNotice!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.skyDeep,
+                            modifier = Modifier.padding(start = 34.dp, bottom = 8.dp)
                         )
-
-                        AnimatedVisibility(visible = profile.reminderEnabled) {
-                            val isCustomTime = timePresets.none {
-                                it.second == profile.reminderHour && it.third == profile.reminderMinute
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                timePresets.forEach { (label, hr, min) ->
-                                    val isSel = profile.reminderHour == hr && profile.reminderMinute == min
-                                    Surface(
-                                        onClick = {
-                                            SoundEffectEngine.playTap()
-                                            DailyReminderScheduler.scheduleDailyReminder(context, hr, min)
-                                            onUpdateReminderSettings(true, hr, min)
-                                        },
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = if (isSel) palette.emeraldSoft else palette.subtleSurface,
-                                        border = BorderStroke(
-                                            if (isSel) 1.4.dp else 1.dp,
-                                            if (isSel) palette.emerald else palette.border
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("setting_time_${hr}_$min")
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = if (isSel) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 10.sp
-                                            ),
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    onClick = {
-                                        SoundEffectEngine.playTap()
-                                        TimePickerDialog(
-                                            context,
-                                            { _, pickedHour, pickedMinute ->
-                                                DailyReminderScheduler.scheduleDailyReminder(context, pickedHour, pickedMinute)
-                                                onUpdateReminderSettings(true, pickedHour, pickedMinute)
-                                            },
-                                            profile.reminderHour,
-                                            profile.reminderMinute,
-                                            DateFormat.is24HourFormat(context)
-                                        ).show()
-                                    },
-                                    shape = RoundedCornerShape(11.dp),
-                                    color = if (isCustomTime) palette.emeraldSoft else palette.subtleSurface,
-                                    border = BorderStroke(
-                                        if (isCustomTime) 1.4.dp else 1.dp,
-                                        if (isCustomTime) palette.emerald else palette.border
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("setting_time_custom")
-                                ) {
-                                    Text(
-                                        text = if (isCustomTime) {
-                                            DailyReminderScheduler.formatTimeLabel(profile.reminderHour, profile.reminderMinute)
-                                        } else {
-                                            "Custom"
-                                        },
-                                        color = if (isCustomTime) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 10.sp
-                                        ),
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (reminderNotice != null) {
-                            Text(
-                                text = reminderNotice!!,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.skyDeep,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-                            )
-                        }
-
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    SoundEffectEngine.playTap()
-                                    onStartAppTour()
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("setting_app_tour"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = palette.sky,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "App Walkthrough",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Quick tour of all 5 tabs",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Surface(shape = RoundedCornerShape(9.dp), color = palette.skySoft) {
-                                Text(
-                                    text = "Tour",
-                                    color = palette.skyDeep,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(horizontal = 16.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    SoundEffectEngine.playTap()
-                                    onReplayGuidedTour()
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                                .testTag("setting_replay_tour"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "Redo Initial Setup",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Goal, reminder & speed check",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Surface(shape = RoundedCornerShape(9.dp), color = palette.subtleSurface) {
-                                Text(
-                                    text = "Redo",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
                     }
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
                 }
 
-                // 3. REDEEM CODE
                 item {
-                    Text(
-                        text = "Redeem Code",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.AutoMode,
+                        title = "Auto-Submit Answers",
+                        checked = profile.autoSubmitEnabled,
+                        onCheckedChange = onToggleAutoSubmit,
+                        testTag = "setting_auto_submit"
                     )
                 }
 
+                // ------------------------------------------------------------
+                // 3. APP
+                // ------------------------------------------------------------
                 item {
-                    CleanCard(contentPadding = PaddingValues(16.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.amberSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CardGiftcard,
-                                    contentDescription = null,
-                                    tint = palette.amber,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                    Spacer(Modifier.height(18.dp))
+                    SettingsSectionHeading("APP")
+                }
+
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.CardGiftcard,
+                        title = "Redeem Code",
+                        value = "",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            activeSheet = SettingsSheet.REDEEM_CODE
+                        },
+                        testTag = "toggle_redeem_section"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
+
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = "App Walkthrough",
+                        value = "",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onStartAppTour()
+                        },
+                        testTag = "setting_app_tour"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
+
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.Tune,
+                        title = "Redo Initial Setup",
+                        value = "",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onReplayGuidedTour()
+                        },
+                        testTag = "setting_replay_tour"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
+
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.VerifiedUser,
+                        title = "Privacy Policy",
+                        value = "",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            showPrivacyPage = true
+                        },
+                        testTag = "setting_privacy_policy"
+                    )
+                }
+
+                // ------------------------------------------------------------
+                // QUIET CREATOR SIGN-OFF
+                // ------------------------------------------------------------
+                item {
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Crafted with ")
+                            withStyle(SpanStyle(color = palette.coral)) {
+                                append("❤️")
                             }
-                            Column(modifier = Modifier.weight(1f)) {
+                            append(" by ")
+                            withStyle(
+                                SpanStyle(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            ) {
+                                append("Navya")
+                            }
+                            append(" · Potato v${BuildConfig.VERSION_NAME}")
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = NunitoFontFamily
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 24.dp, bottom = 8.dp)
+                            .testTag("creator_footer")
+                    )
+                }
+            }
+        }
+
+        // Clean Picker Bottom Sheets (spacious, full-size controls without cluttering main Settings)
+        if (activeSheet != null) {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { activeSheet = null },
+                sheetState = sheetState,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                when (activeSheet) {
+                    SettingsSheet.SURFACE_THEME -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Surface Theme",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = NunitoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            SurfaceThemePreset.entries.forEachIndexed { index, preset ->
+                                val isSelected = activeSurface == preset
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            SoundEffectEngine.playTap()
+                                            onSelectSurfaceTheme(preset.id)
+                                            activeSheet = null
+                                        }
+                                        .padding(vertical = 13.dp)
+                                        .testTag("surface_theme_${preset.id}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = preset.background,
+                                            border = BorderStroke(1.2.dp, preset.border),
+                                            modifier = Modifier.size(26.dp)
+                                        ) {}
+                                        Column {
+                                            Text(
+                                                text = preset.label,
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = preset.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected",
+                                            tint = palette.emerald,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                if (index < SurfaceThemePreset.entries.lastIndex) {
+                                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
+
+                    SettingsSheet.ACCENT_COLOR -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Accent Color",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = NunitoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            AccentColorPreset.entries.forEachIndexed { index, preset ->
+                                val isSelected = activeAccent == preset
+                                val swatchColor = if (palette.isDark) preset.darkPrimary else preset.lightPrimary
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            SoundEffectEngine.playTap()
+                                            onSelectAccentColor(preset.id)
+                                            activeSheet = null
+                                        }
+                                        .padding(vertical = 13.dp)
+                                        .testTag("accent_${preset.id}"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                        )
+                                        Text(
+                                            text = preset.label,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected",
+                                            tint = swatchColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                if (index < AccentColorPreset.entries.lastIndex) {
+                                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
+
+                    SettingsSheet.SOUND_AND_VOICES -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Sound & Voices",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = NunitoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(10.dp))
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
                                 Text(
-                                    text = "Bonus & Promo Codes",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    text = "Sound Effects",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Text(
-                                    text = "Enter a coin code",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                Switch(
+                                    checked = profile.soundEnabled,
+                                    onCheckedChange = onToggleSound,
+                                    modifier = Modifier.testTag("setting_sound")
                                 )
                             }
+
+                            if (profile.soundEnabled) {
+                                HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Text(
+                                        text = "Volume",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Slider(
+                                        value = sfxVolDraft,
+                                        onValueChange = {
+                                            sfxVolDraft = it
+                                            SoundEffectEngine.sfxVolume = it
+                                        },
+                                        onValueChangeFinished = {
+                                            onUpdateSfxVolume(sfxVolDraft)
+                                            SoundEffectEngine.playCorrect(3)
+                                        },
+                                        valueRange = 0.1f..1f,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = palette.emerald,
+                                            activeTrackColor = palette.emerald,
+                                            inactiveTrackColor = palette.border
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("setting_sfx_volume")
+                                    )
+                                    Text(
+                                        text = "${(sfxVolDraft * 100f).roundToInt()}%",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = "SOUND STYLE",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.1.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+
+                                SoundPackPreset.entries.forEachIndexed { index, preset ->
+                                    val selected = activePack == preset
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectSoundPack(preset.id) }
+                                            .padding(vertical = 11.dp)
+                                            .testTag("sound_pack_${preset.id}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = preset.label,
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = preset.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = "Selected",
+                                                tint = palette.emerald,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    if (index < SoundPackPreset.entries.lastIndex) {
+                                        HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                    }
+                                }
+
+                                HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Mascot Voices",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Signature cheers for ${activeMascot.name} & friends",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = profile.mascotVoicesEnabled,
+                                        onCheckedChange = onToggleMascotVoices,
+                                        modifier = Modifier.testTag("setting_mascot_voices")
+                                    )
+                                }
+
+                                HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            previewIndex = (previewIndex % 8) + 1
+                                            SoundEffectEngine.playCorrect(previewIndex)
+                                        },
+                                        modifier = Modifier.testTag("setting_preview_pack_chime")
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Chime")
+                                    }
+                                    TextButton(
+                                        onClick = { SoundEffectEngine.playChestOpen() },
+                                        modifier = Modifier.testTag("setting_preview_pack_secret")
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Secret")
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            previewIndex++
+                                            SoundEffectEngine.playMascotJoy(
+                                                variant = previewIndex,
+                                                mascotId = profile.equippedMascotId
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("setting_preview_mascot_voice")
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(activeMascot.name)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
                         }
+                    }
 
-                        Spacer(Modifier.height(12.dp))
+                    SettingsSheet.DAILY_GOAL -> {
+                        val goalOptions = listOf(5, 10, 15, 25)
+                        val selectedGoal = if (profile.dailyGoalMinutes in goalOptions) profile.dailyGoalMinutes else 10
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Daily Speed Goal",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = NunitoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            goalOptions.forEachIndexed { index, mins ->
+                                val isSel = selectedGoal == mins
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            SoundEffectEngine.playTap()
+                                            onUpdateDailyGoalMinutes(mins)
+                                            activeSheet = null
+                                        }
+                                        .padding(vertical = 14.dp)
+                                        .testTag("setting_goal_$mins"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = "$mins minutes a day",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${GameCatalog.dailyGoalSolvedTarget(mins)} problems / day",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (isSel) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "Selected",
+                                            tint = palette.emerald,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                if (index < goalOptions.lastIndex) {
+                                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
 
+                    SettingsSheet.REDEEM_CODE -> {
                         val submitCode = {
                             val trimmed = codeDraft.trim()
                             if (trimmed.isNotEmpty()) {
@@ -1327,14 +912,29 @@ fun SettingsScreen(
                                 keyboardController?.hide()
                                 onRedeemCode(trimmed)
                                 codeDraft = ""
+                                activeSheet = null
                             }
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            Text(
+                                text = "Redeem Promo Code",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = NunitoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Enter a reward or early tester code to claim coins.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             OutlinedTextField(
                                 value = codeDraft,
                                 onValueChange = { if (it.length <= 24) codeDraft = it },
@@ -1347,202 +947,399 @@ fun SettingsScreen(
                                 keyboardActions = KeyboardActions(onDone = { submitCode() }),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .fillMaxWidth()
                                     .testTag("redeem_code_input")
                             )
                             ChunkyButton(
-                                text = "Redeem",
-                                height = 52.dp,
-                                horizontalPadding = 12.dp,
+                                text = "Redeem Code",
+                                height = 50.dp,
                                 onClick = submitCode,
                                 testTag = "redeem_code_button",
-                                modifier = Modifier.width(108.dp)
+                                modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(Modifier.height(12.dp))
                         }
                     }
-                }
 
-                // 4. CREATOR SIGNATURE FOOTER AT THE VERY BOTTOM
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 18.dp, bottom = 12.dp)
-                            .testTag("creator_footer"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = buildAnnotatedString {
-                                append("Crafted with ")
-                                withStyle(SpanStyle(color = palette.coral)) {
-                                    append("❤️")
-                                }
-                                append(" by ")
-                                withStyle(
-                                    SpanStyle(
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                ) {
-                                    append("Navya")
-                                }
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "Potato v${BuildConfig.VERSION_NAME} · 100% Offline",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    null -> Unit
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SurfaceThemeTile(
-    preset: SurfaceThemePreset,
-    selected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.testTag("surface_theme_${preset.id}"),
-        shape = RoundedCornerShape(16.dp),
-        color = preset.background,
-        border = BorderStroke(
-            width = if (selected) 2.2.dp else 1.2.dp,
-            color = if (selected) accentColor else preset.border
-        )
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Surface(
-                shape = RoundedCornerShape(9.dp),
-                color = preset.surface,
-                border = BorderStroke(1.dp, preset.border),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .width(26.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(preset.onSurface.copy(alpha = 0.85f))
-                        )
-                        Box(
-                            modifier = Modifier
-                                .width(18.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(preset.onSurfaceVariant.copy(alpha = 0.65f))
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) accentColor else preset.subtleSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (selected) {
-                            val checkLuma = 0.299f * accentColor.red + 0.587f * accentColor.green + 0.114f * accentColor.blue
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Selected",
-                                tint = if (checkLuma > 0.56f) Color(0xFF0A1220) else Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(7.dp))
-            Text(
-                text = preset.label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = preset.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = preset.subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = preset.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        if (showPrivacyPage) {
+            MascotPrivacyFullScreenPage(
+                onBack = { showPrivacyPage = false },
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
 }
 
 @Composable
-private fun SettingsSwitchRow(
+private fun SettingsSectionHeading(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsValueRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String
+    value: String,
+    onClick: () -> Unit,
+    testTag: String,
+    leadingValueDotColor: Color? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .clickable(onClick = onClick)
+            .padding(vertical = 13.dp)
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.weight(1f)
         ) {
             Icon(
-                icon,
+                imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (leadingValueDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(leadingValueDotColor)
                 )
             }
+            if (value.isNotEmpty()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.size(20.dp)
+            )
         }
-        Spacer(Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTag)
-        )
     }
 }
+
+@Composable
+private fun SettingsToggleRow(
+    icon: ImageVector,
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+    actionText: String? = null,
+    onActionClick: (() -> Unit)? = null
+) {
+    val palette = LocalNumSparkPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (actionText != null && onActionClick != null) {
+                Text(
+                    text = actionText,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.emeraldDeep,
+                    modifier = Modifier
+                        .clickable(onClick = onActionClick)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                        .testTag("setting_time_custom")
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.testTag(testTag)
+            )
+        }
+    }
+}
+
+private data class EditorialPrivacySection(
+    val number: String,
+    val mascotId: String,
+    val title: String,
+    val body: String
+)
+
+private val editorialPrivacySections = listOf(
+    EditorialPrivacySection(
+        number = "01",
+        mascotId = "mascot_pip",
+        title = "On-Device Storage Only",
+        body = "All practice history, accuracy stats, daily streaks, coins, and unlocked companions live locally on your phone inside Android's internal SQLite database. Nothing is ever uploaded to external servers."
+    ),
+    EditorialPrivacySection(
+        number = "02",
+        mascotId = "mascot_kibo",
+        title = "No Accounts, Analytics, or Ads",
+        body = "Potato never asks for your name, email address, phone number, or location. There are zero third-party analytics SDKs, crash trackers, or advertising networks inside the app."
+    ),
+    EditorialPrivacySection(
+        number = "03",
+        mascotId = "mascot_bloop",
+        title = "Minimal Device Permissions",
+        body = "Only two local hardware features are used: device vibration for keypad haptics, and optional local notifications if you choose to schedule a daily practice reminder."
+    ),
+    EditorialPrivacySection(
+        number = "04",
+        mascotId = "mascot_astro",
+        title = "Complete Data Ownership",
+        body = "Because your progress lives solely on your device, you remain in full control. Clearing app storage in Android Settings or uninstalling Potato permanently erases every record."
+    ),
+    EditorialPrivacySection(
+        number = "05",
+        mascotId = "mascot_mochi",
+        title = "Independent Release & Use",
+        body = "Potato is crafted and shared as an independent, distraction-free learning tool for students and testers. It is provided as-is without formal warranties—please enjoy and use it at your own discretion."
+    )
+)
+
+@Composable
+private fun MascotPrivacyFullScreenPage(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    androidx.activity.compose.BackHandler(onBack = onBack)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .testTag("privacy_policy_page"),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 580.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            // Minimalist Unboxed Top Navigation Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        SoundEffectEngine.playTap()
+                        onBack()
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("privacy_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to Settings",
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+
+            // Open, Borderless Editorial Typography Layout (Zero Boxes)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 52.dp)
+            ) {
+                // Editorial Title & Lead Paragraph
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 26.dp)
+                    ) {
+                        Text(
+                            text = "PRIVACY POLICY",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.6.sp
+                            ),
+                            color = palette.emeraldDeep
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Your study life stays on your phone.",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 34.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Potato is built to work entirely offline. We do not run cloud servers, user accounts, or tracking scripts—everything you practice belongs strictly to you.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                lineHeight = 22.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                // 5 Borderless Editorial Sections with Unboxed Static Mascot Spot-Illustrations
+                items(editorialPrivacySections.size) { index ->
+                    val section = editorialPrivacySections[index]
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("privacy_pledge_${section.mascotId}")
+                    ) {
+                        HorizontalDivider(
+                            color = palette.border.copy(alpha = 0.45f),
+                            thickness = 0.8.dp
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 22.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            // Unboxed, static mascot spot-illustration floating directly on the page
+                            MascotAvatar2D(
+                                mascotId = section.mascotId,
+                                mood = PipMood.IDLE,
+                                size = 50.dp,
+                                animated = false,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = section.number,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = palette.emeraldDeep
+                                    )
+                                    Text(
+                                        text = section.title,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = NunitoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                }
+                                Text(
+                                    text = section.body,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        lineHeight = 21.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Quiet Editorial Sign-Off (No boxes, no loud buttons)
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        HorizontalDivider(
+                            color = palette.border.copy(alpha = 0.45f),
+                            thickness = 0.8.dp
+                        )
+                        Spacer(Modifier.height(22.dp))
+                        Text(
+                            text = "Potato v${BuildConfig.VERSION_NAME} · Crafted with care by Navya",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+

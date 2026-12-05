@@ -440,13 +440,14 @@ fun TrueFalseBlitzScreen(
                     }
                 }
 
+                val isBarLow by remember { androidx.compose.runtime.derivedStateOf { barFraction < 0.3f } }
                 LinearProgressIndicator(
                     progress = { barFraction },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(9.dp)
                         .clip(RoundedCornerShape(5.dp)),
-                    color = if (barFraction < 0.3f) palette.coral else palette.sky,
+                    color = if (isBarLow) palette.coral else palette.sky,
                     trackColor = palette.subtleSurface,
                     strokeCap = StrokeCap.Round
                 )

@@ -119,6 +119,14 @@ fun MascotAvatar2D(
         }
     }
 
+    val needsContinuousFxPhase = fxId != "fx_none" ||
+        mood == PipMood.FEVER ||
+        mood == PipMood.VICTORY ||
+        mood == PipMood.CHEER ||
+        mascotId == "mascot_pebble" ||
+        mascotId == "mascot_astro" ||
+        mascotId == "mascot_bloop"
+
     val breathState: State<Float>
     val fxPhaseState: State<Float>
     if (shouldAnimate) {
@@ -132,15 +140,21 @@ fun MascotAvatar2D(
             ),
             label = "mascot_breath"
         )
-        fxPhaseState = infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "mascot_fx"
-        )
+        fxPhaseState = if (needsContinuousFxPhase) {
+            infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = (2 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(2600, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "mascot_fx"
+            )
+        } else {
+            remember(breathState) {
+                androidx.compose.runtime.derivedStateOf { breathState.value * PI.toFloat() }
+            }
+        }
     } else {
         breathState = remember { mutableFloatStateOf(0.25f) }
         fxPhaseState = remember { mutableFloatStateOf(0.6f) }
@@ -428,7 +442,8 @@ private fun DrawScope.drawVectorMascotTrio(
                 val tailAmp = 14f + extraPose * 20f
                 val tailWag = sin(fxPhase * tailFreq) * tailAmp
                 rotate(degrees = 18f + tailWag, pivot = Offset(bodyLeft + bodyW * 0.82f, bodyTop + bodyH * 0.74f)) {
-                    val tail = Path().apply {
+                    val tail = mascotScratchPathA.apply {
+                        rewind()
                         moveTo(bodyLeft + bodyW * 0.78f, bodyTop + bodyH * 0.75f)
                         quadraticTo(
                             bodyLeft + bodyW * 1.24f, bodyTop + bodyH * 0.38f,
@@ -463,35 +478,72 @@ private fun DrawScope.drawVectorMascotTrio(
                 }
             }
             "mascot_mochi" -> {
-                // Mochi's signature floppy bunny ears flap rapidly like an Ear-Copter on tap tricks!
+                // Mochi's signature floppy bunny ears with crisp rose rim + inner blush so they never blend into pink backgrounds!
                 val earCopter = sin(fxPhase * 8.0f) * 34f * extraPose
                 val earL = sin(fxPhase) * 8f + earCopter
                 val earR = sin(fxPhase + 0.85f) * 8f + earCopter
+                val earStrokeW = (w * 0.022f).coerceAtLeast(1.4f)
+                val earOutlineCol = Color(0xFFDB2777).copy(alpha = 0.72f)
+
                 rotate(-12f - earL, pivot = Offset(cx - bodyW * 0.22f, bodyTop + h * 0.04f)) {
+                    // Outer rose shade ear rim
+                    drawRoundRect(
+                        color = coat.shade,
+                        topLeft = Offset(cx - bodyW * 0.355f, bodyTop - h * 0.28f),
+                        size = Size(w * 0.165f, h * 0.355f),
+                        cornerRadius = CornerRadius(w * 0.088f, w * 0.088f)
+                    )
+                    // Main plush ear fill
                     drawRoundRect(
                         color = coat.body,
-                        topLeft = Offset(cx - bodyW * 0.34f, bodyTop - h * 0.27f),
-                        size = Size(w * 0.145f, h * 0.34f),
-                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
+                        topLeft = Offset(cx - bodyW * 0.34f, bodyTop - h * 0.268f),
+                        size = Size(w * 0.142f, h * 0.335f),
+                        cornerRadius = CornerRadius(w * 0.078f, w * 0.078f)
                     )
+                    // Crisp contour stroke so ear edges pop against light/pink cards
                     drawRoundRect(
-                        color = coat.accent.copy(alpha = 0.45f),
-                        topLeft = Offset(cx - bodyW * 0.305f, bodyTop - h * 0.22f),
-                        size = Size(w * 0.075f, h * 0.24f),
+                        color = earOutlineCol,
+                        topLeft = Offset(cx - bodyW * 0.34f, bodyTop - h * 0.268f),
+                        size = Size(w * 0.142f, h * 0.335f),
+                        cornerRadius = CornerRadius(w * 0.078f, w * 0.078f),
+                        style = Stroke(width = earStrokeW)
+                    )
+                    // Inner sakura pink ear hollow
+                    drawRoundRect(
+                        color = coat.accent.copy(alpha = 0.58f),
+                        topLeft = Offset(cx - bodyW * 0.305f, bodyTop - h * 0.215f),
+                        size = Size(w * 0.074f, h * 0.235f),
                         cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
                     )
                 }
                 rotate(14f + earR, pivot = Offset(cx + bodyW * 0.22f, bodyTop + h * 0.04f)) {
+                    // Outer rose shade ear rim
+                    drawRoundRect(
+                        color = coat.shade,
+                        topLeft = Offset(cx + bodyW * 0.19f, bodyTop - h * 0.28f),
+                        size = Size(w * 0.165f, h * 0.355f),
+                        cornerRadius = CornerRadius(w * 0.088f, w * 0.088f)
+                    )
+                    // Main plush ear fill
                     drawRoundRect(
                         color = coat.body,
-                        topLeft = Offset(cx + bodyW * 0.195f, bodyTop - h * 0.27f),
-                        size = Size(w * 0.145f, h * 0.34f),
-                        cornerRadius = CornerRadius(w * 0.08f, w * 0.08f)
+                        topLeft = Offset(cx + bodyW * 0.198f, bodyTop - h * 0.268f),
+                        size = Size(w * 0.142f, h * 0.335f),
+                        cornerRadius = CornerRadius(w * 0.078f, w * 0.078f)
                     )
+                    // Crisp contour stroke
                     drawRoundRect(
-                        color = coat.accent.copy(alpha = 0.45f),
-                        topLeft = Offset(cx + bodyW * 0.23f, bodyTop - h * 0.22f),
-                        size = Size(w * 0.075f, h * 0.24f),
+                        color = earOutlineCol,
+                        topLeft = Offset(cx + bodyW * 0.198f, bodyTop - h * 0.268f),
+                        size = Size(w * 0.142f, h * 0.335f),
+                        cornerRadius = CornerRadius(w * 0.078f, w * 0.078f),
+                        style = Stroke(width = earStrokeW)
+                    )
+                    // Inner sakura pink ear hollow
+                    drawRoundRect(
+                        color = coat.accent.copy(alpha = 0.58f),
+                        topLeft = Offset(cx + bodyW * 0.232f, bodyTop - h * 0.215f),
+                        size = Size(w * 0.074f, h * 0.235f),
                         cornerRadius = CornerRadius(w * 0.04f, w * 0.04f)
                     )
                 }
@@ -558,6 +610,15 @@ private fun DrawScope.drawVectorMascotTrio(
             size = Size(bodyW, bodyH * 0.96f),
             cornerRadius = CornerRadius(bodyW * 0.47f, bodyH * 0.47f)
         )
+        if (mascotId == "mascot_mochi") {
+            drawRoundRect(
+                color = Color(0xFFDB2777).copy(alpha = 0.65f),
+                topLeft = Offset(bodyLeft, bodyTop),
+                size = Size(bodyW, bodyH * 0.96f),
+                cornerRadius = CornerRadius(bodyW * 0.47f, bodyH * 0.47f),
+                style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f))
+            )
+        }
 
         // Belly patch
         drawOval(
@@ -638,7 +699,8 @@ private fun DrawScope.drawVectorMascotTrio(
         if (mascotId == "mascot_mochi") {
             drawOval(Color(0xFFEC4899), Offset(cx - w * 0.022f, noseY - h * 0.012f), Size(w * 0.044f, h * 0.028f))
         } else {
-            val nose = Path().apply {
+            val nose = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - w * 0.024f, noseY - h * 0.010f)
                 lineTo(cx + w * 0.024f, noseY - h * 0.010f)
                 lineTo(cx, noseY + h * 0.016f)
@@ -661,7 +723,8 @@ private fun DrawScope.drawVectorMascotTrio(
                 drawCircle(inkColor, w * 0.028f, Offset(cx, mouthY + h * 0.014f), style = Stroke((w * 0.020f).coerceAtLeast(1.3f)))
             }
             else -> {
-                val wSmile = Path().apply {
+                val wSmile = mascotScratchPathA.apply {
+                    rewind()
                     moveTo(cx - w * 0.060f, mouthY - h * 0.004f)
                     quadraticTo(cx - w * 0.030f, mouthY + h * 0.030f, cx, mouthY + h * 0.004f)
                     quadraticTo(cx + w * 0.030f, mouthY + h * 0.030f, cx + w * 0.060f, mouthY - h * 0.004f)
@@ -860,13 +923,15 @@ private fun DrawScope.drawKiboScholarOwl(
         val beakTop = eyeY + h * 0.024f
         if (isKiboHappy) {
             // Rosy joyful open mouth behind upper beak
-            val openMouth = Path().apply {
+            val openMouth = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - w * 0.052f, beakTop + h * 0.032f)
                 quadraticTo(cx, beakTop + h * 0.112f, cx + w * 0.052f, beakTop + h * 0.032f)
                 close()
             }
             drawPath(openMouth, Color(0xFFE11D48))
-            val tongue = Path().apply {
+            val tongue = mascotScratchPathB.apply {
+                rewind()
                 moveTo(cx - w * 0.030f, beakTop + h * 0.064f)
                 quadraticTo(cx, beakTop + h * 0.095f, cx + w * 0.030f, beakTop + h * 0.064f)
                 close()
@@ -874,7 +939,8 @@ private fun DrawScope.drawKiboScholarOwl(
             drawPath(tongue, Color(0xFFFB7185))
             drawPath(openMouth, Color(0xFFB45309), style = Stroke((w * 0.015f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
             // Cheerfully lifted upper golden beak
-            val upperBeak = Path().apply {
+            val upperBeak = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx, beakTop - h * 0.008f)
                 lineTo(cx + w * 0.052f, beakTop + h * 0.034f)
                 quadraticTo(cx, beakTop + h * 0.024f, cx - w * 0.052f, beakTop + h * 0.034f)
@@ -883,7 +949,8 @@ private fun DrawScope.drawKiboScholarOwl(
             drawPath(upperBeak, Color(0xFFF59E0B))
             drawPath(upperBeak, Color(0xFFB45309), style = Stroke((w * 0.013f).coerceAtLeast(1f), join = StrokeJoin.Round))
         } else {
-            val beak = Path().apply {
+            val beak = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx, beakTop)
                 lineTo(cx + w * 0.038f, beakTop + h * 0.036f)
                 lineTo(cx, beakTop + h * 0.072f)
@@ -1129,7 +1196,8 @@ private fun DrawScope.drawLumiStarlightAxolotl(
         val torsoH = h * 0.27f * scaleH
 
         val tailSwish = sin(fxPhase * (2f + extraPose * 3.5f)) * w * (0.06f + extraPose * 0.05f)
-        val tailOuter = Path().apply {
+        val tailOuter = mascotScratchPathA.apply {
+            rewind()
             moveTo(cx + torsoW * 0.10f, torsoTop + torsoH * 0.45f)
             cubicTo(
                 cx + torsoW * 0.68f, torsoTop + torsoH * 0.25f,
@@ -1250,7 +1318,8 @@ private fun DrawScope.drawLumiStarlightAxolotl(
                 drawCircle(eyeDark, w * 0.024f, Offset(cx, smileY + h * 0.014f), style = Stroke((w * 0.018f).coerceAtLeast(1.2f)))
             }
             else -> {
-                val smilePath = Path().apply {
+                val smilePath = mascotScratchPathA.apply {
+                    rewind()
                     moveTo(cx - w * 0.058f, smileY)
                     quadraticTo(cx - w * 0.028f, smileY + h * 0.028f, cx, smileY + h * 0.004f)
                     quadraticTo(cx + w * 0.028f, smileY + h * 0.028f, cx + w * 0.058f, smileY)
@@ -1386,8 +1455,12 @@ private fun DrawScope.drawMascotFxFront(
     }
 }
 
+private val mascotScratchPathA = Path()
+private val mascotScratchPathB = Path()
+
 private fun DrawScope.drawMiniBolt(center: Offset, r: Float, color: Color) {
-    val p = Path().apply {
+    val p = mascotScratchPathA.apply {
+        rewind()
         moveTo(center.x + r * 0.2f, center.y - r)
         lineTo(center.x - r * 0.55f, center.y + r * 0.05f)
         lineTo(center.x, center.y + r * 0.05f)
@@ -1406,7 +1479,8 @@ private fun DrawScope.drawPointedEar(
     outerColor: Color,
     innerColor: Color
 ) {
-    val outer = Path().apply {
+    val outer = mascotScratchPathA.apply {
+        rewind()
         moveTo(baseLeft.x, baseLeft.y)
         quadraticTo(tip.x - (baseRight.x - baseLeft.x) * 0.12f, tip.y, tip.x, tip.y)
         quadraticTo(tip.x + (baseRight.x - baseLeft.x) * 0.18f, tip.y, baseRight.x, baseRight.y)
@@ -1416,7 +1490,8 @@ private fun DrawScope.drawPointedEar(
 
     val center = Offset((tip.x + baseLeft.x + baseRight.x) / 3f, (tip.y + baseLeft.y + baseRight.y) / 3f)
     fun lerp(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
-    val inner = Path().apply {
+    val inner = mascotScratchPathA.apply {
+        rewind()
         moveTo(lerp(center, baseLeft, 0.55f).x, lerp(center, baseLeft, 0.55f).y)
         lineTo(lerp(center, tip, 0.62f).x, lerp(center, tip, 0.62f).y)
         lineTo(lerp(center, baseRight, 0.55f).x, lerp(center, baseRight, 0.55f).y)
@@ -1426,7 +1501,8 @@ private fun DrawScope.drawPointedEar(
 }
 
 internal fun DrawScope.drawHappyArcEye(center: Offset, radius: Float, color: Color) {
-    val path = Path().apply {
+    val path = mascotScratchPathA.apply {
+        rewind()
         moveTo(center.x - radius, center.y + radius * 0.32f)
         quadraticTo(center.x, center.y - radius * 1.15f, center.x + radius, center.y + radius * 0.32f)
     }
@@ -1445,7 +1521,8 @@ internal fun DrawScope.drawBigHappySmile(
 ) {
     val halfW = width * 0.5f
     val topY = center.y - height * 0.10f
-    val smilePath = Path().apply {
+    val smilePath = mascotScratchPathA.apply {
+        rewind()
         moveTo(center.x - halfW, topY)
         quadraticTo(center.x, topY + height * 0.14f, center.x + halfW, topY)
         quadraticTo(center.x + halfW * 0.85f, topY + height * 1.05f, center.x, topY + height * 1.05f)
@@ -1453,7 +1530,8 @@ internal fun DrawScope.drawBigHappySmile(
         close()
     }
     drawPath(smilePath, Color(0xFFBE123C))
-    val tonguePath = Path().apply {
+    val tonguePath = mascotScratchPathB.apply {
+        rewind()
         moveTo(center.x - halfW * 0.54f, topY + height * 0.62f)
         quadraticTo(center.x, topY + height * 0.36f, center.x + halfW * 0.54f, topY + height * 0.62f)
         quadraticTo(center.x, topY + height * 1.04f, center.x - halfW * 0.54f, topY + height * 0.62f)
@@ -1468,7 +1546,8 @@ internal fun DrawScope.drawBigHappySmile(
 }
 
 internal fun DrawScope.drawStarSpark(center: Offset, r: Float, color: Color) {
-    val path = Path().apply {
+    val path = mascotScratchPathA.apply {
+        rewind()
         moveTo(center.x, center.y - r)
         quadraticTo(center.x, center.y, center.x + r, center.y)
         quadraticTo(center.x, center.y, center.x, center.y + r)
@@ -1496,7 +1575,8 @@ internal fun DrawScope.drawMascotHat(
             val cw = bodyW * 0.54f
             val ch = h * 0.19f
             val baseY = headTop + h * 0.04f
-            val crownPath = Path().apply {
+            val crownPath = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - cw * 0.45f, baseY)
                 lineTo(cx - cw * 0.52f, baseY - ch * 0.85f)
                 lineTo(cx - cw * 0.18f, baseY - ch * 0.42f)
@@ -1538,7 +1618,8 @@ internal fun DrawScope.drawMascotHat(
             drawCircle(Color(0xFFFFE4E6), w * 0.055f, Offset(cx, headTop - bh * 0.58f))
         }
         "hat_headphones" -> {
-            val bandPath = Path().apply {
+            val bandPath = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - bodyW * 0.50f, eyeY - h * 0.02f)
                 cubicTo(cx - bodyW * 0.52f, headTop - h * 0.14f, cx + bodyW * 0.52f, headTop - h * 0.14f, cx + bodyW * 0.50f, eyeY - h * 0.02f)
             }
@@ -1558,7 +1639,8 @@ internal fun DrawScope.drawMascotHat(
         "hat_kibo_wizard" -> {
             val brimY = headTop + h * 0.02f
             drawOval(Color(0xFF4338CA), Offset(cx - bodyW * 0.44f, brimY - h * 0.04f), Size(bodyW * 0.88f, h * 0.09f))
-            val cone = Path().apply {
+            val cone = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - bodyW * 0.28f, brimY)
                 lineTo(cx + w * 0.04f, headTop - h * 0.25f)
                 lineTo(cx + bodyW * 0.28f, brimY)
@@ -1573,7 +1655,8 @@ internal fun DrawScope.drawMascotHat(
             val crestW = bodyW * 0.72f
             val finStroke = (w * 0.015f).coerceAtLeast(1.1f)
             // Swept golden mecha V-crest above forehead
-            val vCrest = Path().apply {
+            val vCrest = mascotScratchPathA.apply {
+                rewind()
                 moveTo(cx - crestW * 0.48f, baseY - h * 0.075f)
                 lineTo(cx, baseY + h * 0.012f)
                 lineTo(cx + crestW * 0.48f, baseY - h * 0.075f)
