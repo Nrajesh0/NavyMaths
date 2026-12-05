@@ -73,6 +73,12 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
             "mascot_bloop" -> MascotCoatColors(Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFFECFEFF), Color(0xFFA3E635))
             // Lumi: Pastel Sakura Pink Axolotl + Electric Magenta Gills + Cyan Bioluminescence
             "mascot_astro" -> MascotCoatColors(Color(0xFFFFA6C9), Color(0xFFEC4899), Color(0xFFFFF0F6), Color(0xFF22D3EE))
+            // Nyx (Evil): Abyssal Obsidian-Violet Demon Cloak + Deep Void Cowl + Hellfire Crimson-Rose Glow
+            "mascot_nyx" -> MascotCoatColors(Color(0xFF230B38), Color(0xFF0B0314), Color(0xFF3B0764), Color(0xFFF43F5E))
+            // Shen (Dragon): Imperial Emerald-Jade Scales + Deep Sumi-e Pine + Silk Gold Belly + Celestial Gold
+            "mascot_shen" -> MascotCoatColors(Color(0xFF0D9488), Color(0xFF115E59), Color(0xFFFEF08A), Color(0xFFFACC15))
+            // Aether (Mythical): Starlight Alabaster-Azure Coat + Twilight Indigo Nebula Mane + Celestial Gold & Cyan
+            "mascot_kuro" -> MascotCoatColors(Color(0xFFE0F2FE), Color(0xFF312E81), Color(0xFFFFFFFF), Color(0xFF38BDF8))
             else -> MascotCoatColors(Color(0xFF2ED48F), Color(0xFF15A96C), Color(0xFFECFDF5), Color(0xFFFDA4AF))
         }
     }
@@ -111,6 +117,9 @@ fun MascotAvatar2D(
             "mascot_kibo" -> 2100
             "mascot_pebble" -> 2350
             "mascot_astro" -> 1500
+            "mascot_nyx" -> 1550
+            "mascot_shen" -> 1900
+            "mascot_kuro" -> 1450
             else -> 1650
         }
     }
@@ -316,6 +325,57 @@ fun MascotAvatar2D(
                     h = h
                 )
             }
+            "mascot_nyx" -> {
+                // NYX (EVIL): Abyssal Void Demon Lord with unfolding bat-wings, rune horns & 2.5D orbiting hellfire
+                drawNyxVoidReaper(
+                    coat = coat,
+                    mood = mood,
+                    effectiveHat = effectiveHat,
+                    isBlinking = isBlinking,
+                    breath = breath,
+                    fxPhase = fxPhase,
+                    jumpVal = jumpAnim.value,
+                    tiltDeg = tiltAnim.value,
+                    scaleVal = scalePulse.value,
+                    isTrickExcited = burstProgress.value < 0.98f,
+                    w = w,
+                    h = h
+                )
+            }
+            "mascot_shen" -> {
+                // SHEN (DRAGON): Coiling Imperial Jade & Sumi-e Ink Dragon with thunder pearl & golden scales
+                drawShenInkDragon(
+                    coat = coat,
+                    mood = mood,
+                    effectiveHat = effectiveHat,
+                    isBlinking = isBlinking,
+                    breath = breath,
+                    fxPhase = fxPhase,
+                    jumpVal = jumpAnim.value,
+                    tiltDeg = tiltAnim.value,
+                    scaleVal = scalePulse.value,
+                    isTrickExcited = burstProgress.value < 0.98f,
+                    w = w,
+                    h = h
+                )
+            }
+            "mascot_kuro" -> {
+                // AETHER (MYTHICAL CREATURE): Astral Winged Kirin with flapping feathered wings, nebula mane & crystal horn
+                drawAetherMythicKirin(
+                    coat = coat,
+                    mood = mood,
+                    effectiveHat = effectiveHat,
+                    isBlinking = isBlinking,
+                    breath = breath,
+                    fxPhase = fxPhase,
+                    jumpVal = jumpAnim.value,
+                    tiltDeg = tiltAnim.value,
+                    scaleVal = scalePulse.value,
+                    isTrickExcited = burstProgress.value < 0.98f,
+                    w = w,
+                    h = h
+                )
+            }
             else -> {
                 // PIP (Spark Fox) & MOCHI (Cloud Bunny) — Expressive Vector Buddies
                 drawVectorMascotTrio(
@@ -391,6 +451,56 @@ fun MascotAvatar2D(
                         } else {
                             drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, glowCols[i % glowCols.size].copy(alpha = alpha))
                         }
+                    }
+                }
+                mascotId == "mascot_nyx" -> {
+                    // Hellfire crimson-violet demonic sigil pulse + cursed soul-flame eruption
+                    val voidCols = listOf(Color(0xFFF43F5E), Color(0xFFA855F7), Color(0xFFE879F9), Color(0xFFFB7185))
+                    drawCircle(
+                        color = Color(0xFFF43F5E).copy(alpha = alpha * 0.80f),
+                        radius = w * (0.18f + bp * 0.30f),
+                        center = Offset(cx, h * 0.50f),
+                        style = Stroke(width = (w * 0.026f * alpha).coerceAtLeast(1f))
+                    )
+                    for (i in 0 until 8) {
+                        val a = (i / 8.0) * 2.0 * PI - bp * 1.6
+                        val dist = w * (0.20f + bp * 0.28f)
+                        val sx = cx + (cos(a) * dist).toFloat()
+                        val sy = h * 0.48f + (sin(a) * dist * 0.85f).toFloat()
+                        val r = w * 0.044f * alpha
+                        drawOrigamiDiamond(Offset(sx, sy), r * 1.15f, voidCols[i % voidCols.size].copy(alpha = alpha))
+                    }
+                }
+                mascotId == "mascot_shen" -> {
+                    // Imperial dragon thunder-pearl shockwave + golden qi sparks
+                    val shenCols = listOf(Color(0xFFFACC15), Color(0xFF0D9488), Color(0xFFFEF08A), Color(0xFF2DD4BF))
+                    for (i in 0 until 8) {
+                        val a = (i / 8.0) * 2.0 * PI + bp * 1.2
+                        val dist = w * (0.20f + bp * 0.28f)
+                        val sx = cx + (cos(a) * dist).toFloat()
+                        val sy = h * 0.48f + (sin(a) * dist * 0.85f).toFloat()
+                        if (i % 2 == 0) {
+                            drawStarSpark(Offset(sx, sy), w * 0.056f * alpha, shenCols[i % shenCols.size].copy(alpha = alpha))
+                        } else {
+                            drawCircle(shenCols[i % shenCols.size].copy(alpha = alpha), w * 0.038f * alpha, Offset(sx, sy))
+                        }
+                    }
+                }
+                mascotId == "mascot_kuro" -> {
+                    // Astral Kirin constellation stardust ring + golden feather sparks
+                    val astralCols = listOf(Color(0xFF38BDF8), Color(0xFFFACC15), Color(0xFF818CF8), Color(0xFFE0F2FE))
+                    drawCircle(
+                        color = Color(0xFF38BDF8).copy(alpha = alpha * 0.72f),
+                        radius = w * (0.19f + bp * 0.29f),
+                        center = Offset(cx, h * 0.49f),
+                        style = Stroke(width = (w * 0.020f * alpha).coerceAtLeast(1f))
+                    )
+                    for (i in 0 until 8) {
+                        val a = (i / 8.0) * 2.0 * PI + bp * 1.1
+                        val dist = w * (0.21f + bp * 0.28f)
+                        val sx = cx + (cos(a) * dist).toFloat()
+                        val sy = h * 0.48f + (sin(a) * dist * 0.85f).toFloat()
+                        drawStarSpark(Offset(sx, sy), w * 0.055f * alpha, astralCols[i % astralCols.size].copy(alpha = alpha))
                     }
                 }
                 activeTrickType == 3 -> {
@@ -2069,11 +2179,1196 @@ private fun DrawScope.drawMascotHat(
             // Ruby pixel gem
             drawRect(Color(0xFFEF4444), Offset(cx - 0.5f * px, baseY - 1.7f * py), Size(1.0f * px, 0.9f * py))
         }
+        "hat_nyx_eclipse" -> {
+            // Nyx Trial Signature: Levitating Crimson-Obsidian Blood Eclipse Crown
+            val crownY = headTop - h * 0.045f
+            val cw = bodyW * 0.58f
+            val crown = Path().apply {
+                moveTo(cx - cw * 0.46f, crownY + h * 0.02f)
+                lineTo(cx - cw * 0.54f, crownY - h * 0.09f)
+                lineTo(cx - cw * 0.22f, crownY - h * 0.03f)
+                lineTo(cx, crownY - h * 0.145f)
+                lineTo(cx + cw * 0.22f, crownY - h * 0.03f)
+                lineTo(cx + cw * 0.54f, crownY - h * 0.09f)
+                lineTo(cx + cw * 0.46f, crownY + h * 0.02f)
+                quadraticTo(cx, crownY + h * 0.05f, cx - cw * 0.46f, crownY + h * 0.02f)
+                close()
+            }
+            drawPath(crown, Color(0xFF090312))
+            drawPath(crown, Color(0xFFF43F5E), style = Stroke(w * 0.017f, join = StrokeJoin.Round))
+            drawCircle(Color(0xFFF43F5E), w * 0.046f, Offset(cx, crownY - h * 0.075f))
+            drawCircle(Color(0xFF090312), w * 0.028f, Offset(cx, crownY - h * 0.075f))
+            drawOrigamiDiamond(Offset(cx, crownY - h * 0.01f), w * 0.026f, Color(0xFFFACC15))
+        }
+        "hat_shen_celestial" -> {
+            // Shen Trial Signature: Imperial Golden Dragon-Cloud Diadem with Jade Sun-Pearl
+            val haloY = headTop - h * 0.035f
+            val cw = bodyW * 0.62f
+            val band = Path().apply {
+                moveTo(cx - cw * 0.48f, haloY + h * 0.02f)
+                quadraticTo(cx, haloY - h * 0.06f, cx + cw * 0.48f, haloY + h * 0.02f)
+                quadraticTo(cx, haloY + h * 0.04f, cx - cw * 0.48f, haloY + h * 0.02f)
+                close()
+            }
+            drawPath(band, Color(0xFFFACC15))
+            drawPath(band, Color(0xFF091526), style = Stroke(w * 0.014f))
+            drawCircle(Color(0xFFFACC15), w * 0.056f, Offset(cx, haloY - h * 0.035f))
+            drawCircle(Color(0xFF091526), w * 0.056f, Offset(cx, haloY - h * 0.035f), style = Stroke(w * 0.014f))
+            drawCircle(Color(0xFF10B981), w * 0.036f, Offset(cx, haloY - h * 0.035f))
+            drawCircle(Color.White, w * 0.013f, Offset(cx - w * 0.012f, haloY - h * 0.046f))
+        }
+        "hat_kuro_kitsune" -> {
+            // Aether Trial Signature: Celestial Torii-Sun Diadem with Winged Gold Crests
+            val diademY = headTop - h * 0.01f
+            val dw = bodyW * 0.64f
+            for (side in listOf(-1f, 1f)) {
+                val wingCrest = Path().apply {
+                    moveTo(cx + side * dw * 0.10f, diademY)
+                    quadraticTo(cx + side * dw * 0.44f, diademY - h * 0.11f, cx + side * dw * 0.54f, diademY - h * 0.035f)
+                    quadraticTo(cx + side * dw * 0.36f, diademY + h * 0.025f, cx + side * dw * 0.10f, diademY + h * 0.02f)
+                    close()
+                }
+                drawPath(wingCrest, Color(0xFFFACC15))
+                drawPath(wingCrest, Color(0xFF1E1B4B), style = Stroke(w * 0.012f))
+            }
+            drawCircle(Color(0xFFF43F5E), w * 0.046f, Offset(cx, diademY - h * 0.025f))
+            drawCircle(Color(0xFFFACC15), w * 0.046f, Offset(cx, diademY - h * 0.025f), style = Stroke(w * 0.014f))
+            drawStarSpark(Offset(cx, diademY - h * 0.025f), w * 0.032f, Color.White)
+        }
         else -> {
             if (mascotId == "mascot_pip") {
                 drawMiniBolt(Offset(cx + w * 0.01f, headTop - h * 0.06f), w * 0.065f, Color(0xFFFBBF24))
             }
         }
+    }
+}
+
+// =========================================================================================
+// 5. NYX ("mascot_nyx" — EVIL): Hellfire Archfiend (Hollow Knight × Cult of the Lamb Style)
+//    Cohesive designer-chibi dark fantasy boss rig:
+//    - Barbed spade-tipped whipping demon tail
+//    - Articulated 3-ribbed leathery bat wings with bone thumb-claws & scalloped webbing
+//    - Grounded clawed fiend boots, ribbed torso with pulsing Cursed Soul-Heart, & high gothic collar cape
+//    - Sculpted fiend cranium crowned by a carved Bone-Porcelain Upper Skull Mask & Crimson Ritual Slash
+//    - Massive tiered swept-back archfiend horns with armor bands & molten rim light
+//    - Full mood-reactive predatory eyes, fangs, & 2.5D Z-sorted orbiting hellfire soul-flames
+// =========================================================================================
+private fun DrawScope.drawNyxVoidReaper(
+    coat: MascotCoatColors,
+    mood: PipMood,
+    effectiveHat: String,
+    isBlinking: Boolean,
+    breath: Float,
+    fxPhase: Float,
+    jumpVal: Float,
+    tiltDeg: Float,
+    scaleVal: Float,
+    isTrickExcited: Boolean,
+    w: Float,
+    h: Float
+) {
+    val cx = w * 0.5f
+    val excited = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited
+    val hoverY = sin(fxPhase * 1.25f) * h * 0.024f - jumpVal * h * 0.090f
+    val pulseGlow = 0.75f + 0.25f * sin(fxPhase * 2.2f)
+    val wingFlapDeg = sin(fxPhase * 1.8f) * 9f + (if (excited) 11f else 0f)
+
+    val obsidianInk = Color(0xFF07030D)
+    val darkPlum = coat.body
+    val crimsonFire = Color(0xFFF43F5E)
+    val deepCrimson = Color(0xFF881337)
+    val boneWhite = Color(0xFFF8FAFC)
+    val boneShade = Color(0xFFCBD5E1)
+    val soulGold = Color(0xFFFACC15)
+
+    // 1. Abyssal Ritual Ground Shadow & Rising Hellfire Embers
+    val shScale = (1f - jumpVal * 0.22f).coerceIn(0.5f, 1f)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(crimsonFire.copy(alpha = 0.38f), obsidianInk.copy(alpha = 0.28f), Color.Transparent),
+            center = Offset(cx, h * 0.885f),
+            radius = w * 0.34f * shScale
+        ),
+        topLeft = Offset(cx - w * 0.32f * shScale, h * 0.845f),
+        size = Size(w * 0.64f * shScale, h * 0.08f * shScale)
+    )
+
+    rotate(degrees = tiltDeg + sin(fxPhase * 0.8f) * 1.8f, pivot = Offset(cx, h * 0.55f)) {
+        val headTop = h * 0.24f + hoverY
+        val headW = w * 0.54f * scaleVal
+        val headH = h * 0.34f * scaleVal
+        val torsoTop = headTop + headH * 0.78f
+        val torsoW = w * 0.48f * scaleVal
+        val torsoH = h * 0.29f * scaleVal
+
+        // Helper for 2.5D Z-sorted orbiting soul-flame lanterns
+        fun drawSoulFlameWisp(i: Int) {
+            val angle = fxPhase * 1.4f + i * (2.0 * PI / 3.0)
+            val wx = cx + (cos(angle) * w * 0.41f).toFloat()
+            val wy = headTop + h * 0.30f + (sin(angle) * h * 0.12f).toFloat()
+            val wispCol = if (i % 2 == 0) crimsonFire else Color(0xFFA855F7)
+            val wr = w * 0.038f * (0.85f + 0.18f * pulseGlow)
+            val flame = Path().apply {
+                moveTo(wx - wr, wy)
+                quadraticTo(wx - wr * 0.4f, wy - wr * 2.2f, wx + sin(fxPhase * 3f + i) * wr * 0.4f, wy - wr * 2.9f)
+                quadraticTo(wx + wr * 0.9f, wy - wr * 1.3f, wx + wr, wy)
+                close()
+            }
+            drawCircle(wispCol.copy(alpha = 0.28f), wr * 1.8f, Offset(wx, wy - wr * 0.5f))
+            drawPath(flame, wispCol.copy(alpha = 0.88f))
+            drawCircle(wispCol, wr, Offset(wx, wy))
+            drawCircle(Color.White, wr * 0.48f, Offset(wx, wy))
+        }
+
+        // Back-layer 2.5D soul-flames
+        for (i in 0 until 3) {
+            val angle = fxPhase * 1.4f + i * (2.0 * PI / 3.0)
+            if (sin(angle) < 0.0) drawSoulFlameWisp(i)
+        }
+
+        // 2. Whipping Spade-Tipped Demon Tail (sculpted tapered volume + barbed spade head!)
+        val tailSwish = sin(fxPhase * 2.2f) * w * 0.045f
+        val tailBaseX = cx + torsoW * 0.25f
+        val tailBaseY = torsoTop + torsoH * 0.72f
+        val tailTipX = cx + w * 0.39f + tailSwish
+        val tailTipY = torsoTop + torsoH * 0.18f - tailSwish * 0.4f
+        val tailPath = Path().apply {
+            moveTo(tailBaseX, tailBaseY - h * 0.025f)
+            cubicTo(
+                cx + w * 0.34f, tailBaseY + h * 0.04f,
+                cx + w * 0.42f + tailSwish, torsoTop + torsoH * 0.50f,
+                tailTipX, tailTipY
+            )
+            cubicTo(
+                cx + w * 0.46f + tailSwish, torsoTop + torsoH * 0.54f,
+                cx + w * 0.36f, tailBaseY + h * 0.09f,
+                tailBaseX, tailBaseY + h * 0.025f
+            )
+            close()
+        }
+        drawPath(tailPath, obsidianInk)
+        drawPath(tailPath, crimsonFire.copy(alpha = 0.65f), style = Stroke(w * 0.010f))
+        // Barbed crimson demon spade at tail tip
+        val spade = Path().apply {
+            moveTo(tailTipX, tailTipY - h * 0.055f)
+            lineTo(tailTipX + w * 0.052f, tailTipY + h * 0.012f)
+            lineTo(tailTipX + w * 0.012f, tailTipY - h * 0.002f)
+            lineTo(tailTipX, tailTipY + h * 0.032f)
+            lineTo(tailTipX - w * 0.012f, tailTipY - h * 0.002f)
+            lineTo(tailTipX - w * 0.052f, tailTipY + h * 0.012f)
+            close()
+        }
+        drawPath(spade, crimsonFire)
+        drawPath(spade, obsidianInk, style = Stroke(w * 0.012f, join = StrokeJoin.Round))
+
+        // 3. Articulated 3-Ribbed Bat Wings with Bone Thumb-Claws & Scalloped Webbing
+        for (side in listOf(-1f, 1f)) {
+            val pivotX = cx + side * torsoW * 0.32f
+            val pivotY = torsoTop + h * 0.04f
+            rotate(degrees = side * wingFlapDeg, pivot = Offset(pivotX, pivotY)) {
+                val apexX = cx + side * w * 0.38f
+                val apexY = headTop + h * 0.06f
+                val outerTipX = cx + side * w * 0.47f
+                val outerTipY = torsoTop + h * 0.04f
+                val midTipX = cx + side * w * 0.42f
+                val midTipY = torsoTop + h * 0.21f
+                val innerTipX = cx + side * w * 0.28f
+                val innerTipY = torsoTop + h * 0.25f
+
+                val wingMembrane = Path().apply {
+                    moveTo(pivotX, pivotY)
+                    quadraticTo(cx + side * w * 0.25f, headTop + h * 0.12f, apexX, apexY)
+                    quadraticTo(cx + side * w * 0.44f, headTop + h * 0.14f, outerTipX, outerTipY)
+                    quadraticTo(cx + side * w * 0.39f, torsoTop + h * 0.11f, midTipX, midTipY)
+                    quadraticTo(cx + side * w * 0.33f, torsoTop + h * 0.17f, innerTipX, innerTipY)
+                    quadraticTo(cx + side * w * 0.22f, torsoTop + h * 0.16f, pivotX, pivotY + h * 0.12f)
+                    close()
+                }
+                drawPath(
+                    path = wingMembrane,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(deepCrimson, darkPlum, obsidianInk),
+                        startY = apexY,
+                        endY = innerTipY
+                    )
+                )
+                drawPath(wingMembrane, obsidianInk, style = Stroke(w * 0.018f, join = StrokeJoin.Round))
+                // Upper wing bone arm & inner finger ribs
+                val upperBone = Path().apply {
+                    moveTo(pivotX, pivotY)
+                    quadraticTo(cx + side * w * 0.25f, headTop + h * 0.12f, apexX, apexY)
+                    lineTo(outerTipX, outerTipY)
+                }
+                drawPath(upperBone, crimsonFire, style = Stroke(w * 0.016f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawLine(crimsonFire.copy(alpha = 0.75f), Offset(apexX, apexY), Offset(midTipX, midTipY), w * 0.012f, StrokeCap.Round)
+                drawLine(crimsonFire.copy(alpha = 0.65f), Offset(apexX, apexY), Offset(innerTipX, innerTipY), w * 0.011f, StrokeCap.Round)
+                // Bone-white wing thumb claw at apex
+                val thumbClaw = Path().apply {
+                    moveTo(apexX - side * w * 0.015f, apexY + h * 0.01f)
+                    lineTo(apexX + side * w * 0.022f, apexY - h * 0.048f)
+                    lineTo(apexX + side * w * 0.018f, apexY + h * 0.015f)
+                    close()
+                }
+                drawPath(thumbClaw, boneWhite)
+            }
+        }
+
+        // 4. Grounded Clawed Fiend Boots, Ribbed Torso & Upturned Gothic Collar Cape
+        val footY = torsoTop + torsoH - h * 0.02f
+        for (side in listOf(-1f, 1f)) {
+            val fx = cx + side * torsoW * 0.24f
+            drawRoundRect(
+                color = obsidianInk,
+                topLeft = Offset(fx - w * 0.065f, footY),
+                size = Size(w * 0.13f, h * 0.075f),
+                cornerRadius = CornerRadius(w * 0.05f, w * 0.05f)
+            )
+            // Crimson boot talon tips
+            drawCircle(crimsonFire, w * 0.014f, Offset(fx - w * 0.028f, footY + h * 0.062f))
+            drawCircle(crimsonFire, w * 0.014f, Offset(fx + w * 0.028f, footY + h * 0.062f))
+        }
+
+        // High-Collared Vampire/Archfiend Cape & Ribbed Chest Armor
+        val capePath = Path().apply {
+            // Left upturned gothic collar peak
+            moveTo(cx - torsoW * 0.56f, torsoTop - h * 0.07f)
+            lineTo(cx - torsoW * 0.25f, torsoTop + h * 0.03f)
+            lineTo(cx + torsoW * 0.25f, torsoTop + h * 0.03f)
+            // Right upturned gothic collar peak
+            lineTo(cx + torsoW * 0.56f, torsoTop - h * 0.07f)
+            // Flared cape sides down to scalloped hem
+            cubicTo(
+                cx + torsoW * 0.64f, torsoTop + torsoH * 0.35f,
+                cx + torsoW * 0.68f, torsoTop + torsoH * 0.78f,
+                cx + torsoW * 0.58f, torsoTop + torsoH * 0.96f
+            )
+            quadraticTo(cx + torsoW * 0.28f, torsoTop + torsoH * 0.86f, cx, torsoTop + torsoH * 1.02f)
+            quadraticTo(cx - torsoW * 0.28f, torsoTop + torsoH * 0.86f, cx - torsoW * 0.58f, torsoTop + torsoH * 0.96f)
+            cubicTo(
+                cx - torsoW * 0.68f, torsoTop + torsoH * 0.78f,
+                cx - torsoW * 0.64f, torsoTop + torsoH * 0.35f,
+                cx - torsoW * 0.56f, torsoTop - h * 0.07f
+            )
+            close()
+        }
+        drawPath(
+            path = capePath,
+            brush = Brush.verticalGradient(
+                colors = listOf(deepCrimson, darkPlum, obsidianInk),
+                startY = torsoTop - h * 0.07f,
+                endY = torsoTop + torsoH
+            )
+        )
+        drawPath(capePath, obsidianInk, style = Stroke(w * 0.020f, join = StrokeJoin.Round))
+        // Inner dark chest armor & Bone Rib Clasp around Pulsing Soul-Heart Core
+        drawOval(
+            color = obsidianInk,
+            topLeft = Offset(cx - torsoW * 0.30f, torsoTop + h * 0.03f),
+            size = Size(torsoW * 0.60f, torsoH * 0.76f)
+        )
+        for (ribRow in 0..1) {
+            val ry = torsoTop + h * (0.09f + ribRow * 0.065f)
+            drawArc(
+                color = boneShade,
+                startAngle = 15f,
+                sweepAngle = 150f,
+                useCenter = false,
+                topLeft = Offset(cx - torsoW * 0.22f, ry),
+                size = Size(torsoW * 0.44f, h * 0.055f),
+                style = Stroke(w * 0.016f, cap = StrokeCap.Round)
+            )
+        }
+        // Pulsing Crimson Soul-Heart Gem in center of chest
+        drawOrigamiDiamond(Offset(cx, torsoTop + h * 0.11f), w * 0.044f * (0.9f + 0.15f * breath), crimsonFire)
+        drawOrigamiDiamond(Offset(cx, torsoTop + h * 0.11f), w * 0.020f, Color.White)
+
+        // 5. Sculpted Archfiend Head & Carved Hollow-Knight Bone-Porcelain Skull Mask
+        // Lower obsidian face with flared cheek-spikes
+        val facePath = Path().apply {
+            moveTo(cx, headTop + h * 0.01f)
+            cubicTo(
+                cx + headW * 0.48f, headTop + h * 0.02f,
+                cx + headW * 0.56f, headTop + headH * 0.48f,
+                cx + headW * 0.52f, headTop + headH * 0.68f
+            )
+            // Cheek spike & tapered chin
+            quadraticTo(cx + headW * 0.28f, headTop + headH * 0.98f, cx, headTop + headH * 0.98f)
+            quadraticTo(cx - headW * 0.28f, headTop + headH * 0.98f, cx - headW * 0.52f, headTop + headH * 0.68f)
+            cubicTo(
+                cx - headW * 0.56f, headTop + headH * 0.48f,
+                cx - headW * 0.48f, headTop + h * 0.02f,
+                cx, headTop + h * 0.01f
+            )
+            close()
+        }
+        drawPath(facePath, obsidianInk)
+        drawPath(facePath, darkPlum, style = Stroke(w * 0.018f, join = StrokeJoin.Round))
+
+        // Carved Bone-Porcelain Upper Skull Mask (Hollow Knight / Cult of the Lamb aesthetic!)
+        val skullMask = Path().apply {
+            moveTo(cx, headTop - h * 0.01f)
+            cubicTo(
+                cx + headW * 0.46f, headTop - h * 0.01f,
+                cx + headW * 0.54f, headTop + headH * 0.28f,
+                cx + headW * 0.49f, headTop + headH * 0.52f
+            )
+            // Fierce sculpted V-brow arch over the eyes
+            quadraticTo(cx + headW * 0.24f, headTop + headH * 0.34f, cx, headTop + headH * 0.52f)
+            quadraticTo(cx - headW * 0.24f, headTop + headH * 0.34f, cx - headW * 0.49f, headTop + headH * 0.52f)
+            cubicTo(
+                cx - headW * 0.54f, headTop + headH * 0.28f,
+                cx - headW * 0.46f, headTop - h * 0.01f,
+                cx, headTop - h * 0.01f
+            )
+            close()
+        }
+        drawPath(
+            path = skullMask,
+            brush = Brush.verticalGradient(
+                colors = listOf(boneWhite, boneShade),
+                startY = headTop,
+                endY = headTop + headH * 0.52f
+            )
+        )
+        drawPath(skullMask, obsidianInk, style = Stroke(w * 0.020f, join = StrokeJoin.Round))
+
+        // Glowing Crimson Ritual Slash & Third-Eye Rune carved down the center of the bone mask
+        val runeY = headTop + headH * 0.22f
+        drawOrigamiDiamond(
+            center = Offset(cx, runeY),
+            r = w * (if (mood == PipMood.FEVER) 0.052f else 0.038f),
+            color = if (mood == PipMood.FEVER) soulGold else crimsonFire
+        )
+        drawLine(
+            color = crimsonFire,
+            start = Offset(cx, headTop + headH * 0.05f),
+            end = Offset(cx, headTop + headH * 0.40f),
+            strokeWidth = w * 0.016f,
+            cap = StrokeCap.Round
+        )
+
+        // 6. Massive Tiered Swept-Back Archfiend Horns with Carved Armor Bands & Crimson Rim Light
+        for (side in listOf(-1f, 1f)) {
+            val hornPath = Path().apply {
+                moveTo(cx + side * headW * 0.28f, headTop + headH * 0.16f)
+                cubicTo(
+                    cx + side * headW * 0.68f, headTop + headH * 0.02f,
+                    cx + side * headW * 0.78f, headTop - h * 0.16f,
+                    cx + side * headW * 0.42f, headTop - h * 0.23f
+                )
+                cubicTo(
+                    cx + side * headW * 0.52f, headTop - h * 0.10f,
+                    cx + side * headW * 0.44f, headTop + h * 0.02f,
+                    cx + side * headW * 0.14f, headTop + headH * 0.06f
+                )
+                close()
+            }
+            drawPath(hornPath, obsidianInk)
+            // Molten crimson inner horn rim-light
+            val hornRim = Path().apply {
+                moveTo(cx + side * headW * 0.18f, headTop + headH * 0.07f)
+                quadraticTo(
+                    cx + side * headW * 0.48f, headTop - h * 0.04f,
+                    cx + side * headW * 0.42f, headTop - h * 0.21f
+                )
+            }
+            drawPath(hornRim, crimsonFire.copy(alpha = 0.90f * pulseGlow), style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+            // Carved horn armor ring bands
+            drawLine(
+                color = boneShade.copy(alpha = 0.65f),
+                start = Offset(cx + side * headW * 0.34f, headTop + h * 0.02f),
+                end = Offset(cx + side * headW * 0.48f, headTop + h * 0.05f),
+                strokeWidth = w * 0.013f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // 7. Expressive Predatory Archfiend Eyes & Fanged Mouth (Full Mood Reactivity!)
+        val eyeY = headTop + headH * 0.61f
+        val eyeDX = headW * 0.23f
+        val eyeColor = if (mood == PipMood.FEVER) soulGold else crimsonFire
+
+        when {
+            mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
+                for (side in listOf(-1f, 1f)) {
+                    val ex = cx + side * eyeDX
+                    drawHappyArcEye(Offset(ex, eyeY), w * 0.058f, eyeColor)
+                }
+            }
+            isBlinking -> {
+                drawLine(eyeColor, Offset(cx - eyeDX - w * 0.052f, eyeY), Offset(cx - eyeDX + w * 0.052f, eyeY), w * 0.024f, StrokeCap.Round)
+                drawLine(eyeColor, Offset(cx + eyeDX - w * 0.052f, eyeY), Offset(cx + eyeDX + w * 0.052f, eyeY), w * 0.024f, StrokeCap.Round)
+            }
+            mood == PipMood.OOPS -> {
+                for (side in listOf(-1f, 1f)) {
+                    val ex = cx + side * eyeDX
+                    drawCircle(crimsonFire, w * 0.054f, Offset(ex, eyeY), style = Stroke(w * 0.018f))
+                    drawCircle(Color.White, w * 0.016f, Offset(ex, eyeY))
+                }
+            }
+            else -> {
+                for (side in listOf(-1f, 1f)) {
+                    val ex = cx + side * eyeDX
+                    val eyeShape = Path().apply {
+                        moveTo(ex - side * w * 0.070f, eyeY + h * 0.015f)
+                        quadraticTo(ex, eyeY - h * 0.056f, ex + side * w * 0.072f, eyeY - h * 0.024f)
+                        quadraticTo(ex, eyeY + h * 0.042f, ex - side * w * 0.070f, eyeY + h * 0.015f)
+                        close()
+                    }
+                    // Outer crimson glow + fiery iris fill + razor vertical slit pupil + twin catchlights
+                    drawPath(eyeShape, eyeColor.copy(alpha = 0.38f), style = Stroke(w * 0.024f))
+                    drawPath(eyeShape, eyeColor)
+                    drawOval(
+                        color = obsidianInk,
+                        topLeft = Offset(ex - w * 0.011f, eyeY - h * 0.025f),
+                        size = Size(w * 0.022f, h * 0.048f)
+                    )
+                    drawCircle(Color.White, w * 0.013f, Offset(ex - side * w * 0.018f, eyeY - h * 0.012f))
+                }
+            }
+        }
+
+        // Sculpted Fanged Smirk / Laughing Demon Maw (with actual triangular porcelain fangs!)
+        val mouthY = headTop + headH * 0.81f
+        if (excited) {
+            val maw = Path().apply {
+                moveTo(cx - headW * 0.22f, mouthY - h * 0.015f)
+                quadraticTo(cx, mouthY + h * 0.075f, cx + headW * 0.22f, mouthY - h * 0.015f)
+                close()
+            }
+            drawPath(maw, crimsonFire)
+            for (side in listOf(-1f, 1f)) {
+                val fang = Path().apply {
+                    moveTo(cx + side * headW * 0.14f - w * 0.016f, mouthY - h * 0.01f)
+                    lineTo(cx + side * headW * 0.14f + w * 0.016f, mouthY - h * 0.01f)
+                    lineTo(cx + side * headW * 0.14f, mouthY + h * 0.028f)
+                    close()
+                }
+                drawPath(fang, boneWhite)
+            }
+        } else {
+            val smirk = Path().apply {
+                moveTo(cx - headW * 0.19f, mouthY)
+                quadraticTo(cx, mouthY + h * 0.036f, cx + headW * 0.21f, mouthY - h * 0.014f)
+            }
+            drawPath(smirk, crimsonFire, style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+            // Two overlapping triangular porcelain fangs
+            for (side in listOf(-1f, 1f)) {
+                val fx = cx + side * headW * 0.11f
+                val fang = Path().apply {
+                    moveTo(fx - w * 0.015f, mouthY + h * 0.004f)
+                    lineTo(fx + w * 0.015f, mouthY + h * 0.004f)
+                    lineTo(fx, mouthY + h * 0.034f)
+                    close()
+                }
+                drawPath(fang, boneWhite)
+            }
+        }
+
+        // Front-layer 2.5D soul-flames
+        for (i in 0 until 3) {
+            val angle = fxPhase * 1.4f + i * (2.0 * PI / 3.0)
+            if (sin(angle) >= 0.0) drawSoulFlameWisp(i)
+        }
+
+        // 8. Hat / Abyssal Blood-Eclipse Crown
+        drawMascotHat(effectiveHat, "mascot_nyx", cx, headTop, headW, eyeY, w, h)
+    }
+}
+
+// =========================================================================================
+// 6. SHEN ("mascot_shen" — DRAGON): Chibi Storm-Jade Wyrmling (Cel-Shaded Anime Dragon)
+//    Cohesive full-bodied seated chibi dragon rig (Toothless / Studio Ghibli / Modern Anime style):
+//    - Thick tapered bezier dragon tail curling out to the right with golden dorsal spine scales & flame tuft
+//    - Fluttering mini jade-and-gold shoulder wings with golden thumb claws
+//    - Seated chibi dragon torso with 5 curved golden ventral armor belly plates & grounded 3-clawed hind paws
+//    - Raised front dragon paws conjuring a crackling Azure-Gold Dragon's Pearl of Thunder at the chest
+//    - Sculpted draconic head with 3 flared cheek fin-frills per side, tapered golden horns, & flowing whiskers
+//    - Large jewel-like multi-layered anime reptile eyes with diamond-slit pupils & full mood expressions
+// =========================================================================================
+private fun DrawScope.drawShenInkDragon(
+    coat: MascotCoatColors,
+    mood: PipMood,
+    effectiveHat: String,
+    isBlinking: Boolean,
+    breath: Float,
+    fxPhase: Float,
+    jumpVal: Float,
+    tiltDeg: Float,
+    scaleVal: Float,
+    isTrickExcited: Boolean,
+    w: Float,
+    h: Float
+) {
+    val cx = w * 0.5f
+    val excited = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited
+    val floatY = sin(fxPhase * 1.3f) * h * 0.022f - jumpVal * h * 0.088f
+    val waveS = sin(fxPhase * 1.9f)
+    val waveC = cos(fxPhase * 1.9f)
+    val wingFlap = sin(fxPhase * 2.2f) * 10f + (if (excited) 12f else 0f)
+
+    val inkOutline = Color(0xFF071722)
+    val jadeLight = Color(0xFF14B8A6)
+    val jadeBody = coat.body
+    val jadeShade = coat.shade
+    val imperialGold = Color(0xFFFACC15)
+    val amberShade = Color(0xFFD97706)
+    val creamGold = Color(0xFFFEF08A)
+    val thunderCyan = Color(0xFF38BDF8)
+
+    // Ground shadow
+    val shScale = (1f - jumpVal * 0.22f).coerceIn(0.48f, 1f)
+    drawOval(
+        color = inkOutline.copy(alpha = 0.16f),
+        topLeft = Offset(cx - w * 0.30f * shScale, h * 0.875f),
+        size = Size(w * 0.60f * shScale, h * 0.075f * shScale)
+    )
+
+    rotate(degrees = tiltDeg + sin(fxPhase * 0.9f) * 1.8f, pivot = Offset(cx, h * 0.56f)) {
+        val headTop = h * 0.22f + floatY
+        val headW = w * 0.55f * scaleVal
+        val headH = h * 0.34f * scaleVal
+        val torsoTop = headTop + headH * 0.76f
+        val torsoW = w * 0.52f * scaleVal
+        val torsoH = h * 0.34f * scaleVal
+
+        // 1. Thick Tapered Bezier Dragon Tail with Golden Dorsal Scales & Crimson-Gold Flame Tuft
+        val tailTipX = cx + w * 0.41f + waveS * w * 0.035f
+        val tailTipY = torsoTop + torsoH * 0.12f + waveC * h * 0.035f
+        val tailBody = Path().apply {
+            moveTo(cx + torsoW * 0.20f, torsoTop + torsoH * 0.55f)
+            cubicTo(
+                cx + w * 0.38f, torsoTop + torsoH * 0.88f,
+                cx + w * 0.48f, torsoTop + torsoH * 0.42f,
+                tailTipX, tailTipY
+            )
+            cubicTo(
+                cx + w * 0.39f, torsoTop + torsoH * 0.38f,
+                cx + w * 0.32f, torsoTop + torsoH * 0.68f,
+                cx + torsoW * 0.12f, torsoTop + torsoH * 0.84f
+            )
+            close()
+        }
+        drawPath(tailBody, jadeShade)
+        drawPath(tailBody, inkOutline, style = Stroke(w * 0.018f, join = StrokeJoin.Round))
+        // 3 Sculpted Golden Dorsal Spine Scales along the tail curve
+        for (sIdx in 0..2) {
+            val sx = cx + w * (0.31f + sIdx * 0.045f)
+            val sy = torsoTop + torsoH * (0.58f - sIdx * 0.15f)
+            drawOrigamiDiamond(Offset(sx, sy), w * 0.022f, imperialGold)
+        }
+        // Two-Tone Crimson & Imperial Gold Flame-Brush Tuft at Tail Tip
+        val tailFlameOuter = Path().apply {
+            moveTo(tailTipX, tailTipY)
+            quadraticTo(tailTipX + w * 0.12f, tailTipY - h * 0.06f, tailTipX + w * 0.07f, tailTipY - h * 0.17f)
+            quadraticTo(tailTipX - w * 0.04f, tailTipY - h * 0.09f, tailTipX, tailTipY)
+            close()
+        }
+        drawPath(tailFlameOuter, Color(0xFFF43F5E))
+        drawPath(tailFlameOuter, inkOutline, style = Stroke(w * 0.014f, join = StrokeJoin.Round))
+        val tailFlameInner = Path().apply {
+            moveTo(tailTipX, tailTipY)
+            quadraticTo(tailTipX + w * 0.07f, tailTipY - h * 0.05f, tailTipX + w * 0.045f, tailTipY - h * 0.12f)
+            quadraticTo(tailTipX - w * 0.01f, tailTipY - h * 0.06f, tailTipX, tailTipY)
+            close()
+        }
+        drawPath(tailFlameInner, imperialGold)
+
+        // 2. Fluttering Chibi Dragon Shoulder Wings (Left & Right)
+        for (side in listOf(-1f, 1f)) {
+            val wpX = cx + side * torsoW * 0.36f
+            val wpY = torsoTop + h * 0.05f
+            rotate(degrees = side * wingFlap, pivot = Offset(wpX, wpY)) {
+                val wing = Path().apply {
+                    moveTo(wpX, wpY)
+                    quadraticTo(cx + side * w * 0.42f, torsoTop - h * 0.10f, cx + side * w * 0.46f, torsoTop + h * 0.02f)
+                    quadraticTo(cx + side * w * 0.38f, torsoTop + h * 0.10f, cx + side * w * 0.40f, torsoTop + h * 0.18f)
+                    quadraticTo(cx + side * w * 0.28f, torsoTop + h * 0.16f, wpX, wpY + h * 0.12f)
+                    close()
+                }
+                drawPath(
+                    path = wing,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(jadeLight, imperialGold),
+                        startY = torsoTop - h * 0.08f,
+                        endY = torsoTop + h * 0.18f
+                    )
+                )
+                drawPath(wing, inkOutline, style = Stroke(w * 0.016f, join = StrokeJoin.Round))
+            }
+        }
+
+        // 3. Plump Seated Chibi Dragon Torso, Segmented Golden Armor Belly & 3-Clawed Hind Feet
+        val torsoPath = Path().apply {
+            moveTo(cx - torsoW * 0.34f, torsoTop)
+            cubicTo(
+                cx - torsoW * 0.56f, torsoTop + torsoH * 0.32f,
+                cx - torsoW * 0.54f, torsoTop + torsoH * 0.92f,
+                cx - torsoW * 0.24f, torsoTop + torsoH
+            )
+            lineTo(cx + torsoW * 0.24f, torsoTop + torsoH)
+            cubicTo(
+                cx + torsoW * 0.54f, torsoTop + torsoH * 0.92f,
+                cx + torsoW * 0.56f, torsoTop + torsoH * 0.32f,
+                cx + torsoW * 0.34f, torsoTop
+            )
+            close()
+        }
+        drawPath(
+            path = torsoPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(jadeLight, jadeBody, jadeShade),
+                startY = torsoTop,
+                endY = torsoTop + torsoH
+            )
+        )
+        drawPath(torsoPath, inkOutline, style = Stroke(w * 0.020f, join = StrokeJoin.Round))
+
+        // Sculpted Golden Dragon Ventral Belly Armor with 4 Curved Scale Bands
+        val bellyW = torsoW * 0.60f
+        val bellyH = torsoH * 0.82f
+        val bellyTop = torsoTop + torsoH * 0.12f
+        drawOval(
+            brush = Brush.verticalGradient(listOf(creamGold, imperialGold, amberShade)),
+            topLeft = Offset(cx - bellyW * 0.5f, bellyTop),
+            size = Size(bellyW, bellyH)
+        )
+        drawOval(
+            color = inkOutline,
+            topLeft = Offset(cx - bellyW * 0.5f, bellyTop),
+            size = Size(bellyW, bellyH),
+            style = Stroke(w * 0.014f)
+        )
+        for (bandIdx in 1..3) {
+            val by = bellyTop + bellyH * (bandIdx * 0.23f)
+            drawArc(
+                color = amberShade,
+                startAngle = 20f,
+                sweepAngle = 140f,
+                useCenter = false,
+                topLeft = Offset(cx - bellyW * 0.42f, by - h * 0.02f),
+                size = Size(bellyW * 0.84f, h * 0.045f),
+                style = Stroke(w * 0.013f, cap = StrokeCap.Round)
+            )
+        }
+
+        // Grounded Chubby Dragon Hind Feet with 3 Golden Claws Each
+        val footY = torsoTop + torsoH - h * 0.045f
+        for (side in listOf(-1f, 1f)) {
+            val fx = cx + side * torsoW * 0.33f
+            drawOval(jadeShade, Offset(fx - w * 0.085f, footY), Size(w * 0.17f, h * 0.085f))
+            drawOval(inkOutline, Offset(fx - w * 0.085f, footY), Size(w * 0.17f, h * 0.085f), style = Stroke(w * 0.016f))
+            for (clawIdx in -1..1) {
+                val cxClaw = fx + clawIdx * w * 0.036f
+                drawCircle(creamGold, w * 0.016f, Offset(cxClaw, footY + h * 0.068f))
+                drawCircle(inkOutline, w * 0.016f, Offset(cxClaw, footY + h * 0.068f), style = Stroke(w * 0.008f))
+            }
+        }
+
+        // 4. Raised Front Dragon Paws Conjuring the Crackling Azure-Gold Thunder Pearl
+        val pearlY = torsoTop + torsoH * 0.44f - (if (excited) h * 0.03f else 0f) + waveS * h * 0.015f
+        for (side in listOf(-1f, 1f)) {
+            val pawX = cx + side * torsoW * 0.28f
+            val pawY = torsoTop + torsoH * 0.36f
+            drawOval(jadeBody, Offset(pawX - w * 0.06f, pawY), Size(w * 0.12f, h * 0.075f))
+            drawOval(inkOutline, Offset(pawX - w * 0.06f, pawY), Size(w * 0.12f, h * 0.075f), style = Stroke(w * 0.015f))
+        }
+        // Crackling Dragon's Pearl of Thunder hovering between Shen's front paws!
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(thunderCyan.copy(alpha = 0.58f), imperialGold.copy(alpha = 0.25f), Color.Transparent),
+                center = Offset(cx, pearlY),
+                radius = w * 0.12f
+            ),
+            radius = w * 0.12f,
+            center = Offset(cx, pearlY)
+        )
+        drawCircle(thunderCyan, w * 0.052f, Offset(cx, pearlY))
+        drawCircle(inkOutline, w * 0.052f, Offset(cx, pearlY), style = Stroke(w * 0.013f))
+        drawStarSpark(Offset(cx, pearlY), w * 0.038f, creamGold)
+
+        // 5. Sculpted Draconic Head, 3 Flared Cheek Fin-Frills, Tapered Golden Horns & Whiskers
+        // 3 Swept Cheek Fin-Frills on each side of the head (Toothless / Sea-Dragon style)
+        for (side in listOf(-1f, 1f)) {
+            for (finIdx in 0..2) {
+                val fy = headTop + headH * (0.28f + finIdx * 0.16f)
+                val finLen = w * (0.13f - finIdx * 0.02f)
+                val finPath = Path().apply {
+                    moveTo(cx + side * headW * 0.42f, fy - h * 0.03f)
+                    quadraticTo(
+                        cx + side * (headW * 0.46f + finLen),
+                        fy - h * 0.04f + waveS * h * 0.015f,
+                        cx + side * (headW * 0.42f + finLen * 0.85f),
+                        fy + h * 0.025f
+                    )
+                    quadraticTo(
+                        cx + side * headW * 0.46f,
+                        fy + h * 0.03f,
+                        cx + side * headW * 0.40f,
+                        fy + h * 0.02f
+                    )
+                    close()
+                }
+                drawPath(finPath, if (finIdx == 0) imperialGold else jadeLight)
+                drawPath(finPath, inkOutline, style = Stroke(w * 0.013f, join = StrokeJoin.Round))
+            }
+
+            // Sculpted Tapered Imperial Gold Dragon Horns (filled bezier volume, NEVER stick lines!)
+            val horn = Path().apply {
+                moveTo(cx + side * headW * 0.18f, headTop + h * 0.04f)
+                cubicTo(
+                    cx + side * headW * 0.36f, headTop - h * 0.10f,
+                    cx + side * headW * 0.56f, headTop - h * 0.16f,
+                    cx + side * headW * 0.48f, headTop - h * 0.21f
+                )
+                cubicTo(
+                    cx + side * headW * 0.62f, headTop - h * 0.10f,
+                    cx + side * headW * 0.48f, headTop + h * 0.02f,
+                    cx + side * headW * 0.32f, headTop + h * 0.08f
+                )
+                close()
+            }
+            drawPath(
+                path = horn,
+                brush = Brush.verticalGradient(listOf(creamGold, imperialGold, amberShade))
+            )
+            drawPath(horn, inkOutline, style = Stroke(w * 0.017f, join = StrokeJoin.Round))
+        }
+
+        // Main Sculpted Draconic Head Silhouette (broad cheekbones + rounded dragon snout jowls)
+        val dragonHead = Path().apply {
+            moveTo(cx, headTop)
+            cubicTo(
+                cx + headW * 0.44f, headTop,
+                cx + headW * 0.54f, headTop + headH * 0.36f,
+                cx + headW * 0.50f, headTop + headH * 0.68f
+            )
+            cubicTo(
+                cx + headW * 0.44f, headTop + headH * 0.96f,
+                cx + headW * 0.22f, headTop + headH * 1.02f,
+                cx, headTop + headH * 1.02f
+            )
+            cubicTo(
+                cx - headW * 0.22f, headTop + headH * 1.02f,
+                cx - headW * 0.44f, headTop + headH * 0.96f,
+                cx - headW * 0.50f, headTop + headH * 0.68f
+            )
+            cubicTo(
+                cx - headW * 0.54f, headTop + headH * 0.36f,
+                cx - headW * 0.44f, headTop,
+                cx, headTop
+            )
+            close()
+        }
+        drawPath(
+            path = dragonHead,
+            brush = Brush.verticalGradient(
+                colors = listOf(jadeLight, jadeBody, jadeShade),
+                startY = headTop,
+                endY = headTop + headH
+            )
+        )
+        drawPath(dragonHead, inkOutline, style = Stroke(w * 0.021f, join = StrokeJoin.Round))
+
+        // Forehead Golden Scale Diamond & Specular Highlight
+        drawOrigamiDiamond(Offset(cx, headTop + headH * 0.20f), w * 0.036f, imperialGold)
+        drawOval(
+            color = Color.White.copy(alpha = 0.22f),
+            topLeft = Offset(cx - headW * 0.24f, headTop + headH * 0.06f),
+            size = Size(headW * 0.48f, headH * 0.14f)
+        )
+
+        // Tapered Flowing Silk-Gold Dragon Whiskers (filled bezier ribbons tapering to a point!)
+        val snoutY = headTop + headH * 0.72f
+        for (side in listOf(-1f, 1f)) {
+            val wx0 = cx + side * headW * 0.24f
+            val whiskerRibbon = Path().apply {
+                moveTo(wx0, snoutY - h * 0.012f)
+                cubicTo(
+                    wx0 + side * w * 0.14f, snoutY - h * 0.07f + waveS * h * 0.035f,
+                    wx0 + side * w * 0.24f, snoutY + h * 0.05f - waveC * h * 0.035f,
+                    wx0 + side * w * 0.32f, snoutY - h * 0.02f + waveS * h * 0.045f
+                )
+                cubicTo(
+                    wx0 + side * w * 0.23f, snoutY + h * 0.08f - waveC * h * 0.035f,
+                    wx0 + side * w * 0.13f, snoutY - h * 0.03f + waveS * h * 0.035f,
+                    wx0, snoutY + h * 0.014f
+                )
+                close()
+            }
+            drawPath(whiskerRibbon, imperialGold)
+            drawPath(whiskerRibbon, inkOutline, style = Stroke(w * 0.011f, join = StrokeJoin.Round))
+        }
+
+        // 6. Large Jewel-Like Anime Reptile Eyes & Expressive Fanged Snout (Full Mood Reactivity!)
+        val eyeY = headTop + headH * 0.49f
+        val eyeDX = headW * 0.23f
+
+        for (side in listOf(-1f, 1f)) {
+            val ex = cx + side * eyeDX
+            when {
+                mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
+                    drawHappyArcEye(Offset(ex, eyeY), w * 0.058f, inkOutline)
+                }
+                isBlinking -> {
+                    drawLine(inkOutline, Offset(ex - w * 0.052f, eyeY), Offset(ex + w * 0.052f, eyeY), w * 0.024f, StrokeCap.Round)
+                }
+                mood == PipMood.OOPS -> {
+                    drawCircle(imperialGold, w * 0.055f, Offset(ex, eyeY))
+                    drawCircle(inkOutline, w * 0.055f, Offset(ex, eyeY), style = Stroke(w * 0.015f))
+                    drawCircle(inkOutline, w * 0.018f, Offset(ex, eyeY))
+                }
+                else -> {
+                    val erX = w * 0.060f
+                    val erY = h * 0.054f
+                    // Jewel amber-gold iris with warm inner glow
+                    drawOval(
+                        brush = Brush.verticalGradient(listOf(amberShade, imperialGold, creamGold)),
+                        topLeft = Offset(ex - erX, eyeY - erY),
+                        size = Size(erX * 2f, erY * 2f)
+                    )
+                    drawOval(
+                        color = inkOutline,
+                        topLeft = Offset(ex - erX, eyeY - erY),
+                        size = Size(erX * 2f, erY * 2f),
+                        style = Stroke(w * 0.016f)
+                    )
+                    // Diamond-slit draconic pupil
+                    drawOrigamiDiamond(Offset(ex, eyeY), w * 0.032f, inkOutline)
+                    // Crisp dual anime specular catchlights
+                    drawCircle(Color.White, w * 0.019f, Offset(ex - w * 0.020f, eyeY - h * 0.018f))
+                    drawCircle(Color.White, w * 0.010f, Offset(ex + w * 0.018f, eyeY + h * 0.016f))
+                    if (mood == PipMood.FEVER) {
+                        drawStarSpark(Offset(ex, eyeY), w * 0.028f, thunderCyan)
+                    }
+                }
+            }
+            // Swept golden flame eyebrow
+            val brow = Path().apply {
+                moveTo(ex - side * w * 0.045f, eyeY - h * 0.052f)
+                quadraticTo(ex, eyeY - h * 0.088f, ex + side * w * 0.075f, eyeY - h * 0.075f)
+            }
+            drawPath(brow, inkOutline, style = Stroke(w * 0.026f, cap = StrokeCap.Round))
+            drawPath(brow, imperialGold, style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+        }
+
+        // Cute Draconic Snout Nostrils & Proud Fanged Grin
+        drawCircle(inkOutline, w * 0.012f, Offset(cx - w * 0.032f, snoutY - h * 0.018f))
+        drawCircle(inkOutline, w * 0.012f, Offset(cx + w * 0.032f, snoutY - h * 0.018f))
+        val grinY = headTop + headH * 0.81f
+        val grin = Path().apply {
+            moveTo(cx - w * 0.072f, grinY - h * 0.006f)
+            quadraticTo(cx - w * 0.035f, grinY + h * 0.024f, cx, grinY + h * 0.004f)
+            quadraticTo(cx + w * 0.035f, grinY + h * 0.024f, cx + w * 0.072f, grinY - h * 0.006f)
+        }
+        drawPath(grin, inkOutline, style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+        // Little white dragon fang peeking out
+        val fang = Path().apply {
+            moveTo(cx + w * 0.036f, grinY + h * 0.010f)
+            lineTo(cx + w * 0.054f, grinY + h * 0.006f)
+            lineTo(cx + w * 0.045f, grinY + h * 0.030f)
+            close()
+        }
+        drawPath(fang, Color.White)
+
+        // 7. Hat / Imperial Cloud Diadem
+        drawMascotHat(effectiveHat, "mascot_shen", cx, headTop, headW, eyeY, w, h)
+    }
+}
+
+// =========================================================================================
+// 7. AETHER ("mascot_kuro" — MYTHICAL CREATURE): Astral Five-Tailed Spirit Kitsune
+//    Luminous Okami × Ori Spirit-Brush Art Style:
+//    - Magnificent fan of 5 billowing cosmic nebula fox-tails with starlight tips & embedded stars
+//    - Graceful seated spirit-beast torso with dainty indigo-tipped paws & 3-lobed cloud-scroll fur ruff
+//    - Golden sun-medallion talisman at the throat
+//    - Sculpted diamond-cheek fox-spirit head with Okami crimson & gold celestial flame markings
+//    - Long swept spirit ears with golden rings & levitating crystalline Astral Prism horn
+//    - Mesmerizing star-sapphire anime spirit eyes with 4-point golden star pupils & full mood support
+// =========================================================================================
+private fun DrawScope.drawAetherMythicKirin(
+    coat: MascotCoatColors,
+    mood: PipMood,
+    effectiveHat: String,
+    isBlinking: Boolean,
+    breath: Float,
+    fxPhase: Float,
+    jumpVal: Float,
+    tiltDeg: Float,
+    scaleVal: Float,
+    isTrickExcited: Boolean,
+    w: Float,
+    h: Float
+) {
+    val cx = w * 0.5f
+    val excited = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER || isTrickExcited
+    val soarY = sin(fxPhase * 1.25f) * h * 0.024f - jumpVal * h * 0.090f
+
+    val spiritInk = Color(0xFF1E1B4B)
+    val alabasterFur = Color(0xFFF8FAFC)
+    val iceCyanShade = Color(0xFFBAE6FD)
+    val starlightCyan = Color(0xFF38BDF8)
+    val nebulaIndigo = Color(0xFF312E81)
+    val nebulaViolet = Color(0xFF6366F1)
+    val celestialGold = Color(0xFFFACC15)
+    val okamiCrimson = Color(0xFFF43F5E)
+
+    // Shimmering celestial aura ground shadow
+    val shScale = (1f - jumpVal * 0.22f).coerceIn(0.48f, 1f)
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(starlightCyan.copy(alpha = 0.34f), nebulaViolet.copy(alpha = 0.14f), Color.Transparent),
+            center = Offset(cx, h * 0.885f),
+            radius = w * 0.34f * shScale
+        ),
+        topLeft = Offset(cx - w * 0.32f * shScale, h * 0.845f),
+        size = Size(w * 0.64f * shScale, h * 0.075f * shScale)
+    )
+
+    rotate(degrees = tiltDeg + sin(fxPhase * 0.75f) * 1.6f, pivot = Offset(cx, h * 0.55f)) {
+        val headTop = h * 0.24f + soarY
+        val headW = w * 0.54f * scaleVal
+        val headH = h * 0.33f * scaleVal
+        val torsoTop = headTop + headH * 0.76f
+        val torsoW = w * 0.44f * scaleVal
+        val torsoH = h * 0.32f * scaleVal
+
+        // 1. Magnificent Fan of 5 Billowing Cosmic Nebula Tails (Symmetrical Spirit Fan Behind Body!)
+        val tailPivotX = cx
+        val tailPivotY = torsoTop + torsoH * 0.65f
+        val tailBaseAngles = listOf(-56f, -28f, 0f, 28f, 56f)
+
+        tailBaseAngles.forEachIndexed { idx, baseDeg ->
+            val tailSway = sin(fxPhase * 1.8f + idx * 0.75f) * (if (excited) 8.5f else 5.2f)
+            rotate(degrees = baseDeg + tailSway, pivot = Offset(tailPivotX, tailPivotY)) {
+                val tailLen = h * (if (idx == 2) 0.50f else if (idx == 1 || idx == 3) 0.46f else 0.42f) * scaleVal
+                val tailW = w * 0.155f * scaleVal
+                val tipY = tailPivotY - tailLen
+                val tailPath = Path().apply {
+                    moveTo(tailPivotX, tailPivotY)
+                    cubicTo(
+                        tailPivotX - tailW * 0.95f, tailPivotY - tailLen * 0.35f,
+                        tailPivotX - tailW * 0.75f, tailPivotY - tailLen * 0.80f,
+                        tailPivotX + sin(fxPhase * 2f + idx) * w * 0.018f, tipY
+                    )
+                    cubicTo(
+                        tailPivotX + tailW * 0.75f, tailPivotY - tailLen * 0.80f,
+                        tailPivotX + tailW * 0.95f, tailPivotY - tailLen * 0.35f,
+                        tailPivotX, tailPivotY
+                    )
+                    close()
+                }
+                drawPath(
+                    path = tailPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf( alabasterFur, starlightCyan, nebulaViolet, nebulaIndigo),
+                        startY = tipY,
+                        endY = tailPivotY
+                    )
+                )
+                drawPath(tailPath, celestialGold.copy(alpha = 0.72f), style = Stroke(w * 0.012f, join = StrokeJoin.Round))
+                // Twinkling constellation star embedded inside each nebula tail
+                drawStarSpark(
+                    center = Offset(tailPivotX, tailPivotY - tailLen * 0.58f),
+                    r = w * 0.022f,
+                    color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 2. Graceful Seated Spirit-Fox Torso, Dainty Indigo-Tipped Paws & Cloud-Scroll Chest Ruff
+        val bodyPath = Path().apply {
+            moveTo(cx - torsoW * 0.32f, torsoTop)
+            cubicTo(
+                cx - torsoW * 0.54f, torsoTop + torsoH * 0.38f,
+                cx - torsoW * 0.48f, torsoTop + torsoH * 0.92f,
+                cx - torsoW * 0.22f, torsoTop + torsoH
+            )
+            lineTo(cx + torsoW * 0.22f, torsoTop + torsoH)
+            cubicTo(
+                cx + torsoW * 0.48f, torsoTop + torsoH * 0.92f,
+                cx + torsoW * 0.54f, torsoTop + torsoH * 0.38f,
+                cx + torsoW * 0.32f, torsoTop
+            )
+            close()
+        }
+        drawPath(
+            path = bodyPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(alabasterFur, iceCyanShade),
+                startY = torsoTop,
+                endY = torsoTop + torsoH
+            )
+        )
+        drawPath(bodyPath, spiritInk, style = Stroke(w * 0.018f, join = StrokeJoin.Round))
+
+        // Dainty Midnight-Indigo Spirit Paws with Golden Ankle Rings at Base
+        val pawY = torsoTop + torsoH - h * 0.045f
+        for (side in listOf(-1f, 1f)) {
+            val px = cx + side * torsoW * 0.21f
+            drawOval(nebulaIndigo, Offset(px - w * 0.06f, pawY), Size(w * 0.12f, h * 0.065f))
+            drawOval(spiritInk, Offset(px - w * 0.06f, pawY), Size(w * 0.12f, h * 0.065f), style = Stroke(w * 0.013f))
+            drawLine(celestialGold, Offset(px - w * 0.04f, pawY + h * 0.01f), Offset(px + w * 0.04f, pawY + h * 0.01f), w * 0.014f, StrokeCap.Round)
+        }
+
+        // Lush 3-Lobed Cloud-Scroll Fur Ruff & Golden Celestial Sun-Medallion on Chest
+        val ruffTop = torsoTop - h * 0.01f
+        drawCircle(alabasterFur, w * 0.095f, Offset(cx - torsoW * 0.24f, ruffTop + h * 0.07f))
+        drawCircle(alabasterFur, w * 0.095f, Offset(cx + torsoW * 0.24f, ruffTop + h * 0.07f))
+        drawCircle(alabasterFur, w * 0.115f, Offset(cx, ruffTop + h * 0.09f))
+        drawArc(
+            color = spiritInk,
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(cx - w * 0.115f, ruffTop - h * 0.01f),
+            size = Size(w * 0.23f, h * 0.19f),
+            style = Stroke(w * 0.016f, cap = StrokeCap.Round)
+        )
+        // Golden Sun-Medallion & Star-Sapphire Talisman at Throat
+        drawCircle(celestialGold, w * 0.044f, Offset(cx, ruffTop + h * 0.08f))
+        drawCircle(spiritInk, w * 0.044f, Offset(cx, ruffTop + h * 0.08f), style = Stroke(w * 0.012f))
+        drawOrigamiDiamond(Offset(cx, ruffTop + h * 0.08f), w * 0.026f, starlightCyan)
+
+        // 3. Tall Swept Fox-Spirit Ears with Cosmic Inner Fur & Independent Ear Flick
+        val earFlick = sin(fxPhase * 2.1f) * (if (excited) 7f else 3f)
+        for (side in listOf(-1f, 1f)) {
+            val epX = cx + side * headW * 0.26f
+            val epY = headTop + h * 0.06f
+            rotate(degrees = side * (14f + earFlick), pivot = Offset(epX, epY)) {
+                val earOuter = Path().apply {
+                    moveTo(epX - side * w * 0.07f, epY + h * 0.04f)
+                    quadraticTo(epX + side * w * 0.02f, epY - h * 0.18f, epX + side * w * 0.14f, epY - h * 0.22f)
+                    quadraticTo(epX + side * w * 0.16f, epY - h * 0.04f, epX + side * w * 0.09f, epY + h * 0.08f)
+                    close()
+                }
+                drawPath(earOuter, alabasterFur)
+                drawPath(earOuter, spiritInk, style = Stroke(w * 0.018f, join = StrokeJoin.Round))
+                val earInner = Path().apply {
+                    moveTo(epX - side * w * 0.02f, epY + h * 0.02f)
+                    lineTo(epX + side * w * 0.11f, epY - h * 0.16f)
+                    lineTo(epX + side * w * 0.06f, epY + h * 0.05f)
+                    close()
+                }
+                drawPath(earInner, nebulaIndigo)
+                // Starlight cyan & gold ear tip accent
+                drawCircle(celestialGold, w * 0.016f, Offset(epX + side * w * 0.13f, epY - h * 0.20f))
+            }
+        }
+
+        // 4. Sculpted Diamond-Cheek Fox-Spirit Head & Okami Celestial Flame Markings
+        val foxHead = Path().apply {
+            moveTo(cx, headTop)
+            cubicTo(
+                cx + headW * 0.42f, headTop,
+                cx + headW * 0.48f, headTop + headH * 0.34f,
+                // Flared fox cheek-fur tuft!
+                cx + headW * 0.58f, headTop + headH * 0.58f
+            )
+            // Tapered vulpine jawline to delicate fox muzzle chin
+            quadraticTo(cx + headW * 0.26f, headTop + headH * 0.98f, cx, headTop + headH * 0.98f)
+            quadraticTo(cx - headW * 0.26f, headTop + headH * 0.98f, cx - headW * 0.58f, headTop + headH * 0.58f)
+            cubicTo(
+                cx - headW * 0.48f, headTop + headH * 0.34f,
+                cx - headW * 0.42f, headTop,
+                cx, headTop
+            )
+            close()
+        }
+        drawPath(
+            path = foxHead,
+            brush = Brush.verticalGradient(
+                colors = listOf(alabasterFur, alabasterFur, iceCyanShade),
+                startY = headTop,
+                endY = headTop + headH
+            )
+        )
+        drawPath(foxHead, spiritInk, style = Stroke(w * 0.019f, join = StrokeJoin.Round))
+
+        // Okami-Style Crimson & Gold Celestial Spirit-Flame Markings on Forehead & Cheeks!
+        drawOrigamiDiamond(Offset(cx, headTop + headH * 0.23f), w * 0.044f, okamiCrimson)
+        drawOrigamiDiamond(Offset(cx, headTop + headH * 0.23f), w * 0.022f, celestialGold)
+        for (side in listOf(-1f, 1f)) {
+            val cheekFlame = Path().apply {
+                moveTo(cx + side * headW * 0.32f, headTop + headH * 0.65f)
+                quadraticTo(
+                    cx + side * headW * 0.44f, headTop + headH * 0.56f,
+                    cx + side * headW * 0.50f, headTop + headH * 0.60f
+                )
+            }
+            drawPath(cheekFlame, okamiCrimson, style = Stroke(w * 0.016f, cap = StrokeCap.Round))
+        }
+
+        // 5. Mesmerizing Star-Sapphire Spirit Eyes & Delicate Fox Muzzle (Full Mood Support!)
+        val eyeY = headTop + headH * 0.52f
+        val eyeDX = headW * 0.23f
+        for (side in listOf(-1f, 1f)) {
+            val ex = cx + side * eyeDX
+            when {
+                mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
+                    drawHappyArcEye(Offset(ex, eyeY), w * 0.056f, spiritInk)
+                }
+                isBlinking -> {
+                    drawLine(spiritInk, Offset(ex - w * 0.050f, eyeY), Offset(ex + w * 0.050f, eyeY), w * 0.022f, StrokeCap.Round)
+                }
+                mood == PipMood.OOPS -> {
+                    drawCircle(nebulaIndigo, w * 0.052f, Offset(ex, eyeY), style = Stroke(w * 0.016f))
+                    drawCircle(starlightCyan, w * 0.018f, Offset(ex, eyeY))
+                }
+                else -> {
+                    val erX = w * 0.056f
+                    val erY = h * 0.050f
+                    drawOval(
+                        brush = Brush.verticalGradient(listOf(nebulaIndigo, nebulaViolet, starlightCyan)),
+                        topLeft = Offset(ex - erX, eyeY - erY),
+                        size = Size(erX * 2f, erY * 2f)
+                    )
+                    drawOval(
+                        color = spiritInk,
+                        topLeft = Offset(ex - erX, eyeY - erY),
+                        size = Size(erX * 2f, erY * 2f),
+                        style = Stroke(w * 0.015f)
+                    )
+                    // 4-point glowing golden star pupil
+                    drawStarSpark(Offset(ex, eyeY), w * 0.036f, celestialGold)
+                    drawCircle(Color.White, w * 0.017f, Offset(ex - w * 0.018f, eyeY - h * 0.016f))
+                    drawCircle(Color.White, w * 0.009f, Offset(ex + w * 0.016f, eyeY + h * 0.014f))
+                }
+            }
+            // Winged Okami crimson-and-gold upper eyelash sweep
+            val lash = Path().apply {
+                moveTo(ex - side * w * 0.048f, eyeY - h * 0.042f)
+                quadraticTo(ex, eyeY - h * 0.068f, ex + side * w * 0.076f, eyeY - h * 0.064f)
+            }
+            drawPath(lash, okamiCrimson, style = Stroke(w * 0.020f, cap = StrokeCap.Round))
+        }
+
+        // Dainty Spirit-Fox Nose & Serene `w` Fox Smile
+        val noseY = headTop + headH * 0.72f
+        val nose = Path().apply {
+            moveTo(cx - w * 0.022f, noseY)
+            lineTo(cx + w * 0.022f, noseY)
+            lineTo(cx, noseY + h * 0.020f)
+            close()
+        }
+        drawPath(nose, spiritInk)
+        val smileY = noseY + h * 0.026f
+        val foxSmile = Path().apply {
+            moveTo(cx - w * 0.048f, smileY)
+            quadraticTo(cx - w * 0.024f, smileY + h * 0.022f, cx, smileY + h * 0.004f)
+            quadraticTo(cx + w * 0.024f, smileY + h * 0.022f, cx + w * 0.048f, smileY)
+        }
+        drawPath(foxSmile, spiritInk, style = Stroke(w * 0.015f, cap = StrokeCap.Round))
+
+        // 6. Levitating Crystalline Astral Prism Horn & Golden Sun-Halo above Forehead
+        val prismY = headTop - h * 0.075f + sin(fxPhase * 2.3f) * h * 0.014f
+        drawOrigamiDiamond(Offset(cx, prismY), w * 0.052f, starlightCyan)
+        drawOrigamiDiamond(Offset(cx, prismY), w * 0.052f, celestialGold, )
+        drawOrigamiDiamond(Offset(cx, prismY), w * 0.036f, starlightCyan)
+        drawStarSpark(Offset(cx, prismY), w * 0.028f, Color.White)
+
+        // 7. Hat / Celestial Torii-Sun Diadem
+        drawMascotHat(effectiveHat, "mascot_kuro", cx, headTop, headW, eyeY, w, h)
     }
 }
 

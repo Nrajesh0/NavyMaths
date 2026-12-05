@@ -183,6 +183,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 !alreadyUnlocked -> {
                     SoundEffectEngine.playUnlockFanfare()
                     val rarity = when {
+                        mascot.isTrial -> "TRIAL STYLE · ${mascot.styleTag.uppercase()}"
                         mascot.costCoins >= 1400 -> "LEGENDARY COMPANION"
                         mascot.costCoins >= 700 -> "EPIC COMPANION"
                         else -> "NEW COMPANION"

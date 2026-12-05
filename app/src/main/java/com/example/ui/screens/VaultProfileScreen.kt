@@ -501,6 +501,133 @@ fun VaultProfileScreen(
                 }
             }
 
+            // ART STYLE TRIAL LAB: Instant 1-tap switcher to compare Nyx (Evil), Shen (Dragon) & Aether (Mythical)
+            item(key = "art_style_trial_lab") {
+                val trialMascots = remember { GameCatalog.mascots.filter { it.isTrial } }
+                CleanCard(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = palette.amber,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Art Style Trial Lab",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = NunitoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = palette.amberSoft
+                            ) {
+                                Text(
+                                    text = "FREE TO TEST",
+                                    color = palette.amberDeep,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 10.sp
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            trialMascots.forEach { mascot ->
+                                val isEquipped = profile.equippedMascotId == mascot.id
+                                val isUnlocked = unlockedRewardIds.contains(mascot.id)
+                                val rawAccent = Color(mascot.accentHex)
+                                val textAccent = readableAccentOnSurface(rawAccent, palette.isDark)
+                                Surface(
+                                    onClick = {
+                                        lastEquippedLabel = mascot.name
+                                        equipNonce++
+                                        onBuyOrEquipMascot(mascot)
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isEquipped) {
+                                        rawAccent.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
+                                    } else {
+                                        palette.subtleSurface
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isEquipped) 1.5.dp else 1.dp,
+                                        color = if (isEquipped) rawAccent else palette.border
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("trial_lab_${mascot.id}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = rawAccent.copy(alpha = if (palette.isDark) 0.26f else 0.16f)
+                                        ) {
+                                            Text(
+                                                text = mascot.styleTag,
+                                                color = textAccent,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 9.sp
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        MascotAvatar2D(
+                                            mascotId = mascot.id,
+                                            mood = if (isEquipped) PipMood.CHEER else PipMood.IDLE,
+                                            hatId = "hat_none",
+                                            colorId = "color_default",
+                                            fxId = "fx_none",
+                                            size = 54.dp
+                                        )
+                                        Text(
+                                            text = mascot.name,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = when {
+                                                isEquipped -> "Active"
+                                                isUnlocked -> "Tap to Use"
+                                                else -> "Tap Reveal"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = if (isEquipped) palette.emerald else textAccent
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Studio Category Filter Pills
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -604,6 +731,23 @@ fun VaultProfileScreen(
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
+                                        if (mascot.isTrial) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = palette.amberSoft
+                                            ) {
+                                                Text(
+                                                    text = "TRIAL · ${mascot.styleTag.uppercase()}",
+                                                    color = palette.amberDeep,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 9.sp
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
@@ -659,14 +803,15 @@ fun VaultProfileScreen(
                                 }
                                 else -> {
                                     val canAfford = profile.sparkCoins >= mascot.costCoins
+                                    val btnLabel = if (mascot.costCoins == 0) "Try" else "${mascot.costCoins}"
                                     ChunkyButton(
-                                        text = "${mascot.costCoins}",
-                                        containerColor = if (canAfford) palette.amber else palette.subtleSurface,
-                                        lipColor = if (canAfford) palette.amberDeep else palette.border,
-                                        contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = btnLabel,
+                                        containerColor = if (mascot.costCoins == 0) rawAccent else if (canAfford) palette.amber else palette.subtleSurface,
+                                        lipColor = if (mascot.costCoins == 0) rawAccent.copy(alpha = 0.7f) else if (canAfford) palette.amberDeep else palette.border,
+                                        contentColor = if (canAfford || mascot.costCoins == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         height = 38.dp,
                                         onClick = {
-                                            if (canAfford) {
+                                            if (canAfford || mascot.costCoins == 0) {
                                                 lastEquippedLabel = mascot.name
                                                 equipNonce++
                                             }
@@ -982,14 +1127,15 @@ fun VaultProfileScreen(
                                 }
                                 else -> {
                                     val canAfford = profile.sparkCoins >= item.costCoins
+                                    val btnLabel = if (item.costCoins == 0) "Try" else "${item.costCoins}"
                                     ChunkyButton(
-                                        text = "${item.costCoins}",
-                                        containerColor = if (canAfford) palette.amber else palette.subtleSurface,
-                                        lipColor = if (canAfford) palette.amberDeep else palette.border,
-                                        contentColor = if (canAfford) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = btnLabel,
+                                        containerColor = if (item.costCoins == 0) swatch else if (canAfford) palette.amber else palette.subtleSurface,
+                                        lipColor = if (item.costCoins == 0) swatch.copy(alpha = 0.7f) else if (canAfford) palette.amberDeep else palette.border,
+                                        contentColor = if (canAfford || item.costCoins == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                         height = 38.dp,
                                         onClick = {
-                                            if (canAfford) {
+                                            if (canAfford || item.costCoins == 0) {
                                                 lastEquippedLabel = item.name
                                                 equipNonce++
                                                 studioSpeech = CompanionVoice.outfitReaction(

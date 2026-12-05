@@ -239,6 +239,12 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
+            "mascot_kuro" -> if (mode == GameMode.BOT_DUEL) coinsEarned = (coinsEarned * 1.15).roundToInt()
+            "mascot_nyx" -> if (mode == GameMode.SURVIVAL) xpEarned = (xpEarned * 1.20).roundToInt()
+            "mascot_shen" -> if (accuracy >= 90) {
+                xpEarned = (xpEarned * 1.20).roundToInt()
+                coinsEarned = (coinsEarned * 1.20).roundToInt()
+            }
         }
 
         // Quest progression (respecting precision, combo, squares, speed, boss rules!)
@@ -535,9 +541,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     suspend fun buyOrEquipMascot(mascot: MascotDefinition, alreadyUnlocked: Boolean): Boolean {
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
-        val isOwnedInDb = alreadyUnlocked || mascot.costCoins == 0 || dao.isRewardUnlocked(mascot.id)
+        val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(mascot.id)
         if (!isOwnedInDb) {
-            if (profile.sparkCoins < mascot.costCoins) return false
+            if (mascot.costCoins > 0 && profile.sparkCoins < mascot.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
             if (inserted == -1L) {
                 dao.upsertProfile(profile.copy(equippedMascotId = mascot.id))
@@ -545,7 +551,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             }
             dao.upsertProfile(
                 profile.copy(
-                    sparkCoins = profile.sparkCoins - mascot.costCoins,
+                    sparkCoins = (profile.sparkCoins - mascot.costCoins).coerceAtLeast(0),
                     equippedMascotId = mascot.id,
                     equippedColorId = "color_default"
                 )
@@ -567,9 +573,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         if (requiredMascotId != null && requiredMascotId != "mascot_pip" && !dao.isRewardUnlocked(requiredMascotId)) {
             return false
         }
-        val isOwnedInDb = alreadyUnlocked || item.costCoins == 0 || dao.isRewardUnlocked(item.id)
+        val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(item.id)
         if (!isOwnedInDb) {
-            if (profile.sparkCoins < item.costCoins) return false
+            if (item.costCoins > 0 && profile.sparkCoins < item.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
             val coinsToDeduct = if (inserted == -1L) 0 else item.costCoins
             val updated = when (item.category) {
@@ -818,18 +824,18 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     /**
      * Developer / Tester Redeem Code:
-     * "POTATO" grants Spark Coins without bypassing mascot, gear, or quest unlocks.
+     * "FRENCHFRIES" grants Spark Coins without bypassing mascot, gear, or quest unlocks.
      */
     suspend fun redeemCode(rawCode: String): String? {
         ensureInitialized()
-        val normalized = rawCode.trim().uppercase()
-        if (normalized != "POTATO") return null
+        val normalized = rawCode.trim().replace(" ", "").uppercase()
+        if (normalized != "FRENCHFRIES") return null
 
         val p = dao.getProfileOnce() ?: UserProfileEntity()
         val grantedCoins = if (p.sparkCoins < 99_999) 99_999 else p.sparkCoins + 10_000
         dao.upsertProfile(
             p.copy(sparkCoins = grantedCoins)
         )
-        return "POTATO redeemed! Coins added to your balance."
+        return "FRENCHFRIES redeemed! Coins added to your balance."
     }
 }

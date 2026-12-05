@@ -4,13 +4,16 @@ import java.util.Calendar
 
 /**
  * Offline personality-driven companion voice engine.
- * Each of the 6 mascots speaks with an unmistakable temperament and style:
+ * Each mascot speaks with an unmistakable temperament and style:
  * - Pip (Spark Fox): Hyper, kinetic speedster
  * - Mochi (Cloud Bunny): Warm, dreamy cheerleader
  * - Kibo (Scholar Owl): Dry, analytical tactician
  * - Capy (Chill Capybara): Unbothered, lo-fi yuzu-onsen legend with maximum cozy aura
  * - Byte (8-Bit Bot): Chaotic retro arcade gamer
  * - Lumi (Starlight Axolotl): Neon bioluminescent axolotl with effortless main-character energy
+ * - Nyx (Abyssal Demon): Wicked, sinister dark-evil void overlord
+ * - Shen (Celestial Dragon): Poetic, regal Chinese imperial jade & ink dragon
+ * - Aether (Astral Winged Kirin): Noble, cosmic mythical winged beast of starlight
  */
 object CompanionVoice {
 
@@ -37,6 +40,9 @@ object CompanionVoice {
                 "mascot_pebble" -> "$streak days locked in, $firstName. Zero stress, all aura."
                 "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
                 "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
+                "mascot_kuro" -> "$streak constellations aligned, $firstName. The astral wings carry us higher."
+                "mascot_nyx" -> "$streak days of pure mathematical carnage, $firstName. Delicious."
+                "mascot_shen" -> "$streak unbroken dawns, $firstName. Your discipline carves jade."
                 else -> "$streak-day streak, $firstName! Feet barely touching the ground!"
             }
         }
@@ -66,6 +72,21 @@ object CompanionVoice {
                 in 20..23, in 0..4 -> "Neon glow hours, $firstName! Let's cook a new PB~"
                 else -> "Heyyy $firstName! Gills glowing, brain flowing!"
             }
+            "mascot_kuro" -> when (hour) {
+                in 5..11 -> "Dawn starlight, $firstName. Spread your wings and ascend."
+                in 22..23, in 0..4 -> "The night sky is ours, $firstName. Let the constellations guide every sum."
+                else -> "Astral winds are favorable, $firstName. Ready to soar?"
+            }
+            "mascot_nyx" -> when (hour) {
+                in 5..11 -> "Ugh, sunlight. Quick, $firstName — let's ruin a bot's morning."
+                in 22..23, in 0..4 -> "Ah, the witching hour, $firstName... time to haunt the leaderboard."
+                else -> "Mwahaha... ready to make the timer beg for mercy, $firstName?"
+            }
+            "mascot_shen" -> when (hour) {
+                in 5..11 -> "Morning mist rises, $firstName. Let ink and numbers flow."
+                in 22..23, in 0..4 -> "Still waters reflect the moon, $firstName. Strike cleanly."
+                else -> "Breathe like mountain wind, $firstName. Ten thousand sums await."
+            }
             else -> when (hour) {
                 in 5..11 -> "Up already, $firstName?! Let's race the sunrise!"
                 in 22..23, in 0..4 -> "Still awake, $firstName? Quick blitz before sleep!"
@@ -86,6 +107,9 @@ object CompanionVoice {
             "mascot_pebble" -> "Cozy fit check, $firstName. Don't knock the yuzu off."
             "mascot_bloop" -> "CHARACTER SELECT!! PICK MY SKIN, ${firstName.uppercase()}!"
             "mascot_astro" -> "Glow-up check, $firstName! Let's pick an iconic look~"
+            "mascot_kuro" -> "Adorn these astral wings in starlight, $firstName."
+            "mascot_nyx" -> "Dressing a nightmare, $firstName? Make it properly sinister."
+            "mascot_shen" -> "Adorn the dragon in gold and silk, $firstName."
             else -> if (hour in 5..11) "Morning makeover, $firstName! Make me look fast!"
             else "Ooh, gear swap! Pick something electric, $firstName!"
         }
@@ -130,6 +154,24 @@ object CompanionVoice {
                     "Wait, this color combo is actually iconic, $firstName!",
                     "Bubble check: immaculate."
                 )
+                "mascot_kuro" -> listOf(
+                    "Whole galaxies drift inside this mane.",
+                    "37 × 3 = 111. Clear as the North Star.",
+                    "Feathers preened, horn radiant, $firstName.",
+                    "Mythic poise turns pressure into grace."
+                )
+                "mascot_nyx" -> listOf(
+                    "Hmm... needs more existential dread.",
+                    "Who needs cute when you have cursed aura, $firstName?",
+                    "My soul-flames match literally everything.",
+                    "666 ÷ 9 = 74. Heh. Poetic."
+                )
+                "mascot_shen" -> listOf(
+                    "A single brushstroke holds an entire mountain.",
+                    "Jade endures; haste fades.",
+                    "Your aura grows steadier, $firstName.",
+                    "Even dragons admire fine craftsmanship."
+                )
                 else -> listOf(
                     "Wait — does a visor make me 10% faster?",
                     "18 × 5 = 90! Bet I said it first!",
@@ -168,6 +210,24 @@ object CompanionVoice {
                     "Catch the wave and let the combos stack, $firstName!",
                     "Every tricky number has a shortcut hiding inside.",
                     "Your brain is literally glowing right now!"
+                )
+                "mascot_kuro" -> listOf(
+                    "Ascend above the clock—see the pattern from on high.",
+                    "98 × 97 = 9506. Swift as a falling star.",
+                    "Even Quantum Apex bows before astral precision, $firstName.",
+                    "Let your intuition fly ahead of your fingers."
+                )
+                "mascot_nyx" -> listOf(
+                    "Crush the bots. Leave zero mercy in the arena.",
+                    "One more Endless Surge... let the chaos escalate, $firstName.",
+                    "Wrong answers feed the abyss. Don't feed me—yet.",
+                    "Heh... your thumbs are dangerously fast today."
+                )
+                "mascot_shen" -> listOf(
+                    "Numbers flow like ink across silk, $firstName.",
+                    "Strike with thunder; breathe with stillness.",
+                    "Master one trick deeply, and ten gates open.",
+                    "99² = 9801. Effortless as falling rain."
                 )
                 else -> listOf(
                     "17 × 4 = 68! Boom! Your turn!",
@@ -217,6 +277,24 @@ object CompanionVoice {
                 "Certified main-character boop!",
                 "Let's go make the leaderboard sparkle!"
             )
+            "mascot_kuro" -> listOf(
+                "*wings shimmer with stardust*",
+                "A blessing of starlight upon your next run, $firstName.",
+                "The Kirin's horn resonates with your focus.",
+                "Soar higher, $firstName!"
+            )
+            "mascot_nyx" -> listOf(
+                "Bold mortal, poking a Void Reaper...",
+                "Careful, $firstName — the abyss pokes back.",
+                "Mwahaha! Fine, that was mildly amusing.",
+                "My curse now grants you +100% menace."
+            )
+            "mascot_shen" -> listOf(
+                "A gentle salute to the skies, $firstName.",
+                "The dragon's pearl shines brighter at your touch.",
+                "May golden fortune bless your next sprint.",
+                "Swift hand, calm spirit."
+            )
             else -> listOf(
                 "Whoa!! Fast reflexes, $firstName!",
                 "Tag! You're it — race you to 30 QPM!",
@@ -258,6 +336,21 @@ object CompanionVoice {
                 "Wait, $itemName goes crazy with my gills!",
                 "10/10 glow-up!"
             )[Math.floorMod(nonce, 3)]
+            "mascot_kuro" -> listOf(
+                "$itemName shimmers like a new constellation.",
+                "Worthy of the astral realm.",
+                "A resplendent celestial choice."
+            )[Math.floorMod(nonce, 3)]
+            "mascot_nyx" -> listOf(
+                "$itemName? Oh, delightfully menacing.",
+                "Now THAT screams dark overlord.",
+                "The void approves of $itemName."
+            )[Math.floorMod(nonce, 3)]
+            "mascot_shen" -> listOf(
+                "$itemName carries celestial grace.",
+                "Worthy of imperial skies.",
+                "Balanced in form and spirit."
+            )[Math.floorMod(nonce, 3)]
             else -> listOf(
                 "$itemName looks FAST!",
                 "Whoa, $itemName gives me sprint energy!",
@@ -272,6 +365,9 @@ object CompanionVoice {
         "mascot_pebble" -> "\"Zero stress. Yuzu balanced. Let's roll.\""
         "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
         "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
+        "mascot_kuro" -> "\"Spread your astral wings — the stars await.\""
+        "mascot_nyx" -> "\"Mwahaha... let the mathematical chaos begin.\""
+        "mascot_shen" -> "\"Ink flows, thunder strikes. Let us ascend.\""
         else -> "\"Clock's ticking — let's fly!\""
     }
 }
