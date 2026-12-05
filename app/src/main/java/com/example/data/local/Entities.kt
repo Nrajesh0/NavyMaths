@@ -1,0 +1,104 @@
+package com.example.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "user_profile")
+data class UserProfileEntity(
+    @PrimaryKey val id: Int = 1,
+    val displayName: String = "Speedster",
+    val xp: Int = 0,
+    val level: Int = 1,
+    val sparkCoins: Int = 100,
+    val currentStreak: Int = 0,
+    val bestStreak: Int = 0,
+    val lastPlayedEpochDay: Long = 0L,
+    val botElo: Int = 1000,
+    val totalSolved: Int = 0,
+    val totalCorrect: Int = 0,
+    val bestQpm: Double = 0.0,
+    val bestScore: Int = 0,
+    val autoSubmitEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true,
+    val soundEnabled: Boolean = true,
+    val darkThemeEnabled: Boolean = false,
+    val equippedMascotId: String = "mascot_pip",
+    val equippedTitleId: String = "title_spark",
+    val equippedHatId: String = "hat_none",
+    val equippedColorId: String = "color_default",
+    val equippedFxId: String = "fx_none",
+    val mascotBondXp: Int = 0,
+    val lastMascotGiftDay: Long = 0L
+)
+
+@Entity(tableName = "session_history")
+data class SessionHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val epochDay: Long,
+    val mode: String,
+    val difficulty: String,
+    val durationSeconds: Int,
+    val totalAnswered: Int,
+    val correctCount: Int,
+    val wrongCount: Int,
+    val accuracyPercent: Int,
+    val score: Int,
+    val qpm: Double,
+    val maxCombo: Int,
+    val peakTier: Int,
+    val xpEarned: Int,
+    val coinsEarned: Int,
+    val botName: String? = null,
+    val botScore: Int = 0,
+    val wonBotMatch: Boolean = false,
+    val questNodeId: String? = null
+)
+
+@Entity(tableName = "quest_progress")
+data class QuestProgressEntity(
+    @PrimaryKey val nodeId: String,
+    val starsEarned: Int,
+    val bestScore: Int,
+    val bestAccuracy: Int,
+    val completedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "unlocked_rewards")
+data class UnlockedRewardEntity(
+    @PrimaryKey val rewardId: String,
+    val unlockedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "claimed_chests")
+data class ClaimedChestEntity(
+    @PrimaryKey val chestId: String,
+    val claimedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "daily_missions")
+data class DailyMissionEntity(
+    @PrimaryKey val missionKey: String,
+    val epochDay: Long,
+    val periodType: String = "DAILY", // "DAILY" or "WEEKLY"
+    val missionType: String,
+    val title: String,
+    val targetCount: Int,
+    val currentCount: Int = 0,
+    val rewardCoins: Int,
+    val rewardXp: Int,
+    val claimed: Boolean = false
+)
+
+@Entity(tableName = "operation_stats")
+data class OperationStatEntity(
+    @PrimaryKey val operation: String, // ADD, SUB, MUL, DIV, SQUARES
+    val totalAttempts: Int = 0,
+    val correctAttempts: Int = 0,
+    val totalResponseMs: Long = 0L
+)
+
+data class DailyActivityCount(
+    val epochDay: Long,
+    val totalSolved: Int
+)

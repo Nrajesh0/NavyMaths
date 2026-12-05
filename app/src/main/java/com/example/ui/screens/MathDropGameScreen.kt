@@ -1,0 +1,707 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.audio.SoundEffectEngine
+import com.example.data.model.Difficulty
+import com.example.data.model.GameMode
+import com.example.data.model.MathQuestion
+import com.example.data.model.OperationType
+import com.example.data.model.SessionSummaryResult
+import com.example.data.repository.OperationAttemptRecord
+import com.example.domain.MathQuestionGenerator
+import com.example.ui.components.CleanSpeedNumpad
+import com.example.ui.components.GamePauseOverlay
+import com.example.ui.components.HighScorePill
+import com.example.ui.components.MascotAvatar2D
+import com.example.ui.components.PausePillButton
+import com.example.ui.components.PipMood
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalNumSparkPalette
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+
+private data class FallingBlock(
+    val id: Int,
+    val lane: Int,
+    val question: MathQuestion,
+    val yFraction: Float,
+    val speedPerSec: Float,
+    val isGolden: Boolean = false
+)
+
+private data class BlastParticle(
+    val xFrac: Float,
+    val yFrac: Float,
+    val vx: Float,
+    val vy: Float,
+    val color: Color,
+    val life: Float
+)
+
+private data class FloatingScoreTag(
+    val id: Int,
+    val lane: Int,
+    val yFrac: Float,
+    val text: String,
+    val color: Color,
+    val life: Float
+)
+
+@Composable
+fun MathDropGameScreen(
+    difficulty: Difficulty,
+    highScore: Int,
+    mascotId: String,
+    hatId: String,
+    colorId: String,
+    fxId: String,
+    soundEnabled: Boolean,
+    hapticsEnabled: Boolean,
+    onToggleSound: () -> Unit,
+    onToggleHaptics: () -> Unit,
+    onRecordSession: (
+        mode: GameMode,
+        difficulty: Difficulty,
+        durationSeconds: Int,
+        elapsedSeconds: Int,
+        correctCount: Int,
+        wrongCount: Int,
+        score: Int,
+        maxCombo: Int,
+        peakTier: Int,
+        attempts: List<OperationAttemptRecord>,
+        onResult: (SessionSummaryResult) -> Unit
+    ) -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val haptic = LocalHapticFeedback.current
+    val generator = remember { MathQuestionGenerator() }
+    val rng = remember { Random.Default }
+
+    var restartKey by remember { mutableIntStateOf(0) }
+    val blocks = remember(restartKey) { mutableStateListOf<FallingBlock>() }
+    val particles = remember(restartKey) { mutableStateListOf<BlastParticle>() }
+    val popups = remember(restartKey) { mutableStateListOf<FloatingScoreTag>() }
+    val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
+
+    var typedInput by remember(restartKey) { mutableStateOf("") }
+    var lives by remember(restartKey) { mutableIntStateOf(3) }
+    var score by remember(restartKey) { mutableIntStateOf(0) }
+    var solvedCount by remember(restartKey) { mutableIntStateOf(0) }
+    var missedCount by remember(restartKey) { mutableIntStateOf(0) }
+    var combo by remember(restartKey) { mutableIntStateOf(0) }
+    var maxCombo by remember(restartKey) { mutableIntStateOf(0) }
+    var freezeSeconds by remember(restartKey) { mutableFloatStateOf(0f) }
+    var elapsedSec by remember(restartKey) { mutableFloatStateOf(0f) }
+    var nextBlockId by remember(restartKey) { mutableIntStateOf(1) }
+    var reactionNonce by remember(restartKey) { mutableIntStateOf(0) }
+    var isPaused by remember(restartKey) { mutableStateOf(false) }
+    var isGameOver by remember(restartKey) { mutableStateOf(false) }
+    var summary by remember(restartKey) { mutableStateOf<SessionSummaryResult?>(null) }
+    var bannerText by remember(restartKey) { mutableStateOf("Type any block's answer to blast it!") }
+
+    BackHandler {
+        if (isGameOver) onExit() else isPaused = !isPaused
+    }
+
+    fun spawnBlock() {
+        val occupiedTop = blocks.filter { it.yFraction < 0.25f }.map { it.lane }.toSet()
+        val availableLanes = listOf(0, 1, 2).filter { it !in occupiedTop }
+        val lane = if (availableLanes.isNotEmpty()) availableLanes.random(rng) else rng.nextInt(3)
+        val tier = (1 + solvedCount / 8).coerceAtMost(4)
+        val q = generator.nextQuestion(difficulty, OperationType.MIXED, tier)
+        val baseSpeed = when (difficulty) {
+            Difficulty.EASY -> 0.085f
+            Difficulty.MEDIUM -> 0.102f
+            Difficulty.HARD -> 0.122f
+            Difficulty.EXPERT -> 0.142f
+        }
+        val speedRamp = (solvedCount * 0.0022f).coerceAtMost(0.08f)
+        val isGolden = solvedCount > 0 && rng.nextFloat() < 0.16f
+        blocks.add(
+            FallingBlock(
+                id = nextBlockId++,
+                lane = lane,
+                question = q,
+                yFraction = -0.04f,
+                speedPerSec = baseSpeed + speedRamp + rng.nextFloat() * 0.014f,
+                isGolden = isGolden
+            )
+        )
+    }
+
+    fun emitExplosion(lane: Int, yFrac: Float, color: Color) {
+        val centerX = (lane + 0.5f) / 3f
+        repeat(16) { i ->
+            val angle = (i / 16f) * (Math.PI * 2.0) + rng.nextDouble() * 0.25
+            val speed = 0.28f + rng.nextFloat() * 0.45f
+            particles.add(
+                BlastParticle(
+                    xFrac = centerX,
+                    yFrac = yFrac.coerceIn(0.05f, 0.92f),
+                    vx = (cos(angle) * speed).toFloat(),
+                    vy = (sin(angle) * speed).toFloat(),
+                    color = color,
+                    life = 1f
+                )
+            )
+        }
+    }
+
+    fun triggerGameOver() {
+        if (isGameOver) return
+        isGameOver = true
+        SoundEffectEngine.playVictory()
+        onRecordSession(
+            GameMode.ARCADE_DROP,
+            difficulty,
+            elapsedSec.roundToInt().coerceAtLeast(10),
+            elapsedSec.roundToInt().coerceAtLeast(5),
+            solvedCount,
+            missedCount,
+            score,
+            maxCombo,
+            (1 + solvedCount / 8).coerceAtMost(4),
+            attempts.toList()
+        ) { res -> summary = res }
+    }
+
+    // 60fps smooth falling loop — cleanly pauses when isPaused == true!
+    LaunchedEffect(restartKey, isGameOver, isPaused) {
+        if (isGameOver || isPaused) return@LaunchedEffect
+        if (blocks.isEmpty() && solvedCount == 0 && missedCount == 0) {
+            generator.resetHistory()
+            spawnBlock()
+        }
+        var lastNanos = 0L
+        var spawnAccumulator = 0f
+
+        while (!isGameOver && !isPaused) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos == 0L) {
+                    lastNanos = frameNanos
+                    return@withFrameNanos
+                }
+                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNanos = frameNanos
+                elapsedSec += dt
+
+                if (freezeSeconds > 0f) {
+                    freezeSeconds = (freezeSeconds - dt).coerceAtLeast(0f)
+                }
+
+                // Update shatter particles
+                for (i in particles.lastIndex downTo 0) {
+                    val p = particles[i]
+                    val nextLife = p.life - dt * 2.0f
+                    if (nextLife <= 0f) {
+                        particles.removeAt(i)
+                    } else {
+                        particles[i] = p.copy(
+                            xFrac = p.xFrac + p.vx * dt,
+                            yFrac = p.yFrac + p.vy * dt,
+                            life = nextLife
+                        )
+                    }
+                }
+
+                // Update floating +pts tags
+                for (i in popups.lastIndex downTo 0) {
+                    val tag = popups[i]
+                    val nextLife = tag.life - dt * 1.45f
+                    if (nextLife <= 0f) {
+                        popups.removeAt(i)
+                    } else {
+                        popups[i] = tag.copy(yFrac = tag.yFrac - dt * 0.14f, life = nextLife)
+                    }
+                }
+
+                val speedFactor = if (freezeSeconds > 0f) 0.12f else 1f
+                var hitFloor = false
+                for (i in blocks.lastIndex downTo 0) {
+                    val b = blocks[i]
+                    val nextY = b.yFraction + b.speedPerSec * speedFactor * dt
+                    if (nextY >= 0.89f) {
+                        blocks.removeAt(i)
+                        emitExplosion(b.lane, 0.89f, palette.coral)
+                        SoundEffectEngine.playWrong()
+                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        attempts.add(OperationAttemptRecord(b.question.operation, false, 4000L))
+                        missedCount++
+                        combo = 0
+                        lives = (lives - 1).coerceAtLeast(0)
+                        reactionNonce++
+                        bannerText = "${b.question.expression} = ${b.question.correctAnswer} · Lost a heart!"
+                        hitFloor = true
+                    } else {
+                        blocks[i] = b.copy(yFraction = nextY)
+                    }
+                }
+
+                if (hitFloor && lives <= 0) {
+                    triggerGameOver()
+                    return@withFrameNanos
+                }
+
+                val spawnInterval = (2.75f - (solvedCount * 0.045f)).coerceAtLeast(1.15f)
+                spawnAccumulator += dt * (if (freezeSeconds > 0f) 0.3f else 1f)
+                if (blocks.isEmpty() || (spawnAccumulator >= spawnInterval && blocks.size < 5)) {
+                    spawnAccumulator = 0f
+                    spawnBlock()
+                }
+            }
+        }
+    }
+
+    fun checkTypedMatch(input: String) {
+        if (input.isEmpty() || isGameOver || isPaused) return
+        val parsed = input.toIntOrNull() ?: return
+        val matchIndex = blocks
+            .withIndex()
+            .filter { it.value.question.correctAnswer == parsed }
+            .maxByOrNull { it.value.yFraction }
+            ?.index
+
+        if (matchIndex != null) {
+            val blasted = blocks.removeAt(matchIndex)
+            val blastColor = if (blasted.isGolden) palette.amber else palette.emerald
+            emitExplosion(blasted.lane, blasted.yFraction, blastColor)
+            attempts.add(OperationAttemptRecord(blasted.question.operation, true, 1600L))
+            solvedCount++
+            combo++
+            maxCombo = maxOf(maxCombo, combo)
+            reactionNonce++
+            val mult = when {
+                combo >= 12 -> 3
+                combo >= 5 -> 2
+                else -> 1
+            }
+            val bonus = if (blasted.isGolden) 2 else 1
+            val pts = (15 * difficulty.scoreMultiplier * mult * bonus).roundToInt()
+            score += pts
+
+            popups.add(
+                FloatingScoreTag(
+                    id = nextBlockId++,
+                    lane = blasted.lane,
+                    yFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
+                    text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
+                    color = blastColor,
+                    life = 1f
+                )
+            )
+
+            if (blasted.isGolden) {
+                freezeSeconds = 3.2f
+                SoundEffectEngine.playFever()
+                bannerText = "Golden Blast! +$pts · Time Frozen!"
+            } else {
+                if (combo == 5 || combo == 12) SoundEffectEngine.playFever() else SoundEffectEngine.playCorrect(combo)
+                bannerText = "Blasted ${blasted.question.expression}! +$pts"
+            }
+            typedInput = ""
+            if (blocks.isEmpty()) spawnBlock()
+        } else {
+            val maxAnswerLen = blocks.maxOfOrNull { it.question.correctAnswer.toString().length } ?: 3
+            if (input.length > maxAnswerLen) {
+                typedInput = ""
+            }
+        }
+    }
+
+    if (isGameOver) {
+        ArcadeSummaryView(
+            title = "Math Drop",
+            summary = summary,
+            highScore = maxOf(highScore, score),
+            isNewRecord = score > highScore && score > 0,
+            mascotId = mascotId,
+            hatId = hatId,
+            colorId = colorId,
+            fxId = fxId,
+            onPlayAgain = { restartKey++ },
+            onExit = onExit,
+            modifier = modifier
+        )
+        return
+    }
+
+    val mascotMood = when {
+        lives <= 1 -> PipMood.OOPS
+        freezeSeconds > 0f || combo >= 5 -> PipMood.FEVER
+        combo >= 1 -> PipMood.CHEER
+        else -> PipMood.FOCUSED
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .testTag("math_drop_screen"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Polished HUD Header: Pause | 3 Hearts | High Score + Live Score
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                PausePillButton(onClick = { isPaused = true })
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(3) { idx ->
+                        Icon(
+                            imageVector = if (idx < lives) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = null,
+                            tint = if (idx < lives) palette.coral else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HighScorePill(score = score, highScore = highScore)
+                    Surface(shape = RoundedCornerShape(12.dp), color = palette.emeraldSoft) {
+                        Text(
+                            text = "$score",
+                            color = palette.emeraldDeep,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // Falling Playfield Arena (Rich Deep Navy Void + Laser Floor + Floating Popups)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF0A1428),
+                border = BorderStroke(
+                    width = if (freezeSeconds > 0f) 2.dp else 1.2.dp,
+                    color = if (freezeSeconds > 0f) palette.sky else palette.border.copy(alpha = 0.55f)
+                )
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val fieldW = maxWidth
+                    val fieldH = maxHeight
+                    val laneW = fieldW / 3f
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+                        drawLine(Color.White.copy(alpha = 0.06f), Offset(w / 3f, 0f), Offset(w / 3f, h * 0.89f), 1.5f)
+                        drawLine(Color.White.copy(alpha = 0.06f), Offset(w * 2f / 3f, 0f), Offset(w * 2f / 3f, h * 0.89f), 1.5f)
+
+                        if (freezeSeconds > 0f) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    listOf(Color(0xFF38BDF8).copy(alpha = 0.16f), Color.Transparent)
+                                )
+                            )
+                        }
+
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color(0xFFEF4444).copy(alpha = 0.25f)),
+                                startY = h * 0.76f,
+                                endY = h * 0.90f
+                            ),
+                            topLeft = Offset(0f, h * 0.76f),
+                            size = androidx.compose.ui.geometry.Size(w, h * 0.14f)
+                        )
+                        drawLine(
+                            color = Color(0xFFEF4444),
+                            start = Offset(0f, h * 0.89f),
+                            end = Offset(w, h * 0.89f),
+                            strokeWidth = 4.5f
+                        )
+
+                        particles.forEach { p ->
+                            drawCircle(
+                                color = p.color.copy(alpha = p.life.coerceIn(0f, 1f)),
+                                radius = (7.5f * p.life).coerceAtLeast(2f) * density,
+                                center = Offset(p.xFrac * w, p.yFrac * h)
+                            )
+                        }
+                    }
+
+                    // Falling Equation Tiles
+                    blocks.forEach { block ->
+                        val isDanger = block.yFraction > 0.64f
+                        val tileBg = when {
+                            block.isGolden -> Color(0xFFF59E0B)
+                            isDanger -> Color(0xFFDC2626)
+                            else -> Color(0xFF152645)
+                        }
+                        val tileBorder = when {
+                            block.isGolden -> Color(0xFFFDE68A)
+                            isDanger -> Color(0xFFFCA5A5)
+                            else -> Color(0xFF38BDF8).copy(alpha = 0.65f)
+                        }
+                        val yOffset = (fieldH - 58.dp) * block.yFraction.coerceIn(-0.04f, 0.91f)
+                        val xOffset = laneW * block.lane + 6.dp
+
+                        Surface(
+                            modifier = Modifier
+                                .offset(x = xOffset, y = yOffset)
+                                .width(laneW - 12.dp)
+                                .height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = tileBg,
+                            border = BorderStroke(1.5.dp, tileBorder),
+                            shadowElevation = 5.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Text(
+                                    text = block.question.expression,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = if (block.question.expression.length > 7) 14.sp else 16.sp
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // Floating "+pts" Popups!
+                    popups.forEach { tag ->
+                        val yOff = (fieldH - 40.dp) * tag.yFrac.coerceIn(0.04f, 0.85f)
+                        val xOff = laneW * tag.lane + 4.dp
+                        Box(
+                            modifier = Modifier
+                                .offset(x = xOff, y = yOff)
+                                .width(laneW - 8.dp)
+                                .alpha(tag.life.coerceIn(0f, 1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tag.text,
+                                color = tag.color,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            )
+                        }
+                    }
+
+                    // Freeze Banner Pill if active
+                    if (freezeSeconds > 0f) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 8.dp),
+                            shape = RoundedCornerShape(50),
+                            color = palette.sky
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.AcUnit, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "TIME FROZEN",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold)
+                                )
+                            }
+                        }
+                    }
+
+                    // Live Companion Coach Docked at Bottom Strip
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            MascotAvatar2D(
+                                mascotId = mascotId,
+                                mood = mascotMood,
+                                hatId = hatId,
+                                colorId = colorId,
+                                fxId = fxId,
+                                size = 34.dp,
+                                reactionNonce = reactionNonce
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = bannerText,
+                                color = Color.White.copy(alpha = 0.88f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                        }
+                        if (combo >= 3) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.LocalFireDepartment, null, tint = palette.amber, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = "${combo}×",
+                                    color = palette.amber,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sleek inline blaster input bar
+            val inputAccent by animateColorAsState(
+                targetValue = if (typedInput.isNotEmpty()) palette.emerald else palette.border,
+                animationSpec = tween(120),
+                label = "drop_input"
+            )
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.5.dp, inputAccent)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (typedInput.isEmpty()) "Type answer to blast" else typedInput,
+                        color = if (typedInput.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (typedInput.isEmpty()) 15.sp else 24.sp
+                        )
+                    )
+                }
+            }
+
+            // Tactile Numpad with procedural sound tap
+            CleanSpeedNumpad(
+                onDigit = { d ->
+                    SoundEffectEngine.playTap()
+                    if (typedInput.length < 5) {
+                        val next = typedInput + d
+                        typedInput = next
+                        checkTypedMatch(next)
+                    }
+                },
+                onBackspace = {
+                    SoundEffectEngine.playTap()
+                    if (typedInput.isNotEmpty()) typedInput = typedInput.dropLast(1)
+                },
+                onClear = {
+                    SoundEffectEngine.playTap()
+                    typedInput = ""
+                },
+                onSubmit = { checkTypedMatch(typedInput) },
+                autoSubmitEnabled = true,
+                hapticsEnabled = hapticsEnabled
+            )
+        }
+
+        // Pause / Resume Overlay
+        GamePauseOverlay(
+            visible = isPaused && !isGameOver,
+            gameTitle = "Math Drop · ${difficulty.label}",
+            score = score,
+            highScore = highScore,
+            mascotId = mascotId,
+            hatId = hatId,
+            colorId = colorId,
+            fxId = fxId,
+            soundEnabled = soundEnabled,
+            hapticsEnabled = hapticsEnabled,
+            onToggleSound = onToggleSound,
+            onToggleHaptics = onToggleHaptics,
+            onResume = { isPaused = false },
+            onRestart = { restartKey++ },
+            onQuit = onExit
+        )
+    }
+}

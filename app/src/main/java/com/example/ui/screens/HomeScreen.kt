@@ -1,0 +1,805 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.WavingHand
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.audio.SoundEffectEngine
+import com.example.data.local.DailyMissionEntity
+import com.example.data.local.OperationStatEntity
+import com.example.data.local.UserProfileEntity
+import com.example.data.model.Difficulty
+import com.example.data.model.GameCatalog
+import com.example.data.model.OperationType
+import com.example.ui.components.ChunkyButton
+import com.example.ui.components.CleanCard
+import com.example.ui.components.MascotAvatar2D
+import com.example.ui.components.PipMood
+import com.example.ui.components.SegmentedControl
+import com.example.ui.components.mascotTrickLabel
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
+import com.example.viewmodel.QuickDrillConfig
+
+private enum class GoalsTab(val label: String) {
+    DAILY("Daily"),
+    WEEKLY("Weekly")
+}
+
+@Composable
+fun HomeScreen(
+    profile: UserProfileEntity,
+    quickConfig: QuickDrillConfig,
+    dailyMissions: List<DailyMissionEntity>,
+    weeklyMissions: List<DailyMissionEntity>,
+    operationStats: List<OperationStatEntity>,
+    todayEpochDay: Long,
+    onSelectDifficulty: (Difficulty) -> Unit,
+    onSelectDuration: (Int) -> Unit,
+    onSelectOperation: (OperationType) -> Unit,
+    onStartSpeedDrill: () -> Unit,
+    onStartSurvival: () -> Unit,
+    onStartSquaresQuick: () -> Unit,
+    onStartSmartDrill: (OperationType) -> Unit,
+    onHighFiveMascot: () -> Unit,
+    onClaimMission: (DailyMissionEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val haptic = LocalHapticFeedback.current
+    val (level, levelProgress) = GameCatalog.calculateLevelFromXp(profile.xp)
+    val (bondLevel, bondProgress) = GameCatalog.calculateMascotBond(profile.mascotBondXp)
+    val equippedTitle = GameCatalog.rewards.firstOrNull { it.id == profile.equippedTitleId }?.name ?: "Spark Rookie"
+    val activeMascot = GameCatalog.getMascotById(profile.equippedMascotId)
+    val mascotAccent = Color(activeMascot.accentHex)
+    val dailyGiftReady = profile.lastMascotGiftDay != todayEpochDay
+
+    // Identify weakest operation for 1-tap Smart Drill (falls back to 60s Mixed Warm-Up)
+    val smartTargetOp = remember(operationStats) {
+        val eligible = operationStats.filter { it.totalAttempts >= 3 }
+        val weakest = eligible.minWithOrNull(
+            compareBy<OperationStatEntity> { it.correctAttempts.toDouble() / it.totalAttempts.coerceAtLeast(1) }
+                .thenByDescending { it.totalResponseMs.toDouble() / it.totalAttempts.coerceAtLeast(1) }
+        )
+        OperationType.entries.firstOrNull { it.name == weakest?.operation } ?: OperationType.MIXED
+    }
+
+    var tipSeed by remember { mutableIntStateOf(profile.totalSolved % 7) }
+    var trickNonce by remember { mutableIntStateOf(0) }
+    var speechLine by remember(activeMascot.id) {
+        mutableStateOf(GameCatalog.mascotTipOfTheMoment(tipSeed, activeMascot.name))
+    }
+    var selectedGoalsTab by remember { mutableStateOf(GoalsTab.DAILY) }
+
+    val dailyReadyCount = dailyMissions.count { !it.claimed && it.currentCount >= it.targetCount }
+    val weeklyReadyCount = weeklyMissions.count { !it.claimed && it.currentCount >= it.targetCount }
+
+    fun triggerCompanionTrick() {
+        trickNonce++
+        if (profile.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        SoundEffectEngine.playMascotJoy(trickNonce)
+        speechLine = if (trickNonce % 2 == 1) {
+            mascotTrickLabel(trickNonce, activeMascot.name)
+        } else {
+            tipSeed++
+            GameCatalog.mascotTipOfTheMoment(tipSeed, activeMascot.name)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 580.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 1. SIGNATURE INTERACTIVE COMPANION HERO CARD (Main Attraction!)
+            item {
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, mascotAccent.copy(alpha = if (palette.isDark) 0.38f else 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        mascotAccent.copy(alpha = if (palette.isDark) 0.16f else 0.10f),
+                                        palette.indigo.copy(alpha = if (palette.isDark) 0.10f else 0.04f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                            .padding(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Interactive Tap Stage for Active Mascot (6 Unique Tricks!)
+                                Box(
+                                    modifier = Modifier
+                                        .size(96.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(mascotAccent.copy(alpha = if (palette.isDark) 0.16f else 0.12f))
+                                        .testTag("home_mascot_avatar")
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { triggerCompanionTrick() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    MascotAvatar2D(
+                                        mascotId = profile.equippedMascotId,
+                                        mood = if (trickNonce > 0) PipMood.CHEER else PipMood.IDLE,
+                                        hatId = profile.equippedHatId,
+                                        colorId = profile.equippedColorId,
+                                        fxId = profile.equippedFxId,
+                                        size = 86.dp,
+                                        trickNonce = trickNonce
+                                    )
+                                }
+
+                                Spacer(Modifier.width(14.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "Hi, ${profile.displayName}",
+                                            style = MaterialTheme.typography.titleLarge.copy(
+                                                fontFamily = NunitoFontFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = palette.emeraldSoft
+                                        ) {
+                                            Text(
+                                                text = "Lv $level",
+                                                color = palette.emeraldDeep,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+
+                                    // Active Mascot Perk + Bond Level Pill Row
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = mascotAccent.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = activeMascot.perkLabel,
+                                                color = mascotAccent,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 10.5.sp
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Text(
+                                            text = "Bond Lv $bondLevel",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    // Clean Dual Progress (Player XP + Companion Bond)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        LinearProgressIndicator(
+                                            progress = { levelProgress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                            color = palette.emerald,
+                                            trackColor = palette.subtleSurface,
+                                            strokeCap = StrokeCap.Round
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { bondProgress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                            color = mascotAccent,
+                                            trackColor = palette.subtleSurface,
+                                            strokeCap = StrokeCap.Round
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "$equippedTitle · Tap ${activeMascot.name} for tricks",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            // Crisp Animated Speech Bubble from Your Companion
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.subtleSurface.copy(alpha = 0.85f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                AnimatedContent(
+                                    targetState = speechLine,
+                                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                    label = "speech_anim"
+                                ) { line ->
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+
+                            // Evenly Balanced Companion Action Strip (High-Five + Speed Tricks)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    onClick = {
+                                        triggerCompanionTrick()
+                                        onHighFiveMascot()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                        .testTag("companion_high_five_btn"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (dailyGiftReady) palette.amberSoft else palette.subtleSurface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (dailyGiftReady) palette.amber.copy(alpha = 0.55f) else palette.border
+                                    )
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.WavingHand,
+                                            contentDescription = "High-five mascot",
+                                            tint = if (dailyGiftReady) palette.amber else mascotAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (dailyGiftReady) "High-Five +25" else "Cheer Buddy",
+                                            color = if (dailyGiftReady) palette.amberDeep else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        SoundEffectEngine.playTap()
+                                        onStartSmartDrill(smartTargetOp)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                        .testTag("smart_drill_button"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = palette.skySoft,
+                                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.35f))
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.TrackChanges,
+                                            contentDescription = "Smart drill",
+                                            tint = palette.sky,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (smartTargetOp == OperationType.MIXED) "60s Warm-Up"
+                                            else "Fix: ${smartTargetOp.label}",
+                                            color = palette.skyDeep,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. PERFECTLY ALIGNED, ZERO-WRAP SPEED SPRINT LAUNCHER CARD
+            item {
+                CleanCard(contentPadding = PaddingValues(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Speed Sprint",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = palette.subtleSurface
+                        ) {
+                            Text(
+                                text = "3 tries · Auto-scale",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Full-Width Zero-Wrap Duration Bar (1 min | 2 min | 5 min)
+                    SegmentedControl(
+                        options = GameCatalog.timedDurationsSeconds,
+                        selected = quickConfig.durationSeconds,
+                        labelFor = { "${it / 60} min" },
+                        tagFor = { "duration_$it" },
+                        onSelect = {
+                            SoundEffectEngine.playTap()
+                            onSelectDuration(it)
+                        }
+                    )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Full-Width Difficulty Control (Easy | Medium | Hard | Expert)
+                    SegmentedControl(
+                        options = Difficulty.entries,
+                        selected = quickConfig.difficulty,
+                        labelFor = { it.label },
+                        tagFor = { "diff_${it.name.lowercase()}" },
+                        onSelect = {
+                            SoundEffectEngine.playTap()
+                            onSelectDifficulty(it)
+                        }
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Crisp 6-Operation Pill Strip (Mix, +, −, ×, ÷, x²)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OperationType.entries.forEach { op ->
+                            val selected = quickConfig.operation == op
+                            Surface(
+                                onClick = {
+                                    SoundEffectEngine.playTap()
+                                    onSelectOperation(op)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .testTag("op_${op.name.lowercase()}"),
+                                shape = RoundedCornerShape(11.dp),
+                                color = if (selected) palette.emerald else palette.subtleSurface
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = op.symbol,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            fontSize = if (op == OperationType.MIXED) 12.sp else 15.sp
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(14.dp))
+
+                    val opTag = if (quickConfig.operation == OperationType.MIXED) "" else " · ${quickConfig.operation.label}"
+                    ChunkyButton(
+                        text = "Start ${quickConfig.durationSeconds / 60} min ${quickConfig.difficulty.label}$opTag",
+                        leadingIcon = Icons.Rounded.PlayArrow,
+                        height = 50.dp,
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onStartSpeedDrill()
+                        },
+                        testTag = "start_speed_drill_button",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // 3. SYMMETRICAL 2-COLUMN QUICK MODES (Clean Top-Icon Vertical Layout -> Zero Cramped Wrapping!)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CleanCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("start_survival_card"),
+                        borderColor = palette.coral.copy(alpha = 0.25f),
+                        contentPadding = PaddingValues(15.dp),
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onStartSurvival()
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.coralSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Favorite,
+                                    contentDescription = null,
+                                    tint = palette.coral,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = palette.coralSoft) {
+                                Text(
+                                    text = "3 ♥",
+                                    color = palette.coral,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Endless Surge",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Survive rising pace",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    CleanCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("start_squares_quick_card"),
+                        borderColor = palette.indigo.copy(alpha = 0.25f),
+                        contentPadding = PaddingValues(15.dp),
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onStartSquaresQuick()
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.indigoSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = palette.indigo,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = palette.indigoSoft) {
+                                Text(
+                                    text = "50²",
+                                    color = palette.indigo,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Squares Blitz",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "2 min up to 50²",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            // 4. ORGANIZED DAILY & WEEKLY GOALS HUB
+            val shownMissions = if (selectedGoalsTab == GoalsTab.DAILY) dailyMissions else weeklyMissions
+            if (dailyMissions.isNotEmpty() || weeklyMissions.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (selectedGoalsTab == GoalsTab.DAILY) "Today's Goals" else "Weekly Grind",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = NunitoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = if (selectedGoalsTab == GoalsTab.DAILY) "Daily coin & XP boosts"
+                                    else "Big weekly coin drops",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.subtleSurface
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    GoalsTab.entries.forEach { tab ->
+                                        val isSel = selectedGoalsTab == tab
+                                        val hasReady = (tab == GoalsTab.DAILY && dailyReadyCount > 0) ||
+                                            (tab == GoalsTab.WEEKLY && weeklyReadyCount > 0)
+                                        Surface(
+                                            onClick = {
+                                                SoundEffectEngine.playTap()
+                                                selectedGoalsTab = tab
+                                            },
+                                            shape = RoundedCornerShape(9.dp),
+                                            color = if (isSel) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                            modifier = Modifier.testTag("goals_tab_${tab.name.lowercase()}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = tab.label,
+                                                    color = if (isSel) MaterialTheme.colorScheme.onSurface
+                                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold
+                                                    ),
+                                                    maxLines = 1
+                                                )
+                                                if (hasReady) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(7.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.amber)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        CleanCard(contentPadding = PaddingValues(0.dp)) {
+                            shownMissions.forEachIndexed { idx, mission ->
+                                val completed = mission.currentCount >= mission.targetCount
+                                val progress = (mission.currentCount.toFloat() / mission.targetCount.toFloat()).coerceIn(0f, 1f)
+                                val accentColor = if (selectedGoalsTab == GoalsTab.WEEKLY) palette.indigo else palette.emerald
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = mission.title,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                            color = if (completed) palette.amber else accentColor,
+                                            trackColor = palette.subtleSurface,
+                                            strokeCap = StrokeCap.Round
+                                        )
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(
+                                            text = "${mission.currentCount}/${mission.targetCount}  ·  +${mission.rewardCoins} coins  ·  +${mission.rewardXp} XP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    when {
+                                        mission.claimed -> Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = "Goal claimed",
+                                            tint = palette.emerald,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        completed -> ChunkyButton(
+                                            text = "Claim",
+                                            containerColor = palette.amber,
+                                            lipColor = palette.amberDeep,
+                                            contentColor = Color.White,
+                                            height = 38.dp,
+                                            onClick = {
+                                                SoundEffectEngine.playVictory()
+                                                onClaimMission(mission)
+                                            },
+                                            testTag = "claim_${mission.missionType}",
+                                            modifier = Modifier.width(84.dp)
+                                        )
+                                        else -> Text(
+                                            text = "${(progress * 100).toInt()}%",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                if (idx < shownMissions.lastIndex) {
+                                    HorizontalDivider(
+                                        color = palette.border,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,471 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+data class RadarAxisPoint(
+    val symbol: String,
+    val label: String,
+    val valueFraction: Float, // 0f..1f
+    val accent: Color
+)
+
+/**
+ * Animated 240-degree NavyMaths Speed Index Gauge (0..999).
+ */
+@Composable
+fun SpeedIndexGauge(
+    score: Int,
+    rankLabel: String,
+    size: Dp = 136.dp,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    var played by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { played = true }
+
+    val targetFrac = (score / 999f).coerceIn(0f, 1f)
+    val animatedFrac by animateFloatAsState(
+        targetValue = if (played) targetFrac else 0f,
+        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+        label = "speed_gauge"
+    )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+            val strokePx = 11.dp.toPx()
+            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+            val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+            val startAngle = 150f
+            val maxSweep = 240f
+
+            // Track arc
+            drawArc(
+                color = palette.subtleSurface,
+                startAngle = startAngle,
+                sweepAngle = maxSweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            // Active gradient arc
+            val activeSweep = (maxSweep * animatedFrac).coerceAtLeast(if (score > 0) 6f else 0f)
+            if (activeSweep > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(palette.indigo, palette.sky, palette.emerald, palette.sky)
+                    ),
+                    startAngle = startAngle,
+                    sweepAngle = activeSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+
+                // Glowing tip bead
+                val endRad = Math.toRadians((startAngle + activeSweep).toDouble())
+                val cx = this.size.width / 2f
+                val cy = this.size.height / 2f
+                val radius = arcSize.width / 2f
+                val tipX = cx + (radius * cos(endRad)).toFloat()
+                val tipY = cy + (radius * sin(endRad)).toFloat()
+                drawCircle(
+                    color = Color.White,
+                    radius = strokePx * 0.34f,
+                    center = Offset(tipX, tipY)
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
+            Text(
+                text = "$score",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 30.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = rankLabel.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = NunitoFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp,
+                    fontSize = 10.sp
+                ),
+                color = palette.sky
+            )
+        }
+    }
+}
+
+/**
+ * 5-Axis Pentagon Cognitive Skill Radar Chart (Add, Sub, Mul, Div, Squares).
+ */
+@Composable
+fun SkillRadarChart(
+    axes: List<RadarAxisPoint>,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    var played by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { played = true }
+
+    val animProgress by animateFloatAsState(
+        targetValue = if (played) 1f else 0f,
+        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        label = "radar_anim"
+    )
+
+    val count = axes.size.coerceAtLeast(3)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(238.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(182.dp)) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val maxR = size.minDimension * 0.44f
+            val stepAngle = (2.0 * PI) / count
+
+            fun pointFor(index: Int, radiusFrac: Float): Offset {
+                val angle = -PI / 2.0 + index * stepAngle
+                return Offset(
+                    x = cx + (maxR * radiusFrac * cos(angle)).toFloat(),
+                    y = cy + (maxR * radiusFrac * sin(angle)).toFloat()
+                )
+            }
+
+            // 4 concentric pentagon web rings
+            listOf(0.25f, 0.5f, 0.75f, 1f).forEach { ring ->
+                val ringPath = Path()
+                for (i in 0 until count) {
+                    val p = pointFor(i, ring)
+                    if (i == 0) ringPath.moveTo(p.x, p.y) else ringPath.lineTo(p.x, p.y)
+                }
+                ringPath.close()
+                drawPath(
+                    path = ringPath,
+                    color = palette.border.copy(alpha = if (ring == 1f) 0.9f else 0.45f),
+                    style = Stroke(width = if (ring == 1f) 1.5.dp.toPx() else 1.dp.toPx())
+                )
+            }
+
+            // Spokes from center to each vertex
+            for (i in 0 until count) {
+                val outer = pointFor(i, 1f)
+                drawLine(
+                    color = palette.border.copy(alpha = 0.5f),
+                    start = Offset(cx, cy),
+                    end = outer,
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            // Filled Skill Polygon
+            val polyPath = Path()
+            val vertices = mutableListOf<Offset>()
+            axes.forEachIndexed { idx, axis ->
+                val v = (axis.valueFraction.coerceIn(0.08f, 1f)) * animProgress
+                val pt = pointFor(idx, v)
+                vertices.add(pt)
+                if (idx == 0) polyPath.moveTo(pt.x, pt.y) else polyPath.lineTo(pt.x, pt.y)
+            }
+            polyPath.close()
+
+            drawPath(
+                path = polyPath,
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.sky.copy(alpha = 0.36f),
+                        palette.emerald.copy(alpha = 0.16f)
+                    ),
+                    center = Offset(cx, cy),
+                    radius = maxR
+                )
+            )
+            drawPath(
+                path = polyPath,
+                color = palette.sky,
+                style = Stroke(
+                    width = 2.4.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+
+            // Colored vertex nodes
+            vertices.forEachIndexed { idx, pt ->
+                drawCircle(
+                    color = axes[idx].accent,
+                    radius = 5.dp.toPx(),
+                    center = pt
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 2.dp.toPx(),
+                    center = pt
+                )
+            }
+        }
+
+        // Clean perimeter axis badges positioned around the pentagon
+        if (axes.size == 5) {
+            RadarLabelBadge(axes[0], Modifier.align(Alignment.TopCenter))
+            RadarLabelBadge(axes[1], Modifier.align(Alignment.CenterEnd).padding(bottom = 36.dp, end = 4.dp))
+            RadarLabelBadge(axes[2], Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 4.dp))
+            RadarLabelBadge(axes[3], Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 4.dp))
+            RadarLabelBadge(axes[4], Modifier.align(Alignment.CenterStart).padding(bottom = 36.dp, start = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RadarLabelBadge(
+    axis: RadarAxisPoint,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "${axis.symbol} ${axis.label}",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 11.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "${(axis.valueFraction * 100).toInt()}%",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp
+            ),
+            color = axis.accent
+        )
+    }
+}
+
+/**
+ * Smooth Area & Line Trend Chart for recent sessions (Speed QPM / Accuracy % / Score).
+ */
+@Composable
+fun PerformanceTrendChart(
+    values: List<Float>,
+    lineColor: Color,
+    unitSuffix: String,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    var played by remember { mutableStateOf(false) }
+    LaunchedEffect(values) { played = true }
+
+    val animProgress by animateFloatAsState(
+        targetValue = if (played) 1f else 0f,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "trend_anim"
+    )
+
+    if (values.size < 2) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(132.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Complete 2+ runs to unlock your live progression curve",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
+
+    val minVal = values.minOrNull() ?: 0f
+    val maxVal = values.maxOrNull() ?: 1f
+    val span = (maxVal - minVal).coerceAtLeast(1f)
+    val paddedMin = (minVal - span * 0.15f).coerceAtLeast(0f)
+    val paddedMax = maxVal + span * 0.15f
+    val effectiveSpan = (paddedMax - paddedMin).coerceAtLeast(1f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(138.dp)
+                .padding(horizontal = 6.dp, vertical = 8.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+
+            // 3 clean dashed guide lines
+            listOf(0f, 0.5f, 1f).forEach { frac ->
+                val y = h * frac
+                drawLine(
+                    color = palette.border.copy(alpha = 0.55f),
+                    start = Offset(0f, y),
+                    end = Offset(w, y),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = dashEffect
+                )
+            }
+
+            val pts = values.mapIndexed { i, v ->
+                val x = (i.toFloat() / (values.lastIndex).coerceAtLeast(1)) * w
+                val normY = ((v - paddedMin) / effectiveSpan).coerceIn(0f, 1f)
+                val y = h - (normY * h * animProgress)
+                Offset(x, y)
+            }
+
+            // Smooth cubic bezier line & area fill
+            val linePath = Path().apply {
+                moveTo(pts.first().x, pts.first().y)
+                for (i in 0 until pts.lastIndex) {
+                    val p0 = pts[i]
+                    val p1 = pts[i + 1]
+                    val midX = (p0.x + p1.x) / 2f
+                    cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                }
+            }
+
+            val fillPath = Path().apply {
+                addPath(linePath)
+                lineTo(pts.last().x, h)
+                lineTo(pts.first().x, h)
+                close()
+            }
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lineColor.copy(alpha = 0.28f),
+                        lineColor.copy(alpha = 0.02f)
+                    ),
+                    startY = 0f,
+                    endY = h
+                )
+            )
+
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(
+                    width = 2.8.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+
+            // Highlight points (with glow on latest point)
+            pts.forEachIndexed { idx, pt ->
+                val isLast = idx == pts.lastIndex
+                if (isLast) {
+                    drawCircle(
+                        color = lineColor.copy(alpha = 0.25f),
+                        radius = 9.dp.toPx(),
+                        center = pt
+                    )
+                }
+                drawCircle(
+                    color = lineColor,
+                    radius = if (isLast) 4.8.dp.toPx() else 3.2.dp.toPx(),
+                    center = pt
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = if (isLast) 2.2.dp.toPx() else 1.4.dp.toPx(),
+                    center = pt
+                )
+            }
+        }
+
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Oldest (${values.size} runs)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Peak ${maxVal.toInt()}$unitSuffix",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = lineColor
+            )
+            Text(
+                text = "Latest",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

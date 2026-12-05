@@ -1,0 +1,591 @@
+package com.example.data.repository
+
+import com.example.data.local.ClaimedChestEntity
+import com.example.data.local.DailyActivityCount
+import com.example.data.local.DailyMissionEntity
+import com.example.data.local.NumSparkDao
+import com.example.data.local.OperationStatEntity
+import com.example.data.local.QuestProgressEntity
+import com.example.data.local.SessionHistoryEntity
+import com.example.data.local.UnlockedRewardEntity
+import com.example.data.local.UserProfileEntity
+import com.example.data.model.ChapterChest
+import com.example.data.model.Difficulty
+import com.example.data.model.GameCatalog
+import com.example.data.model.GameMode
+import com.example.data.model.MascotDefinition
+import com.example.data.model.OperationType
+import com.example.data.model.RewardCategory
+import com.example.data.model.RewardItem
+import com.example.data.model.SessionSummaryResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.TimeZone
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+data class OperationAttemptRecord(
+    val operation: OperationType,
+    val isCorrect: Boolean,
+    val responseMs: Long
+)
+
+class NumSparkRepository(private val dao: NumSparkDao) {
+
+    fun currentEpochDay(): Long {
+        val now = System.currentTimeMillis()
+        val tzOffset = TimeZone.getDefault().getOffset(now)
+        return (now + tzOffset) / 86_400_000L
+    }
+
+    fun currentEpochWeek(): Long = (currentEpochDay() + 3L) / 7L
+
+    val profile: Flow<UserProfileEntity> = dao.observeProfile().map { it ?: UserProfileEntity() }
+    val recentSessions: Flow<List<SessionHistoryEntity>> = dao.observeRecentSessions()
+    val questProgress: Flow<Map<String, QuestProgressEntity>> =
+        dao.observeQuestProgress().map { list -> list.associateBy { it.nodeId } }
+    val unlockedRewardIds: Flow<Set<String>> =
+        dao.observeUnlockedRewards().map { list ->
+            list.map { it.rewardId }.toSet() + setOf(
+                "mascot_pip",
+                "title_spark",
+                "hat_none",
+                "color_default",
+                "fx_none"
+            )
+        }
+    val claimedChestIds: Flow<Set<String>> =
+        dao.observeClaimedChests().map { list -> list.map { it.chestId }.toSet() }
+    val operationStats: Flow<List<OperationStatEntity>> = dao.observeOperationStats()
+
+    fun observeDailyMissions(): Flow<List<DailyMissionEntity>> =
+        dao.observeMissions(currentEpochDay(), "DAILY")
+
+    fun observeWeeklyMissions(): Flow<List<DailyMissionEntity>> =
+        dao.observeMissions(currentEpochWeek(), "WEEKLY")
+
+    fun observeHeatmapActivity(days: Int = 35): Flow<Map<Long, Int>> {
+        val since = currentEpochDay() - (days - 1)
+        return dao.observeDailyActivitySince(since).map { rows: List<DailyActivityCount> ->
+            rows.associate { it.epochDay to it.totalSolved }
+        }
+    }
+
+    suspend fun ensureInitialized() {
+        val existing = dao.getProfileOnce()
+        if (existing == null) {
+            dao.upsertProfile(UserProfileEntity())
+        }
+        listOf("mascot_pip", "title_spark", "hat_none", "color_default", "fx_none").forEach {
+            dao.insertUnlockedReward(UnlockedRewardEntity(it))
+        }
+        ensureMissions()
+    }
+
+    suspend fun ensureMissions() {
+        val today = currentEpochDay()
+        val existingDaily = dao.getMissionsOnce(today, "DAILY")
+        if (existingDaily.isEmpty()) {
+            val daily = listOf(
+                DailyMissionEntity(
+                    missionKey = "D_${today}_1_solve",
+                    epochDay = today,
+                    periodType = "DAILY",
+                    missionType = "SOLVE_COUNT",
+                    title = "Solve 40 calculations today",
+                    targetCount = 40,
+                    rewardCoins = 50,
+                    rewardXp = 65
+                ),
+                DailyMissionEntity(
+                    missionKey = "D_${today}_2_accuracy",
+                    epochDay = today,
+                    periodType = "DAILY",
+                    missionType = "HIGH_ACCURACY",
+                    title = "Finish a run with 88%+ accuracy",
+                    targetCount = 1,
+                    rewardCoins = 60,
+                    rewardXp = 80
+                ),
+                DailyMissionEntity(
+                    missionKey = "D_${today}_3_game",
+                    epochDay = today,
+                    periodType = "DAILY",
+                    missionType = "PLAY_ARCADE_OR_QUEST",
+                    title = "Play any Arcade Game or Quest",
+                    targetCount = 1,
+                    rewardCoins = 65,
+                    rewardXp = 90
+                )
+            )
+            dao.upsertDailyMissions(daily)
+        }
+
+        val week = currentEpochWeek()
+        val existingWeekly = dao.getMissionsOnce(week, "WEEKLY")
+        if (existingWeekly.isEmpty()) {
+            val weekly = listOf(
+                DailyMissionEntity(
+                    missionKey = "W_${week}_1_solve",
+                    epochDay = week,
+                    periodType = "WEEKLY",
+                    missionType = "WEEKLY_SOLVE",
+                    title = "Solve 300 calculations this week",
+                    targetCount = 300,
+                    rewardCoins = 220,
+                    rewardXp = 320
+                ),
+                DailyMissionEntity(
+                    missionKey = "W_${week}_2_games",
+                    epochDay = week,
+                    periodType = "WEEKLY",
+                    missionType = "WEEKLY_GAMES",
+                    title = "Complete 5 Arcade or Bot Duel games",
+                    targetCount = 5,
+                    rewardCoins = 260,
+                    rewardXp = 360
+                ),
+                DailyMissionEntity(
+                    missionKey = "W_${week}_3_quests",
+                    epochDay = week,
+                    periodType = "WEEKLY",
+                    missionType = "WEEKLY_QUESTS",
+                    title = "Clear 3 Quest stages this week",
+                    targetCount = 3,
+                    rewardCoins = 300,
+                    rewardXp = 420
+                )
+            )
+            dao.upsertDailyMissions(weekly)
+        }
+    }
+
+    suspend fun recordCompletedSession(
+        mode: GameMode,
+        difficulty: Difficulty,
+        durationSeconds: Int,
+        elapsedSeconds: Int,
+        correctCount: Int,
+        wrongCount: Int,
+        score: Int,
+        maxCombo: Int,
+        peakTier: Int,
+        attempts: List<OperationAttemptRecord>,
+        questNodeId: String? = null,
+        botId: String? = null,
+        botScore: Int = 0
+    ): SessionSummaryResult {
+        ensureInitialized()
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        val today = currentEpochDay()
+        val week = currentEpochWeek()
+        val totalAnswered = correctCount + wrongCount
+        val accuracy = if (totalAnswered > 0) {
+            ((correctCount.toDouble() / totalAnswered) * 100.0).roundToInt().coerceIn(0, 100)
+        } else 0
+
+        val effectiveMinutes = (elapsedSeconds.coerceAtLeast(5)) / 60.0
+        val qpm = if (correctCount > 0) (correctCount / effectiveMinutes) else 0.0
+
+        var xpEarned = (correctCount * difficulty.baseXpPerCorrect) +
+            (maxCombo * 2) +
+            if (accuracy >= 90 && totalAnswered >= 8) 25 else 0
+        var coinsEarned = (correctCount * 1.4 * difficulty.scoreMultiplier).roundToInt() +
+            (maxCombo / 2)
+
+        // Apply active Mascot Companion passive perk!
+        when (profile.equippedMascotId) {
+            "mascot_pip" -> if (mode == GameMode.SPEED_DRILL) xpEarned = (xpEarned * 1.10).roundToInt()
+            "mascot_mochi" -> if (maxCombo >= 5) coinsEarned = (coinsEarned * 1.15).roundToInt()
+            "mascot_kibo" -> if (attempts.any { it.operation == OperationType.SQUARES }) xpEarned = (xpEarned * 1.20).roundToInt()
+            "mascot_pebble" -> if (mode == GameMode.QUEST) coinsEarned = (coinsEarned * 1.15).roundToInt()
+            "mascot_bloop" -> if (mode == GameMode.ARCADE_DROP || mode == GameMode.ARCADE_TRUE_FALSE || mode == GameMode.ARCADE_MATRIX || mode == GameMode.ARCADE_OPERATOR) {
+                coinsEarned = (coinsEarned * 1.20).roundToInt()
+            }
+            "mascot_astro" -> {
+                xpEarned = (xpEarned * 1.20).roundToInt()
+                coinsEarned = (coinsEarned * 1.20).roundToInt()
+            }
+        }
+
+        // Quest progression (respecting precision, combo, squares, speed, boss rules!)
+        var questStars = 0
+        var questCleared = false
+        if (mode == GameMode.QUEST && questNodeId != null) {
+            val node = GameCatalog.getQuestById(questNodeId)
+            val passedCount = correctCount >= node.targetCorrect
+            val passedAcc = accuracy >= node.targetAccuracy
+            val passedCombo = node.targetCombo <= 0 || maxCombo >= node.targetCombo
+            if (passedCount && passedAcc && passedCombo) {
+                questCleared = true
+                questStars = when {
+                    correctCount >= (node.targetCorrect * 1.28).roundToInt() && accuracy >= maxOf(node.targetAccuracy + 4, 92) -> 3
+                    correctCount >= (node.targetCorrect * 1.12).roundToInt() && accuracy >= maxOf(node.targetAccuracy + 2, 87) -> 2
+                    else -> 1
+                }
+                val prev = dao.getQuestProgressOnce(questNodeId)
+                if (prev == null) {
+                    xpEarned += node.rewardXp
+                    coinsEarned += node.rewardCoins
+                } else {
+                    xpEarned += node.rewardXp / 3
+                    coinsEarned += node.rewardCoins / 3
+                }
+                dao.upsertQuestProgress(
+                    QuestProgressEntity(
+                        nodeId = questNodeId,
+                        starsEarned = maxOf(prev?.starsEarned ?: 0, questStars),
+                        bestScore = maxOf(prev?.bestScore ?: 0, score),
+                        bestAccuracy = maxOf(prev?.bestAccuracy ?: 0, accuracy)
+                    )
+                )
+            }
+        }
+
+        // Bot Arena ELO & bounty
+        var wonBot = false
+        var eloDelta = 0
+        var botName: String? = null
+        if (mode == GameMode.BOT_DUEL && botId != null) {
+            val bot = GameCatalog.getBotById(botId)
+            botName = bot.name
+            wonBot = score > botScore || (score == botScore && accuracy >= 90)
+            val expected = 1.0 / (1.0 + 10.0.pow((bot.elo - profile.botElo) / 400.0))
+            val actual = if (wonBot) 1.0 else 0.0
+            eloDelta = (32.0 * (actual - expected)).roundToInt()
+            if (wonBot) {
+                if (eloDelta < 8) eloDelta = 8
+                xpEarned += bot.rewardXp
+                coinsEarned += bot.rewardCoins
+            } else {
+                if (eloDelta > -4) eloDelta = -4
+            }
+        }
+
+        // Streak update
+        val newStreak = when {
+            profile.lastPlayedEpochDay == today -> maxOf(1, profile.currentStreak)
+            profile.lastPlayedEpochDay == today - 1L -> profile.currentStreak + 1
+            else -> 1
+        }
+        val newBestStreak = maxOf(profile.bestStreak, newStreak)
+
+        // Level update
+        val oldLevel = profile.level
+        val newXp = profile.xp + xpEarned
+        val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
+        val leveledUp = newLevel > oldLevel
+        if (leveledUp) {
+            coinsEarned += 50 * (newLevel - oldLevel)
+        }
+
+        val isNewBest = score > profile.bestScore && score > 0
+        val newBestScore = maxOf(profile.bestScore, score)
+        val newBestQpm = maxOf(profile.bestQpm, qpm)
+        val newElo = (profile.botElo + eloDelta).coerceAtLeast(600)
+
+        val bondGain = (correctCount / 2).coerceIn(2, 35)
+        dao.upsertProfile(
+            profile.copy(
+                xp = newXp,
+                level = newLevel,
+                sparkCoins = profile.sparkCoins + coinsEarned,
+                currentStreak = newStreak,
+                bestStreak = newBestStreak,
+                lastPlayedEpochDay = today,
+                botElo = newElo,
+                totalSolved = profile.totalSolved + totalAnswered,
+                totalCorrect = profile.totalCorrect + correctCount,
+                bestQpm = newBestQpm,
+                bestScore = newBestScore,
+                mascotBondXp = profile.mascotBondXp + bondGain
+            )
+        )
+
+        dao.insertSession(
+            SessionHistoryEntity(
+                epochDay = today,
+                mode = mode.name,
+                difficulty = difficulty.name,
+                durationSeconds = durationSeconds,
+                totalAnswered = totalAnswered,
+                correctCount = correctCount,
+                wrongCount = wrongCount,
+                accuracyPercent = accuracy,
+                score = score,
+                qpm = qpm,
+                maxCombo = maxCombo,
+                peakTier = peakTier,
+                xpEarned = xpEarned,
+                coinsEarned = coinsEarned,
+                botName = botName,
+                botScore = botScore,
+                wonBotMatch = wonBot,
+                questNodeId = questNodeId
+            )
+        )
+
+        // Per-Operation Stats (including SQUARES!)
+        val grouped = attempts.groupBy { it.operation }
+        for ((op, records) in grouped) {
+            if (op == OperationType.MIXED) continue
+            val prev = dao.getOperationStatOnce(op.name) ?: OperationStatEntity(op.name)
+            val addCorrect = records.count { it.isCorrect }
+            val addMs = records.sumOf { it.responseMs.coerceIn(100L, 15_000L) }
+            dao.upsertOperationStat(
+                prev.copy(
+                    totalAttempts = prev.totalAttempts + records.size,
+                    correctAttempts = prev.correctAttempts + addCorrect,
+                    totalResponseMs = prev.totalResponseMs + addMs
+                )
+            )
+        }
+
+        val isArcadeOrBot = mode == GameMode.BOT_DUEL ||
+            mode == GameMode.ARCADE_DROP ||
+            mode == GameMode.ARCADE_TRUE_FALSE ||
+            mode == GameMode.ARCADE_MATRIX ||
+            mode == GameMode.ARCADE_OPERATOR
+
+        // Update Daily Missions
+        val dailyList = dao.getMissionsOnce(today, "DAILY")
+        val updatedDaily = dailyList.map { m ->
+            when (m.missionType) {
+                "SOLVE_COUNT" -> m.copy(currentCount = (m.currentCount + correctCount).coerceAtMost(m.targetCount))
+                "HIGH_ACCURACY" -> if (accuracy >= 88 && totalAnswered >= 5) m.copy(currentCount = m.targetCount) else m
+                "PLAY_ARCADE_OR_QUEST" -> if (isArcadeOrBot || mode == GameMode.QUEST) m.copy(currentCount = m.targetCount) else m
+                else -> m
+            }
+        }
+        if (updatedDaily.isNotEmpty()) dao.upsertDailyMissions(updatedDaily)
+
+        // Update Weekly Missions
+        val weeklyList = dao.getMissionsOnce(week, "WEEKLY")
+        val updatedWeekly = weeklyList.map { m ->
+            when (m.missionType) {
+                "WEEKLY_SOLVE" -> m.copy(currentCount = (m.currentCount + correctCount).coerceAtMost(m.targetCount))
+                "WEEKLY_GAMES" -> if (isArcadeOrBot && totalAnswered >= 3) {
+                    m.copy(currentCount = (m.currentCount + 1).coerceAtMost(m.targetCount))
+                } else m
+                "WEEKLY_QUESTS" -> if (questCleared) {
+                    m.copy(currentCount = (m.currentCount + 1).coerceAtMost(m.targetCount))
+                } else m
+                else -> m
+            }
+        }
+        if (updatedWeekly.isNotEmpty()) dao.upsertDailyMissions(updatedWeekly)
+
+        return SessionSummaryResult(
+            mode = mode,
+            difficulty = difficulty,
+            durationSeconds = durationSeconds,
+            totalAnswered = totalAnswered,
+            correctCount = correctCount,
+            wrongCount = wrongCount,
+            accuracyPercent = accuracy,
+            score = score,
+            qpm = qpm,
+            maxCombo = maxCombo,
+            peakTier = peakTier,
+            xpEarned = xpEarned,
+            coinsEarned = coinsEarned,
+            leveledUp = leveledUp,
+            newLevel = newLevel,
+            isNewPersonalBest = isNewBest,
+            questNodeId = questNodeId,
+            questStarsEarned = questStars,
+            questCleared = questCleared,
+            botName = botName,
+            botScore = botScore,
+            wonBotMatch = wonBot,
+            eloDelta = eloDelta
+        )
+    }
+
+    suspend fun claimMission(mission: DailyMissionEntity): Boolean {
+        if (mission.claimed || mission.currentCount < mission.targetCount) return false
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        val newXp = profile.xp + mission.rewardXp
+        val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
+        dao.upsertDailyMission(mission.copy(claimed = true))
+        dao.upsertProfile(
+            profile.copy(
+                xp = newXp,
+                level = newLevel,
+                sparkCoins = profile.sparkCoins + mission.rewardCoins
+            )
+        )
+        return true
+    }
+
+    suspend fun claimChapterChest(chest: ChapterChest): Boolean {
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        val newXp = profile.xp + chest.rewardXp
+        val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
+        dao.insertClaimedChest(ClaimedChestEntity(chest.chestId))
+        dao.upsertProfile(
+            profile.copy(
+                xp = newXp,
+                level = newLevel,
+                sparkCoins = profile.sparkCoins + chest.rewardCoins
+            )
+        )
+        return true
+    }
+
+    suspend fun buyOrEquipMascot(mascot: MascotDefinition, alreadyUnlocked: Boolean): Boolean {
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        if (!alreadyUnlocked) {
+            if (profile.sparkCoins < mascot.costCoins) return false
+            dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
+            dao.upsertProfile(
+                profile.copy(
+                    sparkCoins = profile.sparkCoins - mascot.costCoins,
+                    equippedMascotId = mascot.id,
+                    equippedColorId = "color_default"
+                )
+            )
+            return true
+        } else {
+            dao.upsertProfile(
+                profile.copy(
+                    equippedMascotId = mascot.id
+                )
+            )
+            return true
+        }
+    }
+
+    suspend fun purchaseOrEquipReward(item: RewardItem, alreadyUnlocked: Boolean): Boolean {
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        if (!alreadyUnlocked) {
+            if (profile.sparkCoins < item.costCoins) return false
+            dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
+            val updated = when (item.category) {
+                RewardCategory.TITLE -> profile.copy(
+                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    equippedTitleId = item.id
+                )
+                RewardCategory.HAT -> profile.copy(
+                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    equippedHatId = item.id
+                )
+                RewardCategory.COLOR -> profile.copy(
+                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    equippedColorId = item.id
+                )
+                RewardCategory.FX -> profile.copy(
+                    sparkCoins = profile.sparkCoins - item.costCoins,
+                    equippedFxId = item.id
+                )
+                RewardCategory.MASCOT -> profile
+            }
+            dao.upsertProfile(updated)
+            return true
+        } else {
+            val updated = when (item.category) {
+                RewardCategory.TITLE -> profile.copy(equippedTitleId = item.id)
+                RewardCategory.HAT -> profile.copy(equippedHatId = item.id)
+                RewardCategory.COLOR -> profile.copy(equippedColorId = item.id)
+                RewardCategory.FX -> profile.copy(equippedFxId = item.id)
+                RewardCategory.MASCOT -> profile
+            }
+            dao.upsertProfile(updated)
+            return true
+        }
+    }
+
+    suspend fun updateAutoSubmit(enabled: Boolean) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(autoSubmitEnabled = enabled))
+    }
+
+    suspend fun updateHaptics(enabled: Boolean) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(hapticsEnabled = enabled))
+    }
+
+    suspend fun updateSoundEnabled(enabled: Boolean) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(soundEnabled = enabled))
+    }
+
+    suspend fun updateDarkTheme(enabled: Boolean) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(darkThemeEnabled = enabled))
+    }
+
+    suspend fun updateDisplayName(name: String) {
+        val trimmed = name.trim().take(20).ifEmpty { "Speedster" }
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(displayName = trimmed))
+    }
+
+    /**
+     * Companion High-Five / Daily Treat: always boosts Bond XP slightly, and once per day
+     * rewards a cheerful +25 Spark Coins bonus!
+     */
+    suspend fun highFiveMascot(): Pair<Boolean, Int> {
+        ensureInitialized()
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val today = currentEpochDay()
+        val firstToday = p.lastMascotGiftDay != today
+        val bonusCoins = if (firstToday) 25 else 0
+        val bondAdd = if (firstToday) 20 else 3
+        dao.upsertProfile(
+            p.copy(
+                sparkCoins = p.sparkCoins + bonusCoins,
+                mascotBondXp = (p.mascotBondXp + bondAdd).coerceAtMost(9999),
+                lastMascotGiftDay = today
+            )
+        )
+        return firstToday to bonusCoins
+    }
+
+    /**
+     * Developer / Tester Redeem Code:
+     * "POTATO" unlocks max coins (99,999), max XP/Level, max Bond, ALL mascots, ALL items,
+     * and unlocks all Quest stages so the user can test every feature freely.
+     */
+    suspend fun redeemCode(rawCode: String): String? {
+        ensureInitialized()
+        val normalized = rawCode.trim().uppercase()
+        if (normalized != "POTATO") return null
+
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val maxXp = maxOf(p.xp, 120_000)
+        val (newLv, _) = GameCatalog.calculateLevelFromXp(maxXp)
+
+        // Unlock ALL 6 mascots & ALL Studio items (hats, FX, coats, titles)
+        GameCatalog.mascots.forEach { dao.insertUnlockedReward(UnlockedRewardEntity(it.id)) }
+        GameCatalog.rewards.forEach { dao.insertUnlockedReward(UnlockedRewardEntity(it.id)) }
+
+        // Unlock all Quest stages so user can try any chapter or boss immediately
+        GameCatalog.questNodes.forEach { node ->
+            val existing = dao.getQuestProgressOnce(node.id)
+            if (existing == null) {
+                dao.upsertQuestProgress(
+                    QuestProgressEntity(
+                        nodeId = node.id,
+                        starsEarned = 3,
+                        bestScore = 1500,
+                        bestAccuracy = 98
+                    )
+                )
+            }
+        }
+
+        dao.upsertProfile(
+            p.copy(
+                sparkCoins = maxOf(p.sparkCoins, 99_999),
+                xp = maxXp,
+                level = newLv,
+                currentStreak = maxOf(p.currentStreak, 14),
+                bestStreak = maxOf(p.bestStreak, 14),
+                botElo = maxOf(p.botElo, 2200),
+                mascotBondXp = maxOf(p.mascotBondXp, 800)
+            )
+        )
+        return "POTATO Activated! Max Coins, Level $newLv, All Mascots, Gear & Quests Unlocked!"
+    }
+}

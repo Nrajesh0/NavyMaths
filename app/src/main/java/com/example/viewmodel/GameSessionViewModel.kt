@@ -1,0 +1,537 @@
+package com.example.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.audio.SoundEffectEngine
+import com.example.data.model.BotOpponent
+import com.example.data.model.Difficulty
+import com.example.data.model.GameCatalog
+import com.example.data.model.GameMode
+import com.example.data.model.MathQuestion
+import com.example.data.model.OperationType
+import com.example.data.model.QuestNode
+import com.example.data.model.SessionSummaryResult
+import com.example.data.repository.NumSparkRepository
+import com.example.data.repository.OperationAttemptRecord
+import com.example.domain.MathQuestionGenerator
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+enum class FeedbackFlash { NONE, CORRECT, RETRY, WRONG }
+
+data class GameSessionUiState(
+    val mode: GameMode = GameMode.SPEED_DRILL,
+    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val operationFilter: OperationType = OperationType.MIXED,
+    val totalDurationSeconds: Int = 120,
+    val remainingSeconds: Int = 120,
+    val elapsedSeconds: Int = 0,
+    val currentQuestion: MathQuestion = MathQuestion(0, "12 + 8", 20, OperationType.ADD, 1),
+    val typedInput: String = "",
+    val triesRemaining: Int = 3, // 3 chances per question before moving on!
+    val score: Int = 0,
+    val correctCount: Int = 0,
+    val wrongCount: Int = 0,
+    val currentCombo: Int = 0,
+    val maxCombo: Int = 0,
+    val currentTier: Int = 1,
+    val peakTier: Int = 1,
+    val tierUpBannerText: String? = null,
+    val feedbackFlash: FeedbackFlash = FeedbackFlash.NONE,
+    val feedbackNonce: Int = 0,
+    val lastPointsText: String? = null,
+    val lastCorrectionText: String? = null,
+    val pipReactionLine: String = "Find your rhythm!",
+    val heartsRemaining: Int = 3,
+    val survivalQuestionProgress: Float = 1f,
+    val questNode: QuestNode? = null,
+    val botOpponent: BotOpponent? = null,
+    val botScore: Int = 0,
+    val botSolvedCount: Int = 0,
+    val botStatusTicker: String = "Ready...",
+    val autoSubmitEnabled: Boolean = true,
+    val isPaused: Boolean = false,
+    val isFinished: Boolean = false,
+    val summary: SessionSummaryResult? = null
+) {
+    val totalAnswered: Int get() = correctCount + wrongCount
+    val accuracyPercent: Int
+        get() = if (totalAnswered == 0) 100 else ((correctCount * 100.0) / totalAnswered).roundToInt()
+
+    val comboMultiplier: Int
+        get() = when {
+            currentCombo >= 15 -> 4
+            currentCombo >= 10 -> 3
+            currentCombo >= 5 -> 2
+            else -> 1
+        }
+
+    val isFeverMode: Boolean get() = currentCombo >= 5
+}
+
+class GameSessionViewModel(
+    private val repository: NumSparkRepository
+) : ViewModel() {
+
+    private val generator = MathQuestionGenerator()
+    private val _uiState = MutableStateFlow(GameSessionUiState())
+    val uiState: StateFlow<GameSessionUiState> = _uiState.asStateFlow()
+
+    private var timerJob: Job? = null
+    private var botJob: Job? = null
+    private var survivalJob: Job? = null
+    private var questionShownAtMs: Long = System.currentTimeMillis()
+    private val attemptRecords = mutableListOf<OperationAttemptRecord>()
+    private var hasRecordedSession = false
+
+    fun startSession(
+        mode: GameMode,
+        difficulty: Difficulty,
+        durationSeconds: Int,
+        operation: OperationType,
+        autoSubmit: Boolean,
+        questNodeId: String? = null,
+        botId: String? = null
+    ) {
+        cancelJobs()
+        attemptRecords.clear()
+        generator.resetHistory()
+        hasRecordedSession = false
+
+        val questNode = if (mode == GameMode.QUEST && questNodeId != null) {
+            GameCatalog.getQuestById(questNodeId)
+        } else null
+
+        val botOpponent = if (mode == GameMode.BOT_DUEL && botId != null) {
+            GameCatalog.getBotById(botId)
+        } else null
+
+        val resolvedDiff = questNode?.difficulty ?: botOpponent?.difficulty ?: difficulty
+        val resolvedDur = questNode?.durationSeconds ?: botOpponent?.durationSeconds ?: durationSeconds
+        val resolvedOp = questNode?.operation ?: operation
+
+        val firstQuestion = generator.nextQuestion(resolvedDiff, resolvedOp, tier = 1)
+        questionShownAtMs = System.currentTimeMillis()
+
+        _uiState.value = GameSessionUiState(
+            mode = mode,
+            difficulty = resolvedDiff,
+            operationFilter = resolvedOp,
+            totalDurationSeconds = resolvedDur,
+            remainingSeconds = resolvedDur,
+            elapsedSeconds = 0,
+            currentQuestion = firstQuestion,
+            typedInput = "",
+            triesRemaining = 3,
+            score = 0,
+            correctCount = 0,
+            wrongCount = 0,
+            currentCombo = 0,
+            maxCombo = 0,
+            currentTier = 1,
+            peakTier = 1,
+            heartsRemaining = 3,
+            survivalQuestionProgress = 1f,
+            questNode = questNode,
+            botOpponent = botOpponent,
+            botScore = 0,
+            botSolvedCount = 0,
+            botStatusTicker = botOpponent?.let { "${it.name} locked in!" } ?: "",
+            autoSubmitEnabled = autoSubmit,
+            pipReactionLine = when (mode) {
+                GameMode.BOT_DUEL -> "Outpace ${botOpponent?.name ?: "the bot"}!"
+                GameMode.QUEST -> if ((questNode?.targetCombo ?: 0) > 0) {
+                    "Hit ${questNode?.targetCombo}× streak & ${questNode?.targetCorrect} solved!"
+                } else {
+                    "Goal: ${questNode?.targetCorrect ?: 15} solved · ${questNode?.targetAccuracy ?: 85}% acc"
+                }
+                GameMode.SURVIVAL -> "3 hearts · stay sharp!"
+                else -> "Build a streak to level up!"
+            },
+            isFinished = false,
+            summary = null
+        )
+
+        if (mode == GameMode.SURVIVAL) {
+            startSurvivalQuestionTimer()
+            startElapsedCounter()
+        } else {
+            startCountdownTimer()
+        }
+
+        if (mode == GameMode.BOT_DUEL && botOpponent != null) {
+            startBotSimulation(botOpponent)
+        }
+    }
+
+    fun setPaused(paused: Boolean) {
+        if (_uiState.value.isFinished) return
+        if (!paused) {
+            questionShownAtMs = System.currentTimeMillis()
+        }
+        _uiState.update { it.copy(isPaused = paused) }
+    }
+
+    fun toggleAutoSubmitInSession() {
+        _uiState.update { it.copy(autoSubmitEnabled = !it.autoSubmitEnabled) }
+    }
+
+    fun onDigitPressed(digit: String) {
+        val state = _uiState.value
+        if (state.isFinished || state.isPaused) return
+        if (state.typedInput.length >= 6) return
+        SoundEffectEngine.playTap()
+
+        val nextInput = state.typedInput + digit
+        _uiState.update { it.copy(typedInput = nextInput) }
+
+        if (state.autoSubmitEnabled) {
+            val targetStr = state.currentQuestion.correctAnswer.toString()
+            if (nextInput == targetStr) {
+                handleAnswerEvaluation(isCorrect = true)
+            } else if (nextInput.length >= targetStr.length) {
+                handleAnswerEvaluation(isCorrect = false)
+            }
+        }
+    }
+
+    fun onBackspace() {
+        val state = _uiState.value
+        if (state.isFinished || state.isPaused || state.typedInput.isEmpty()) return
+        SoundEffectEngine.playTap()
+        _uiState.update { it.copy(typedInput = it.typedInput.dropLast(1)) }
+    }
+
+    fun onClear() {
+        val state = _uiState.value
+        if (state.isFinished || state.isPaused) return
+        SoundEffectEngine.playTap()
+        _uiState.update { it.copy(typedInput = "") }
+    }
+
+    fun onManualSubmit() {
+        val state = _uiState.value
+        if (state.isFinished || state.isPaused || state.typedInput.isEmpty()) return
+        val parsed = state.typedInput.toIntOrNull()
+        handleAnswerEvaluation(parsed == state.currentQuestion.correctAnswer)
+    }
+
+    private fun handleAnswerEvaluation(isCorrect: Boolean, timedOut: Boolean = false) {
+        val state = _uiState.value
+        val now = System.currentTimeMillis()
+        val responseMs = (now - questionShownAtMs).coerceAtLeast(150L)
+
+        if (isCorrect) {
+            attemptRecords.add(
+                OperationAttemptRecord(
+                    operation = state.currentQuestion.operation,
+                    isCorrect = true,
+                    responseMs = responseMs
+                )
+            )
+            val isFirstTry = state.triesRemaining == 3
+            val newCorrect = state.correctCount + 1
+            val newCombo = if (isFirstTry) state.currentCombo + 1 else 1
+            val newMaxCombo = maxOf(state.maxCombo, newCombo)
+            val multiplier = when {
+                newCombo >= 15 -> 4
+                newCombo >= 10 -> 3
+                newCombo >= 5 -> 2
+                else -> 1
+            }
+            val speedBonus = if (isFirstTry && responseMs < 1900L) 6 else if (isFirstTry && responseMs < 3300L) 3 else 0
+            val pointsGained = (((10 + speedBonus) * state.difficulty.scoreMultiplier) * multiplier).roundToInt()
+            val newTier = generator.computeDynamicTier(newCorrect, newCombo)
+            val leveledUpTier = newTier > state.currentTier
+            val newPeakTier = maxOf(state.peakTier, newTier)
+
+            val nextQ = generator.nextQuestion(state.difficulty, state.operationFilter, newTier)
+            questionShownAtMs = System.currentTimeMillis()
+
+            if (leveledUpTier || newCombo == 5 || newCombo == 10 || newCombo == 15) {
+                SoundEffectEngine.playFever()
+            } else {
+                SoundEffectEngine.playCorrect(newCombo)
+            }
+
+            val pipLine = when {
+                leveledUpTier -> "Level Up! Speed Tier $newTier!"
+                newCombo == 15 -> "×4 Hyper Fever! Unstoppable!"
+                newCombo == 10 -> "×3 Blazing streak!"
+                newCombo == 5 -> "×2 Fever Mode ignited!"
+                !isFirstTry -> "Got it! Nice recovery!"
+                speedBonus == 6 -> "Lightning fast!"
+                else -> listOf("Crisp!", "Spot on!", "Locked in!", "Smooth!", "Clean!").random()
+            }
+
+            _uiState.update {
+                it.copy(
+                    currentQuestion = nextQ,
+                    typedInput = "",
+                    triesRemaining = 3,
+                    score = it.score + pointsGained,
+                    correctCount = newCorrect,
+                    currentCombo = newCombo,
+                    maxCombo = newMaxCombo,
+                    currentTier = newTier,
+                    peakTier = newPeakTier,
+                    tierUpBannerText = if (leveledUpTier) "Speed Tier $newTier Unlocked" else null,
+                    feedbackFlash = FeedbackFlash.CORRECT,
+                    feedbackNonce = it.feedbackNonce + 1,
+                    lastPointsText = "+$pointsGained",
+                    lastCorrectionText = null,
+                    pipReactionLine = pipLine,
+                    survivalQuestionProgress = 1f
+                )
+            }
+
+            if (leveledUpTier) {
+                viewModelScope.launch {
+                    delay(1700)
+                    _uiState.update { s -> s.copy(tierUpBannerText = null) }
+                }
+            }
+
+            if (state.mode == GameMode.SURVIVAL) {
+                startSurvivalQuestionTimer()
+            }
+        } else {
+            // 3-CHANCE SYSTEM: Give up to 3 tries on the same question without counting multiple wrongs!
+            SoundEffectEngine.playWrong()
+            val nextTries = if (timedOut) 0 else state.triesRemaining - 1
+            if (nextTries > 0) {
+                _uiState.update {
+                    it.copy(
+                        typedInput = "",
+                        triesRemaining = nextTries,
+                        currentCombo = 0,
+                        feedbackFlash = FeedbackFlash.RETRY,
+                        feedbackNonce = it.feedbackNonce + 1,
+                        lastPointsText = null,
+                        lastCorrectionText = "Not quite · $nextTries ${if (nextTries == 1) "try" else "tries"} left",
+                        pipReactionLine = "Try again — you've got this!"
+                    )
+                }
+                return
+            }
+
+            // All 3 tries exhausted (or survival timer ran out) -> count as ONLY 1 wrong & advance!
+            attemptRecords.add(
+                OperationAttemptRecord(
+                    operation = state.currentQuestion.operation,
+                    isCorrect = false,
+                    responseMs = responseMs
+                )
+            )
+            val newWrong = state.wrongCount + 1
+            val newHearts = if (state.mode == GameMode.SURVIVAL) state.heartsRemaining - 1 else state.heartsRemaining
+            val correction = "${state.currentQuestion.expression} = ${state.currentQuestion.correctAnswer}"
+
+            if (state.mode == GameMode.SURVIVAL && newHearts <= 0) {
+                _uiState.update {
+                    it.copy(
+                        typedInput = "",
+                        triesRemaining = 0,
+                        wrongCount = newWrong,
+                        currentCombo = 0,
+                        heartsRemaining = 0,
+                        feedbackFlash = FeedbackFlash.WRONG,
+                        feedbackNonce = it.feedbackNonce + 1,
+                        lastPointsText = null,
+                        lastCorrectionText = correction,
+                        pipReactionLine = "Out of hearts! Awesome run!"
+                    )
+                }
+                finishSession()
+                return
+            }
+
+            val nextQ = generator.nextQuestion(state.difficulty, state.operationFilter, state.currentTier)
+            questionShownAtMs = System.currentTimeMillis()
+
+            _uiState.update {
+                it.copy(
+                    currentQuestion = nextQ,
+                    typedInput = "",
+                    triesRemaining = 3,
+                    wrongCount = newWrong,
+                    currentCombo = 0,
+                    heartsRemaining = newHearts,
+                    feedbackFlash = FeedbackFlash.WRONG,
+                    feedbackNonce = it.feedbackNonce + 1,
+                    lastPointsText = null,
+                    lastCorrectionText = correction,
+                    pipReactionLine = "Next one's yours!",
+                    survivalQuestionProgress = 1f
+                )
+            }
+
+            if (state.mode == GameMode.SURVIVAL) {
+                startSurvivalQuestionTimer()
+            }
+        }
+    }
+
+    private fun startCountdownTimer() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            var accumMs = 0L
+            while (!_uiState.value.isFinished && _uiState.value.remainingSeconds > 0) {
+                delay(100L)
+                if (_uiState.value.isPaused) continue
+                accumMs += 100L
+                if (accumMs >= 1000L) {
+                    accumMs -= 1000L
+                    _uiState.update {
+                        it.copy(
+                            remainingSeconds = (it.remainingSeconds - 1).coerceAtLeast(0),
+                            elapsedSeconds = it.elapsedSeconds + 1
+                        )
+                    }
+                }
+            }
+            if (!_uiState.value.isFinished) finishSession()
+        }
+    }
+
+    private fun startElapsedCounter() {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            var accumMs = 0L
+            while (!_uiState.value.isFinished) {
+                delay(100L)
+                if (_uiState.value.isPaused) continue
+                accumMs += 100L
+                if (accumMs >= 1000L) {
+                    accumMs -= 1000L
+                    _uiState.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1) }
+                }
+            }
+        }
+    }
+
+    private fun startSurvivalQuestionTimer() {
+        survivalJob?.cancel()
+        val tier = _uiState.value.currentTier
+        val limitMs = when (tier) {
+            1 -> 9500L
+            2 -> 8000L
+            3 -> 6500L
+            else -> 5200L
+        }
+        survivalJob = viewModelScope.launch {
+            val stepMs = 50L
+            var elapsed = 0L
+            while (elapsed < limitMs && !_uiState.value.isFinished) {
+                delay(stepMs)
+                if (_uiState.value.isPaused) continue
+                elapsed += stepMs
+                val frac = (1f - elapsed.toFloat() / limitMs.toFloat()).coerceIn(0f, 1f)
+                _uiState.update { it.copy(survivalQuestionProgress = frac) }
+            }
+            if (!_uiState.value.isFinished) {
+                handleAnswerEvaluation(isCorrect = false, timedOut = true)
+            }
+        }
+    }
+
+    private fun startBotSimulation(bot: BotOpponent) {
+        botJob?.cancel()
+        botJob = viewModelScope.launch {
+            val rng = Random.Default
+            var botCombo = 0
+            while (!_uiState.value.isFinished) {
+                val jitter = (rng.nextDouble() * 2.0 - 1.0) * bot.varianceSeconds
+                val waitMs = ((bot.avgSecondsPerQuestion + jitter).coerceAtLeast(0.85) * 1000).toLong()
+                var waited = 0L
+                while (waited < waitMs && !_uiState.value.isFinished) {
+                    delay(100L)
+                    if (!_uiState.value.isPaused) {
+                        waited += 100L
+                    }
+                }
+                if (_uiState.value.isFinished) break
+
+                val solved = rng.nextDouble() <= bot.accuracyRate
+                if (solved) {
+                    botCombo++
+                    val mult = when {
+                        botCombo >= 15 -> 4
+                        botCombo >= 10 -> 3
+                        botCombo >= 5 -> 2
+                        else -> 1
+                    }
+                    val pts = (12.0 * bot.difficulty.scoreMultiplier * mult).roundToInt()
+                    _uiState.update {
+                        it.copy(
+                            botScore = it.botScore + pts,
+                            botSolvedCount = it.botSolvedCount + 1,
+                            botStatusTicker = if (botCombo >= 5) "${bot.name} ${botCombo}× streak (+$pts)" else "${bot.name} +$pts"
+                        )
+                    }
+                } else {
+                    botCombo = 0
+                    _uiState.update { it.copy(botStatusTicker = "${bot.name} missed!") }
+                }
+            }
+        }
+    }
+
+    fun finishEarly() {
+        finishSession()
+    }
+
+    private fun finishSession() {
+        if (hasRecordedSession) return
+        hasRecordedSession = true
+        cancelJobs()
+        SoundEffectEngine.playVictory()
+        val s = _uiState.value
+        _uiState.update { it.copy(isPaused = false, isFinished = true) }
+
+        viewModelScope.launch {
+            val result = repository.recordCompletedSession(
+                mode = s.mode,
+                difficulty = s.difficulty,
+                durationSeconds = if (s.mode == GameMode.SURVIVAL) s.elapsedSeconds else s.totalDurationSeconds,
+                elapsedSeconds = s.elapsedSeconds.coerceAtLeast(1),
+                correctCount = s.correctCount,
+                wrongCount = s.wrongCount,
+                score = s.score,
+                maxCombo = s.maxCombo,
+                peakTier = s.peakTier,
+                attempts = attemptRecords.toList(),
+                questNodeId = s.questNode?.id,
+                botId = s.botOpponent?.id,
+                botScore = s.botScore
+            )
+            _uiState.update { it.copy(summary = result) }
+        }
+    }
+
+    private fun cancelJobs() {
+        timerJob?.cancel()
+        botJob?.cancel()
+        survivalJob?.cancel()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        cancelJobs()
+    }
+
+    class Factory(private val repository: NumSparkRepository) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return GameSessionViewModel(repository) as T
+        }
+    }
+}
