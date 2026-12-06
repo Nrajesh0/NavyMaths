@@ -43,15 +43,19 @@ abstract class NumSparkDatabase : RoomDatabase() {
             }
         }
 
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9)
+
         fun getInstance(context: Context): NumSparkDatabase {
             return INSTANCE ?: synchronized(this) {
+                // Non-destructive policy: never call fallbackToDestructiveMigration(dropAllTables = true).
+                // Every future schema increment must add an explicit Migration(old, new) to ALL_MIGRATIONS
+                // so user settings, stats, streaks, companions, and quest progress survive all app updates.
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     NumSparkDatabase::class.java,
                     "numspark_offline.db"
                 )
-                    .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                     .also { INSTANCE = it }
             }

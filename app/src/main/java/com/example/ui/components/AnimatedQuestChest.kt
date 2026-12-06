@@ -141,25 +141,11 @@ fun AnimatedQuestChest(
             label = "chest_sparkles"
         )
         claimedPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.42f) }
-    } else if (isStarted && state == QuestChestState.CLAIMED) {
-        val infinite = rememberInfiniteTransition(label = "quest_chest_claimed")
-        readyCycleState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        sheenSweepState = remember { androidx.compose.runtime.mutableFloatStateOf(-0.5f) }
-        sparklePhaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        claimedPulseState = infinite.animateFloat(
-            initialValue = 0.36f,
-            targetValue = 0.58f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "claimed_pulse"
-        )
     } else {
         readyCycleState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         sheenSweepState = remember { androidx.compose.runtime.mutableFloatStateOf(-0.5f) }
         sparklePhaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        claimedPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.45f) }
+        claimedPulseState = remember { androidx.compose.runtime.mutableFloatStateOf(0.46f) }
     }
 
     // Smooth transition into opened lid when transitioning to CLAIMED

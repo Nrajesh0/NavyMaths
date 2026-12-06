@@ -44,8 +44,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -81,11 +84,15 @@ import androidx.compose.ui.platform.testTag
 import com.example.util.ShareResultHelper
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.audio.SoundEffectEngine
+import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
+import com.example.data.model.QuestCampaignCatalog
+import com.example.data.model.QuestNode
 import com.example.data.model.SessionSummaryResult
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
@@ -120,7 +127,8 @@ fun GamePlayScreen(
     onToggleSound: () -> Unit,
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
-    onPlayAgain: () -> Unit
+    onPlayAgain: () -> Unit,
+    onNextQuestStage: ((QuestNode) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalNumSparkPalette.current
@@ -149,6 +157,7 @@ fun GamePlayScreen(
             equippedColorId = equippedColorId,
             equippedFxId = equippedFxId,
             onPlayAgain = onPlayAgain,
+            onNextQuestStage = onNextQuestStage,
             onDone = onExit
         )
         return
@@ -731,25 +740,80 @@ private fun MinimalModeStrip(state: GameSessionUiState) {
 
             GameMode.QUEST -> {
                 val node = state.questNode ?: return
+                val liveStars = node.evaluateStars(
+                    correctCount = state.correctCount,
+                    accuracyPercent = state.accuracyPercent,
+                    maxCombo = state.maxCombo
+                )
+                val targetForBar = if (liveStars >= 1) node.threeStarTarget else node.targetCorrect
                 val progress by animateFloatAsState(
-                    targetValue = (state.correctCount.toFloat() / node.targetCorrect.toFloat()).coerceIn(0f, 1f),
+                    targetValue = (state.correctCount.toFloat() / targetForBar.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
                     label = "q_bar"
                 )
+                val accMet = state.totalAnswered == 0 || state.accuracyPercent >= node.targetAccuracy
+                val countMet = state.correctCount >= node.targetCorrect
+                val comboMet = node.targetCombo <= 0 || state.maxCombo >= node.targetCombo
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Stage ${node.stageNumber} · ${node.title}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    val goalSuffix = if (node.targetCombo > 0) " · ${state.maxCombo}/${node.targetCombo}×" else ""
+                    Spacer(Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        for (s in 1..3) {
+                            Icon(
+                                imageVector = if (s <= liveStars) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                contentDescription = if (s <= liveStars) "Star $s earned" else "Star $s pending",
+                                tint = if (s <= liveStars) palette.amber else palette.border,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "${state.correctCount}/${node.targetCorrect}$goalSuffix",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = palette.emeraldDeep
+                        text = "Solved ${state.correctCount}/${node.targetCorrect}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (countMet) palette.successDeep else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        text = "Acc ${state.accuracyPercent}%/${node.targetAccuracy}%",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (accMet) palette.skyDeep else palette.coralDeep
+                    )
+                    if (node.targetCombo > 0) {
+                        Text(
+                            text = "Streak ${state.maxCombo}/${node.targetCombo}×",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = if (comboMet) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -758,7 +822,11 @@ private fun MinimalModeStrip(state: GameSessionUiState) {
                         .fillMaxWidth()
                         .height(7.dp)
                         .clip(RoundedCornerShape(50)),
-                    color = palette.emerald,
+                    color = when {
+                        liveStars >= 3 -> palette.amber
+                        liveStars >= 1 -> palette.success
+                        else -> palette.emerald
+                    },
                     trackColor = palette.subtleSurface,
                     strokeCap = StrokeCap.Round
                 )
@@ -874,10 +942,21 @@ private fun SessionSummaryView(
     equippedColorId: String,
     equippedFxId: String,
     onPlayAgain: () -> Unit,
+    onNextQuestStage: ((QuestNode) -> Unit)? = null,
     onDone: () -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
     val context = LocalContext.current
+    val questNode = remember(summary.questNodeId) {
+        if (summary.mode == GameMode.QUEST && summary.questNodeId != null) {
+            GameCatalog.getQuestById(summary.questNodeId)
+        } else null
+    }
+    val nextQuestNode = remember(summary.questNodeId) {
+        if (summary.mode == GameMode.QUEST && summary.questNodeId != null) {
+            QuestCampaignCatalog.nextNodeAfter(summary.questNodeId)
+        } else null
+    }
     val isVictory = when (summary.mode) {
         GameMode.QUEST -> summary.questCleared
         GameMode.BOT_DUEL -> summary.wonBotMatch
@@ -988,6 +1067,69 @@ private fun SessionSummaryView(
                             tint = if (s <= summary.questStarsEarned) palette.amber else palette.border,
                             modifier = Modifier.size(34.dp)
                         )
+                    }
+                }
+                if (questNode != null) {
+                    Spacer(Modifier.height(12.dp))
+                    QuestGoalChecklistCard(
+                        node = questNode,
+                        summary = summary
+                    )
+                    if (!summary.questCleared && questNode.learningTip.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = palette.skySoft,
+                            border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("summary_quest_strategy_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lightbulb,
+                                    contentDescription = "Stage strategy tip",
+                                    tint = palette.skyDeep,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (questNode.conceptTag.isNotBlank()) {
+                                            "Key Technique · ${questNode.conceptTag}"
+                                        } else "Key Technique",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = palette.skyDeep
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = questNode.learningTip,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (questNode.exampleWalkthrough.isNotBlank()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                        ) {
+                                            Text(
+                                                text = questNode.exampleWalkthrough,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = palette.skyDeep,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1197,13 +1339,31 @@ private fun SessionSummaryView(
 
             Spacer(Modifier.height(22.dp))
 
+            if (summary.mode == GameMode.QUEST && summary.questCleared && nextQuestNode != null && onNextQuestStage != null) {
+                ChunkyButton(
+                    text = "Next · Stage ${nextQuestNode.stageNumber}: ${nextQuestNode.title}",
+                    leadingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
+                    containerColor = if (nextQuestNode.isBoss) palette.amber else palette.emerald,
+                    lipColor = if (nextQuestNode.isBoss) palette.amberLip else palette.lipColorFor(palette.emerald),
+                    contentColor = if (nextQuestNode.isBoss) palette.onAmber else palette.contentColorFor(palette.emerald),
+                    onClick = { onNextQuestStage(nextQuestNode) },
+                    testTag = "summary_next_quest_stage",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val isPrimaryRetry = !(summary.mode == GameMode.QUEST && summary.questCleared && nextQuestNode != null)
                 ChunkyButton(
-                    text = "Play Again",
+                    text = if (summary.mode == GameMode.QUEST && !summary.questCleared) "Retry Stage" else "Play Again",
                     leadingIcon = Icons.Rounded.Refresh,
+                    containerColor = if (isPrimaryRetry) palette.emerald else MaterialTheme.colorScheme.surface,
+                    lipColor = if (isPrimaryRetry) palette.lipColorFor(palette.emerald) else palette.border,
+                    contentColor = if (isPrimaryRetry) palette.contentColorFor(palette.emerald) else MaterialTheme.colorScheme.onSurface,
                     onClick = onPlayAgain,
                     testTag = "summary_play_again",
                     modifier = Modifier.weight(1f)
@@ -1232,7 +1392,7 @@ private fun SessionSummaryView(
             }
             Spacer(Modifier.height(10.dp))
             ChunkyButton(
-                text = "Done",
+                text = if (summary.mode == GameMode.QUEST) "Back to Quest Map" else "Done",
                 containerColor = MaterialTheme.colorScheme.surface,
                 lipColor = palette.border,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -1272,6 +1432,114 @@ private fun SummaryCardMetric(
                 fontWeight = FontWeight.Bold
             ),
             color = accent
+        )
+    }
+}
+
+@Composable
+private fun QuestGoalChecklistCard(
+    node: QuestNode,
+    summary: SessionSummaryResult
+) {
+    val palette = LocalNumSparkPalette.current
+    val countMet = summary.correctCount >= node.targetCorrect
+    val accMet = summary.accuracyPercent >= node.targetAccuracy
+    val comboMet = node.targetCombo <= 0 || summary.maxCombo >= node.targetCombo
+
+    CleanCard(
+        contentPadding = PaddingValues(14.dp),
+        borderColor = if (summary.questCleared) palette.success.copy(alpha = 0.35f) else palette.coral.copy(alpha = 0.35f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("summary_quest_goals_card")
+    ) {
+        Text(
+            text = "Stage ${node.stageNumber} · ${node.title}",
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(8.dp))
+        QuestGoalCheckRow(
+            label = "Solved Goal",
+            progressText = "${summary.correctCount} / ${node.targetCorrect}",
+            met = countMet
+        )
+        Spacer(Modifier.height(5.dp))
+        QuestGoalCheckRow(
+            label = "Accuracy Goal",
+            progressText = "${summary.accuracyPercent}% / ${node.targetAccuracy}%",
+            met = accMet
+        )
+        if (node.targetCombo > 0) {
+            Spacer(Modifier.height(5.dp))
+            QuestGoalCheckRow(
+                label = "Streak Goal",
+                progressText = "${summary.maxCombo}× / ${node.targetCombo}×",
+                met = comboMet
+            )
+        }
+        if (summary.questCleared && summary.questStarsEarned < 3) {
+            Spacer(Modifier.height(8.dp))
+            val nextStarLabel = if (summary.questStarsEarned == 1) {
+                "Next: 2★ at ${node.twoStarTarget} solved & ${node.twoStarAccuracy}% accuracy"
+            } else {
+                "Next: 3★ Master at ${node.threeStarTarget} solved & ${node.threeStarAccuracy}% accuracy"
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = palette.amberSoft,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = nextStarLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.amberDeep,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestGoalCheckRow(
+    label: String,
+    progressText: String,
+    met: Boolean
+) {
+    val palette = LocalNumSparkPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = if (met) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                contentDescription = if (met) "Goal met" else "Goal missed",
+                tint = if (met) palette.success else palette.coral,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Text(
+            text = progressText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = if (met) palette.successDeep else palette.coralDeep
         )
     }
 }

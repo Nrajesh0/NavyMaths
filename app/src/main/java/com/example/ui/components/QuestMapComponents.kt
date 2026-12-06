@@ -1,0 +1,1329 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.audio.SoundEffectEngine
+import com.example.data.local.QuestProgressEntity
+import com.example.data.model.QuestCampaignCatalog
+import com.example.data.model.QuestNode
+import com.example.data.model.QuestRuleType
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
+
+data class QuestChapterMeta(
+    val chapter: Int,
+    val name: String,
+    val arcName: String,
+    val difficultyLabel: String,
+    val startIndex: Int,
+    val stageCount: Int,
+    val clearedStages: Int,
+    val earnedStars: Int,
+    val maxStars: Int,
+    val unlocked: Boolean,
+    val chestClaimed: Boolean
+)
+
+/**
+ * Compact Campaign Rank progression strip motivating long-term star grinding from Beginner to Pro.
+ */
+@Composable
+fun QuestCampaignRankBanner(
+    totalStars: Int,
+    maxStars: Int,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val rank = remember(totalStars) { QuestCampaignCatalog.rankForStars(totalStars) }
+    val nextStars = rank.nextRankStars
+    val rankFraction by animateFloatAsState(
+        targetValue = if (nextStars == null) {
+            1f
+        } else {
+            val span = (nextStars - rank.minStars).coerceAtLeast(1)
+            ((totalStars - rank.minStars).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+        },
+        animationSpec = tween(420),
+        label = "campaign_rank_progress"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = palette.subtleSurface,
+        border = BorderStroke(1.dp, palette.border),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("quest_campaign_rank_banner")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = "Campaign rank",
+                        tint = palette.amber,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = rank.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (nextStars != null && rank.nextRankTitle != null) {
+                        "${(nextStars - totalStars).coerceAtLeast(0)}★ to ${rank.nextRankTitle}"
+                    } else {
+                        "MAX RANK · $totalStars/$maxStars★"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.amberDeep
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.border.copy(alpha = 0.65f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(rankFraction)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(palette.emerald, palette.amber)
+                            )
+                        )
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Floating sticky chapter navigation bar (Duolingo / Brilliant style) shown while scrolling deep
+ * into the 20-chapter campaign: quick prev/next chapter buttons + tap center to open the 5-Arc Atlas.
+ */
+@Composable
+fun StickyChapterNavigatorBar(
+    meta: QuestChapterMeta,
+    totalChapters: Int,
+    chapterFill: Color,
+    chapterDeep: Color,
+    onPrevChapter: () -> Unit,
+    onNextChapter: () -> Unit,
+    onOpenAtlas: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val hasPrev = meta.chapter > 1
+    val hasNext = meta.chapter < totalChapters
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        border = BorderStroke(1.2.dp, chapterFill.copy(alpha = 0.55f)),
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("quest_sticky_chapter_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Surface(
+                onClick = {
+                    if (hasPrev) {
+                        SoundEffectEngine.playTap()
+                        onPrevChapter()
+                    }
+                },
+                enabled = hasPrev,
+                shape = CircleShape,
+                color = if (hasPrev) palette.subtleSurface else Color.Transparent,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("quest_sticky_prev_ch")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronLeft,
+                        contentDescription = "Previous chapter",
+                        tint = if (hasPrev) MaterialTheme.colorScheme.onSurface else palette.border,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    SoundEffectEngine.playTap()
+                    onOpenAtlas()
+                },
+                shape = RoundedCornerShape(12.dp),
+                color = chapterFill.copy(alpha = 0.12f),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("quest_sticky_open_atlas")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "CH ${meta.chapter}/$totalChapters · ${meta.arcName.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = chapterDeep,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = meta.name,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "${meta.earnedStars}/${meta.maxStars}★",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.amberDeep
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Open Chapter Atlas",
+                            tint = chapterDeep,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = {
+                    if (hasNext) {
+                        SoundEffectEngine.playTap()
+                        onNextChapter()
+                    }
+                },
+                enabled = hasNext,
+                shape = CircleShape,
+                color = if (hasNext) palette.subtleSurface else Color.Transparent,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("quest_sticky_next_ch")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Next chapter",
+                        tint = if (hasNext) MaterialTheme.colorScheme.onSurface else palette.border,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Curved S-path connector linking stage N-1's offset to stage N's offset inside a chapter.
+ * Uses drawWithCache to avoid allocating Path/PathEffect on scroll frames.
+ */
+@Composable
+fun QuestPathConnector(
+    fromOffset: Dp,
+    toOffset: Dp,
+    activeColor: Color,
+    isLit: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val unlitColor = palette.border.copy(alpha = 0.85f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .drawWithCache {
+                val centerX = size.width / 2f
+                val startX = centerX + fromOffset.toPx()
+                val endX = centerX + toOffset.toPx()
+                val h = size.height
+
+                val path = Path().apply {
+                    moveTo(startX, 0f)
+                    cubicTo(
+                        startX, h * 0.55f,
+                        endX, h * 0.45f,
+                        endX, h
+                    )
+                }
+
+                val glowStroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                val mainStroke = Stroke(
+                    width = if (isLit) 4.5.dp.toPx() else 3.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = if (isLit) null else PathEffect.dashPathEffect(
+                        floatArrayOf(7.dp.toPx(), 6.dp.toPx()),
+                        0f
+                    )
+                )
+                val glowColor = activeColor.copy(alpha = 0.22f)
+                val lineColor = if (isLit) activeColor.copy(alpha = 0.78f) else unlitColor
+
+                onDrawBehind {
+                    if (isLit) {
+                        drawPath(path = path, color = glowColor, style = glowStroke)
+                    }
+                    drawPath(path = path, color = lineColor, style = mainStroke)
+                }
+            }
+    )
+}
+
+/**
+ * Rich, sculpted chapter header banner with diagonal tint, geometric rings, and mastery meter.
+ */
+@Composable
+fun QuestChapterHeaderBanner(
+    meta: QuestChapterMeta,
+    fillColor: Color,
+    deepColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val fg = palette.contentColorFor(fillColor)
+    val masteryFraction by animateFloatAsState(
+        targetValue = (meta.earnedStars.toFloat() / meta.maxStars.coerceAtLeast(1)).coerceIn(0f, 1f),
+        animationSpec = tween(420),
+        label = "ch_mastery_${meta.chapter}"
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = fillColor,
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.14f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            fillColor,
+                            deepColor.copy(alpha = 0.85f)
+                        )
+                    )
+                )
+        ) {
+            // Subtle architectural watermark rings
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val rCenter = Offset(size.width * 0.90f, size.height * 0.42f)
+                drawCircle(
+                    color = fg.copy(alpha = 0.08f),
+                    radius = size.height * 0.56f,
+                    center = rCenter
+                )
+                drawCircle(
+                    color = fg.copy(alpha = 0.06f),
+                    radius = size.height * 0.84f,
+                    center = rCenter,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        val arcLabel = if (meta.arcName.isNotBlank()) "${meta.arcName.uppercase()}  ·  " else ""
+                        Text(
+                            text = "${arcLabel}CH ${meta.chapter}  ·  ${meta.difficultyLabel.uppercase()}",
+                            color = fg.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = meta.name,
+                            color = fg,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = NunitoFontFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = fg.copy(alpha = 0.18f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = fg,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${meta.earnedStars}/${meta.maxStars}",
+                                color = fg,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // Integrated Chapter Completion Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(fg.copy(alpha = 0.20f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(masteryFraction)
+                                .clip(RoundedCornerShape(50))
+                                .background(fg.copy(alpha = 0.92f))
+                        )
+                    }
+                    Text(
+                        text = "${meta.clearedStages}/${meta.stageCount} stages",
+                        color = fg.copy(alpha = 0.88f),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tactile 3D quest disc with frontier pulse halo, 3-star golden ring, boss crown tag,
+ * concept micro-badge, and companion mascot cheer.
+ */
+@Composable
+fun QuestStageNodeRow(
+    node: QuestNode,
+    unlocked: Boolean,
+    stars: Int,
+    isCurrentFrontier: Boolean,
+    offsetDp: Dp,
+    chapterFill: Color,
+    equippedMascotId: String,
+    equippedHatId: String,
+    equippedColorId: String,
+    equippedFxId: String,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNumSparkPalette.current
+    val isStarted = rememberIsLifecycleStarted()
+    val pulseScale by if (isCurrentFrontier && isStarted) {
+        val inf = rememberInfiniteTransition(label = "frontier_halo_${node.id}")
+        inf.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1050, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "halo_scale"
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isCurrentFrontier && offsetDp >= 0.dp) {
+            MascotAvatar2D(
+                mascotId = equippedMascotId,
+                mood = PipMood.CHEER,
+                hatId = equippedHatId,
+                colorId = equippedColorId,
+                fxId = equippedFxId,
+                size = 64.dp,
+                modifier = Modifier.offset(x = offsetDp - 14.dp)
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .offset(x = offsetDp)
+                .defaultMinSize(minWidth = 88.dp)
+                .testTag("quest_node_${node.id}")
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onSelect() }
+        ) {
+            if (isCurrentFrontier) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (node.isBoss) palette.amber else chapterFill,
+                    shadowElevation = 2.dp
+                ) {
+                    Text(
+                        text = if (node.isBoss) "BOSS NEXT" else "UP NEXT",
+                        color = palette.contentColorFor(if (node.isBoss) palette.amber else chapterFill),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 10.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+            } else if (node.isBoss && unlocked) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = palette.amberSoft
+                ) {
+                    Text(
+                        text = "BOSS",
+                        color = palette.amberDeep,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp,
+                            fontSize = 9.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+
+            val discSize = if (node.isBoss) 80.dp else 70.dp
+            val lipDepth = 6.dp
+            val faceColor = when {
+                !unlocked -> palette.subtleSurface
+                node.isBoss -> palette.amber
+                else -> chapterFill
+            }
+            val lipColor = when {
+                !unlocked -> palette.border
+                node.isBoss -> palette.amberLip
+                else -> palette.lipColorFor(faceColor)
+            }
+            val discIconTint = palette.contentColorFor(faceColor)
+
+            Box(
+                modifier = Modifier.size(discSize + 14.dp, discSize + lipDepth + 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Frontier breathing pulse ring OR 3★ golden halo
+                if (isCurrentFrontier) {
+                    Box(
+                        modifier = Modifier
+                            .size(discSize + 10.dp)
+                            .graphicsLayer {
+                                scaleX = pulseScale
+                                scaleY = pulseScale
+                            }
+                            .clip(CircleShape)
+                            .background(faceColor.copy(alpha = 0.22f))
+                    )
+                } else if (stars >= 3) {
+                    Box(
+                        modifier = Modifier
+                            .size(discSize + 9.dp)
+                            .clip(CircleShape)
+                            .background(palette.amber.copy(alpha = 0.22f))
+                    )
+                }
+
+                // 3D Disc body + lip
+                Box(modifier = Modifier.size(discSize, discSize + lipDepth)) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .size(discSize)
+                            .clip(CircleShape)
+                            .background(lipColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .size(discSize)
+                            .clip(CircleShape)
+                            .background(faceColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // Top specular sheen arc
+                        if (unlocked) {
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                drawArc(
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    startAngle = 205f,
+                                    sweepAngle = 130f,
+                                    useCenter = false,
+                                    topLeft = Offset(size.width * 0.12f, size.height * 0.10f),
+                                    size = androidx.compose.ui.geometry.Size(size.width * 0.76f, size.height * 0.48f),
+                                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+
+                        when {
+                            !unlocked -> Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = "Locked stage",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            node.isBoss -> Icon(
+                                Icons.Rounded.EmojiEvents,
+                                contentDescription = "Boss stage",
+                                tint = discIconTint,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            stars > 0 -> Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = "Completed stage",
+                                tint = discIconTint,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            else -> Icon(
+                                Icons.Rounded.PlayArrow,
+                                contentDescription = "Play stage",
+                                tint = discIconTint,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                    }
+
+                    // Compact stage number pill anchored bottom-right
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.2.dp, if (unlocked) faceColor else palette.border),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 3.dp, y = (-1).dp)
+                    ) {
+                        Text(
+                            text = "${node.stageNumber}",
+                            color = if (unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (s in 1..3) {
+                    Icon(
+                        imageVector = if (s <= stars) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = null,
+                        tint = if (s <= stars) palette.amber else palette.border,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(2.dp))
+
+            Text(
+                text = node.title,
+                color = if (unlocked) MaterialTheme.colorScheme.onBackground
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            val ruleBg = when (node.ruleType) {
+                QuestRuleType.PRECISION -> palette.skySoft
+                QuestRuleType.SQUARES -> palette.indigoSoft
+                QuestRuleType.COMBO -> palette.amberSoft
+                QuestRuleType.BOSS -> palette.coralSoft
+                QuestRuleType.SPEED -> palette.subtleSurface
+            }
+            val ruleFg = when (node.ruleType) {
+                QuestRuleType.PRECISION -> palette.skyDeep
+                QuestRuleType.SQUARES -> palette.indigoDeep
+                QuestRuleType.COMBO -> palette.amberDeep
+                QuestRuleType.BOSS -> palette.coralDeep
+                QuestRuleType.SPEED -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Surface(shape = RoundedCornerShape(8.dp), color = ruleBg) {
+                val topicBit = node.conceptTag.ifBlank { node.ruleType.badge }
+                Text(
+                    text = "$topicBit · ${node.operation.symbol}",
+                    color = ruleFg,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        if (isCurrentFrontier && offsetDp < 0.dp) {
+            MascotAvatar2D(
+                mascotId = equippedMascotId,
+                mood = PipMood.CHEER,
+                hatId = equippedHatId,
+                colorId = equippedColorId,
+                fxId = equippedFxId,
+                size = 64.dp,
+                modifier = Modifier.offset(x = offsetDp + 14.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Interactive 20-Chapter / 5-Arc Atlas modal for instant navigation across 170 stages.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChapterAtlasModalSheet(
+    chapterMetas: List<QuestChapterMeta>,
+    activeChapter: Int,
+    chapterThemes: List<Pair<Color, Color>>,
+    onSelectChapter: (QuestChapterMeta) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalNumSparkPalette.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Campaign Atlas",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = NunitoFontFamily,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "20 Chapters across 5 Learning Arcs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                val clearedCh = chapterMetas.count { it.clearedStages >= it.stageCount }
+                Surface(shape = RoundedCornerShape(50), color = palette.amberSoft) {
+                    Text(
+                        text = "$clearedCh / ${chapterMetas.size} done",
+                        color = palette.amberDeep,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 5-Arc Section Filter Chips (Duolingo / Brilliant section switcher)
+            val arcFilters = remember {
+                listOf(
+                    0 to "All (20)",
+                    1 to "Arc I · Ch 1–4",
+                    2 to "Arc II · Ch 5–8",
+                    3 to "Arc III · Ch 9–12",
+                    4 to "Arc IV · Ch 13–16",
+                    5 to "Arc V · Ch 17–20"
+                )
+            }
+            var selectedArc by remember { mutableIntStateOf(0) }
+            val filteredMetas = remember(chapterMetas, selectedArc) {
+                if (selectedArc == 0) {
+                    chapterMetas
+                } else {
+                    val startCh = (selectedArc - 1) * 4 + 1
+                    val endCh = selectedArc * 4
+                    chapterMetas.filter { it.chapter in startCh..endCh }
+                }
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(arcFilters, key = { it.first }) { (arcIdx, label) ->
+                    val isSelected = selectedArc == arcIdx
+                    Surface(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            selectedArc = arcIdx
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) palette.emerald else palette.subtleSurface,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag("atlas_arc_filter_$arcIdx")
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (isSelected) palette.contentColorFor(palette.emerald) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(390.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredMetas, key = { it.chapter }) { meta ->
+                    val (chFill, chDeep) = chapterThemes[(meta.chapter - 1) % chapterThemes.size]
+                    val isCurrent = meta.chapter == activeChapter
+                    val isDone = meta.earnedStars >= meta.maxStars
+                    Surface(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onSelectChapter(meta)
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isCurrent) chFill.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (isCurrent) 1.5.dp else 1.dp,
+                            color = if (isCurrent) chFill else palette.border
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("atlas_chapter_${meta.chapter}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(if (meta.unlocked) chFill else palette.subtleSurface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${meta.chapter}",
+                                        color = if (meta.unlocked) palette.contentColorFor(chFill) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = meta.name,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (isCurrent) {
+                                            Surface(shape = RoundedCornerShape(6.dp), color = chFill.copy(alpha = 0.2f)) {
+                                                Text(
+                                                    text = "ACTIVE",
+                                                    color = chDeep,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 9.sp
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = "${meta.arcName} · ${meta.clearedStages}/${meta.stageCount} stages",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${meta.earnedStars}/${meta.maxStars}★",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (meta.earnedStars > 0) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                when {
+                                    isDone -> Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = "Mastered",
+                                        tint = palette.success,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    !meta.unlocked -> Icon(
+                                        Icons.Rounded.Lock,
+                                        contentDescription = "Locked",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Polished Stage Briefing modal sheet with Mental Strategy tip, star targets, and chapter-themed launch CTA.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QuestStageBriefingSheet(
+    node: QuestNode,
+    previousProgress: QuestProgressEntity?,
+    isUnlocked: Boolean = true,
+    chapterFill: Color,
+    chapterDeep: Color,
+    onDismiss: () -> Unit,
+    onStart: (QuestNode) -> Unit
+) {
+    val palette = LocalNumSparkPalette.current
+    val twoStarTarget = node.twoStarTarget
+    val threeStarTarget = node.threeStarTarget
+    val twoStarAcc = node.twoStarAccuracy
+    val threeStarAcc = node.threeStarAccuracy
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (node.isBoss) palette.amberSoft else chapterFill.copy(alpha = 0.16f)
+            ) {
+                val lockPrefix = if (!isUnlocked) "LOCKED PREVIEW · " else ""
+                Text(
+                    text = "${lockPrefix}${node.ruleType.badge} · Ch ${node.chapter} · Stage ${node.stageNumber}",
+                    color = if (node.isBoss) palette.amberDeep else chapterDeep,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = node.title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = node.subtitle,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            if (node.learningTip.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.skySoft,
+                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lightbulb,
+                            contentDescription = "Mental strategy tip",
+                            tint = palette.skyDeep,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (node.conceptTag.isNotBlank()) {
+                                    "Mental Strategy · ${node.conceptTag}"
+                                } else "Mental Strategy",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.skyDeep
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = node.learningTip,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (node.exampleWalkthrough.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.20f))
+                                ) {
+                                    Text(
+                                        text = "Example: ${node.exampleWalkthrough}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = palette.skyDeep,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            CleanCard(contentPadding = PaddingValues(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    StageBriefSpec("Pass Goal", "${node.targetCorrect} solved", palette.emeraldDeep)
+                    StageBriefSpec("Accuracy", "≥ ${node.targetAccuracy}%", palette.skyDeep)
+                    if (node.targetCombo > 0) {
+                        StageBriefSpec("Streak", "${node.targetCombo}× combo", palette.amberDeep)
+                    } else {
+                        StageBriefSpec("Topic", node.operation.symbol, chapterDeep)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    StarTierChip("1★ Clear", "${node.targetCorrect} / ${node.targetAccuracy}%")
+                    StarTierChip("2★ Sharp", "$twoStarTarget / $twoStarAcc%")
+                    StarTierChip("3★ Master", "$threeStarTarget / $threeStarAcc%", highlight = true)
+                }
+                Spacer(Modifier.height(10.dp))
+                val rewardSummary = if (previousProgress != null) {
+                    "Best: ${previousProgress.bestScore} pts · ${previousProgress.bestAccuracy}% · ${previousProgress.starsEarned}★  ·  Replay +${node.rewardCoins / 3}c"
+                } else {
+                    "First Clear: +${node.rewardCoins} coins · +${node.rewardXp} XP"
+                }
+                Text(
+                    text = rewardSummary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            if (isUnlocked) {
+                val btnFace = if (node.isBoss) palette.amber else chapterFill
+                val btnLip = if (node.isBoss) palette.amberLip else palette.lipColorFor(chapterFill)
+                val btnFg = if (node.isBoss) palette.onAmber else palette.contentColorFor(chapterFill)
+                ChunkyButton(
+                    text = "Start Stage (${node.durationSeconds}s)",
+                    leadingIcon = Icons.Rounded.PlayArrow,
+                    containerColor = btnFace,
+                    lipColor = btnLip,
+                    contentColor = btnFg,
+                    onClick = { onStart(node) },
+                    testTag = "launch_quest_stage_button",
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.subtleSurface,
+                    border = BorderStroke(1.dp, palette.border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 52.dp)
+                        .testTag("locked_quest_stage_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Locked stage",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Clear Stage ${(node.stageNumber - 1).coerceAtLeast(1)} to unlock",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun StageBriefSpec(label: String, value: String, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(3.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
+            color = color
+        )
+    }
+}
+
+@Composable
+private fun StarTierChip(label: String, spec: String, highlight: Boolean = false) {
+    val palette = LocalNumSparkPalette.current
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (highlight) palette.amberSoft else palette.subtleSurface
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
+                color = if (highlight) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = spec,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}

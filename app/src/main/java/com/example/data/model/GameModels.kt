@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import kotlin.math.roundToInt
+
 enum class Difficulty(
     val label: String,
     val subtitle: String,
@@ -107,8 +109,29 @@ data class QuestNode(
     val operation: OperationType,
     val isBoss: Boolean = false,
     val rewardCoins: Int,
-    val rewardXp: Int
-)
+    val rewardXp: Int,
+    val arcName: String = "",
+    val conceptTag: String = "",
+    val learningTip: String = "",
+    val exampleWalkthrough: String = ""
+) {
+    val twoStarTarget: Int get() = (targetCorrect * 1.12).roundToInt().coerceAtLeast(targetCorrect + 1)
+    val threeStarTarget: Int get() = (targetCorrect * 1.28).roundToInt().coerceAtLeast(twoStarTarget + 1)
+    val twoStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 2, 87), 96)
+    val threeStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 4, 92), 98)
+
+    fun evaluateStars(correctCount: Int, accuracyPercent: Int, maxCombo: Int): Int {
+        val passedCount = correctCount >= targetCorrect
+        val passedAcc = accuracyPercent >= targetAccuracy
+        val passedCombo = targetCombo <= 0 || maxCombo >= targetCombo
+        if (!passedCount || !passedAcc || !passedCombo) return 0
+        return when {
+            correctCount >= threeStarTarget && accuracyPercent >= threeStarAccuracy -> 3
+            correctCount >= twoStarTarget && accuracyPercent >= twoStarAccuracy -> 2
+            else -> 1
+        }
+    }
+}
 
 data class ChapterChest(
     val chestId: String,

@@ -67,7 +67,7 @@ private val tourStops = listOf(
     TourStop(
         route = "quests",
         title = "Quests",
-        description = "Clear 16 stages across 4 chapters and unlock chests."
+        description = "Conquer 170 stages across 20 chapters, learn shortcuts, and unlock chests."
     ),
     TourStop(
         route = "games",

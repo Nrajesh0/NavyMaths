@@ -187,10 +187,13 @@ class GameSessionViewModel(
             pipReactionLine = when (mode) {
                 GameMode.DAILY_CHALLENGE -> "Today's seeded gauntlet — chase Diamond!"
                 GameMode.BOT_DUEL -> "Outpace ${botOpponent?.name ?: "the bot"}!"
-                GameMode.QUEST -> if ((questNode?.targetCombo ?: 0) > 0) {
-                    "Hit ${questNode?.targetCombo}× streak & ${questNode?.targetCorrect} solved!"
-                } else {
-                    "Goal: ${questNode?.targetCorrect ?: 15} solved · ${questNode?.targetAccuracy ?: 85}% acc"
+                GameMode.QUEST -> when {
+                    (questNode?.targetCombo ?: 0) > 0 ->
+                        "Hit ${questNode?.targetCombo}× streak & ${questNode?.targetCorrect} solved!"
+                    !questNode?.conceptTag.isNullOrBlank() ->
+                        "${questNode?.conceptTag} · Goal ${questNode?.targetCorrect}"
+                    else ->
+                        "Goal: ${questNode?.targetCorrect ?: 15} solved · ${questNode?.targetAccuracy ?: 85}% acc"
                 }
                 GameMode.SURVIVAL -> "3 hearts · stay sharp!"
                 else -> "Build a streak to level up!"
@@ -404,6 +407,11 @@ class GameSessionViewModel(
                     currentTier = state.currentTier,
                     durationSeconds = state.totalDurationSeconds
                 )
+                val retryCue = if (state.mode == GameMode.QUEST && nextTries == 1 && !state.questNode?.conceptTag.isNullOrBlank()) {
+                    "Last try · Use ${state.questNode?.conceptTag}!"
+                } else {
+                    "Try again — you've got this!"
+                }
                 _uiState.update {
                     it.copy(
                         typedInput = "",
@@ -414,7 +422,7 @@ class GameSessionViewModel(
                         feedbackNonce = it.feedbackNonce + 1,
                         lastPointsText = null,
                         lastCorrectionText = if (wrongSnippet != null) "$wrongSnippet? Not quite · $triesLabel" else "Not quite · $triesLabel",
-                        pipReactionLine = "Try again — you've got this!"
+                        pipReactionLine = retryCue
                     )
                 }
                 scheduleFeedbackReset(720L)

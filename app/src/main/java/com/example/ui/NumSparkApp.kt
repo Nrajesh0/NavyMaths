@@ -697,6 +697,13 @@ fun NumSparkApp(
                                         questNodeId = if (mode == GameMode.QUEST) resolvedParam else null,
                                         botId = if (mode == GameMode.BOT_DUEL) resolvedParam else null
                                     )
+                                },
+                                onNextQuestStage = { nextNode ->
+                                    navController.navigate(
+                                        "play/${GameMode.QUEST.name}/${nextNode.difficulty.name}/${nextNode.durationSeconds}/${nextNode.operation.name}/${nextNode.id}"
+                                    ) {
+                                        popUpTo(ROUTE_PLAY_PATTERN) { inclusive = true }
+                                    }
                                 }
                             )
                         }

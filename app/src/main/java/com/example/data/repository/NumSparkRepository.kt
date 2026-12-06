@@ -254,16 +254,14 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         var questCleared = false
         if (mode == GameMode.QUEST && questNodeId != null) {
             val node = GameCatalog.getQuestById(questNodeId)
-            val passedCount = correctCount >= node.targetCorrect
-            val passedAcc = accuracy >= node.targetAccuracy
-            val passedCombo = node.targetCombo <= 0 || maxCombo >= node.targetCombo
-            if (passedCount && passedAcc && passedCombo) {
+            val earnedStars = node.evaluateStars(
+                correctCount = correctCount,
+                accuracyPercent = accuracy,
+                maxCombo = maxCombo
+            )
+            if (earnedStars > 0) {
                 questCleared = true
-                questStars = when {
-                    correctCount >= (node.targetCorrect * 1.28).roundToInt() && accuracy >= maxOf(node.targetAccuracy + 4, 92) -> 3
-                    correctCount >= (node.targetCorrect * 1.12).roundToInt() && accuracy >= maxOf(node.targetAccuracy + 2, 87) -> 2
-                    else -> 1
-                }
+                questStars = earnedStars
                 val prev = dao.getQuestProgressOnce(questNodeId)
                 if (prev == null) {
                     xpEarned += node.rewardXp

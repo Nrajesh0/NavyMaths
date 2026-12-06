@@ -200,4 +200,94 @@ class MathQuestionGeneratorTest {
             assertTrue("Expected negative answer for ${q.expression}, got ${q.correctAnswer}", q.correctAnswer < 0)
         }
     }
+
+    @Test
+    fun `quest campaign has 20 chapters 170 educational stages and preserves legacy ids`() {
+        val nodes = GameCatalog.questNodes
+        val chests = GameCatalog.chapterChests
+
+        assertEquals(170, nodes.size)
+        assertEquals(20, chests.size)
+        assertEquals((1..20).toList(), nodes.map { it.chapter }.distinct().sorted())
+        assertEquals((1..170).toList(), nodes.map { it.stageNumber })
+        assertEquals(nodes.size, nodes.map { it.id }.toSet().size)
+        assertEquals(chests.size, chests.map { it.chestId }.toSet().size)
+
+        // Chapters 1 and 2 must remain completely intact (4 stages each)
+        val ch1 = nodes.filter { it.chapter == 1 }
+        val ch2 = nodes.filter { it.chapter == 2 }
+        assertEquals(listOf("q_1_1", "q_1_2", "q_1_3", "q_1_4"), ch1.map { it.id })
+        assertEquals(listOf("q_2_1", "q_2_2", "q_2_3", "q_2_4"), ch2.map { it.id })
+        assertEquals("Valley Guardian", ch1.last().title)
+        assertEquals("Foundry Overlord", ch2.last().title)
+
+        // Chapters 3..20 each expand to 9 stages while preserving legacy Ch 3 & 4 IDs
+        for (ch in 3..20) {
+            val chNodes = nodes.filter { it.chapter == ch }
+            assertEquals("Chapter $ch must have 9 stages", 9, chNodes.size)
+            assertTrue("Chapter $ch must end with a boss", chNodes.last().isBoss)
+        }
+        val allIds = nodes.map { it.id }.toSet()
+        for (legacyId in listOf("q_3_1", "q_3_2", "q_3_3", "q_3_4", "q_4_1", "q_4_2", "q_4_3", "q_4_4")) {
+            assertTrue("Missing legacy quest ID $legacyId", legacyId in allIds)
+        }
+
+        // Verify educational content, worked examples, and sane, achievable goals on every stage
+        nodes.forEach { n ->
+            assertTrue("Missing arcName on ${n.id}", n.arcName.isNotBlank())
+            assertTrue("Missing conceptTag on ${n.id}", n.conceptTag.isNotBlank())
+            assertTrue("Missing learningTip on ${n.id}", n.learningTip.isNotBlank())
+            assertTrue("Missing exampleWalkthrough on ${n.id}", n.exampleWalkthrough.isNotBlank())
+            assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 80..95)
+            assertTrue("Target solved must be positive on ${n.id}", n.targetCorrect > 0)
+            assertTrue("Rewards must be positive on ${n.id}", n.rewardCoins > 0 && n.rewardXp > 0)
+            assertTrue("3-star target must exceed 2-star target on ${n.id}", n.threeStarTarget > n.twoStarTarget)
+            assertTrue("3-star accuracy must be <= 98% on ${n.id}", n.threeStarAccuracy <= 98)
+        }
+
+        // Verify true Beginner -> Pro difficulty curve across the 5 Learning Arcs (no Ch 3-4 cliff!)
+        val arc1 = nodes.filter { it.chapter in 1..4 }
+        val arc2 = nodes.filter { it.chapter in 5..8 }
+        val arc3 = nodes.filter { it.chapter in 9..12 }
+        val arc4 = nodes.filter { it.chapter in 13..16 }
+        val arc5 = nodes.filter { it.chapter in 17..20 }
+
+        assertTrue("Arc I (Ch 1-4) should stay Easy/Medium", arc1.all { it.difficulty == Difficulty.EASY || it.difficulty == Difficulty.MEDIUM })
+        assertTrue("Arc II (Ch 5-8) should stay Easy/Medium", arc2.all { it.difficulty == Difficulty.EASY || it.difficulty == Difficulty.MEDIUM })
+        assertTrue("Arc III (Ch 9-12) should not jump to Expert", arc3.none { it.difficulty == Difficulty.EXPERT })
+        assertTrue("Arc III (Ch 9-12) should introduce Hard", arc3.any { it.difficulty == Difficulty.HARD })
+        assertTrue("Arc IV (Ch 13-16) should stay Hard/Expert", arc4.all { it.difficulty == Difficulty.HARD || it.difficulty == Difficulty.EXPERT })
+        assertTrue("Arc V (Ch 17-20) should be pure Expert", arc5.all { it.difficulty == Difficulty.EXPERT })
+
+        // Verify Campaign Rank milestones, Next Stage helper, and Star evaluation
+        val r0 = com.example.data.model.QuestCampaignCatalog.rankForStars(0)
+        val rMid = com.example.data.model.QuestCampaignCatalog.rankForStars(180)
+        val rMax = com.example.data.model.QuestCampaignCatalog.rankForStars(510)
+        assertEquals("Spark Apprentice", r0.title)
+        val nextStars = r0.nextRankStars
+        assertTrue(nextStars != null && nextStars > 0)
+        assertTrue(rMid.title != r0.title)
+        assertEquals("Astral Legend", rMax.title)
+        assertEquals(null, rMax.nextRankStars)
+
+        assertEquals("q_1_2", com.example.data.model.QuestCampaignCatalog.nextNodeAfter("q_1_1")?.id)
+        assertEquals(null, com.example.data.model.QuestCampaignCatalog.nextNodeAfter(nodes.last().id))
+
+        val sampleNode = nodes.first()
+        assertEquals(0, sampleNode.evaluateStars(sampleNode.targetCorrect - 1, 100, 10))
+        assertEquals(0, sampleNode.evaluateStars(sampleNode.targetCorrect, sampleNode.targetAccuracy - 1, 10))
+        assertEquals(1, sampleNode.evaluateStars(sampleNode.targetCorrect, sampleNode.targetAccuracy, 10))
+        assertEquals(2, sampleNode.evaluateStars(sampleNode.twoStarTarget, sampleNode.twoStarAccuracy, 10))
+        assertEquals(3, sampleNode.evaluateStars(sampleNode.threeStarTarget, sampleNode.threeStarAccuracy, 10))
+
+        // Verify chapter chest IDs and star thresholds remain achievable
+        chests.forEach { c ->
+            val maxChapterStars = nodes.count { it.chapter == c.chapter } * 3
+            assertTrue("Chest ${c.chestId} requires more stars than chapter max", c.requiredStars <= maxChapterStars)
+            if (c.chapter <= 4) {
+                assertEquals(8, c.requiredStars)
+            }
+        }
+        assertTrue(com.example.data.local.NumSparkDatabase.ALL_MIGRATIONS.size >= 2)
+    }
 }
