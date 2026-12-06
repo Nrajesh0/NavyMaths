@@ -43,28 +43,21 @@ enum class SoundPackPreset(
 }
 
 /**
- * 100% Offline Studio-Grade Procedural Game Audio & Formant Mascot Voice Engine for NavyMaths.
+ * 100% Offline Studio-Grade Procedural Game Audio & Formant Mascot Voice Engine.
  *
- * Each [SoundPackPreset] uses its own dedicated DSP physical model and musical motifs:
- * - [SoundPackPreset.CRYSTAL] ("Duolingo"): Celesta + glockenspiel overtones + wood-mallet strike
- *   transient + studio plate reverb; ascending Major-3rd double chimes (`F#5 -> A#5`).
- * - [SoundPackPreset.ARCADE] ("Mario 8-Bit"): Authentic 25%/50% NES pulse waves + quantized 8-bit
- *   triangle bass + LFSR noise channel; Mario Coin (`B5 -> E6`), 1-Up fanfare, and Zelda secret chime.
- * - [SoundPackPreset.WOOD] ("Kalimba"): Physical-modeled African Kalimba thumb-piano tine + hollow
- *   mahogany box resonance + tactile suction-cup bubble pops & water-drop plops.
- * - [SoundPackPreset.CYBER] ("Sci-Fi HUD"): Dual-detuned chorus plasma synth + 2-op FM metallic
- *   harmonics + sub-bass impact drops + high-tech HUD telemetry lock chirps.
- * - [SoundPackPreset.MINIMAL] ("Zen ASMR"): 14ms lubed mechanical keycap "thock" switch transients
- *   + warm, ear-friendly Neo-Soul Fender Rhodes Major-7th/9th chords.
+ * Non-mascot pack sounds across all 5 [SoundPackPreset] themes are synthesized by
+ * [PackSoundPresets] and [PackAudioDsp] using band-limited oscillators, warm biquad
+ * speaker-safe filtering, FDN room reverb, and soft-knee mastering.
  *
  * Mascot Signature Voices use a 2-Formant Vocal Tract Resonator (F1/F2 bandpass filtering) layered
- * with species foley (purr trills, bubble pops, ocarina flutter, R2-D2 droid bleeps, arc-reactor
- * turbine spool-up) and harmonic backing chords.
+ * with species foley (purr trills, bubble pops, ocarina flutter, droid bleeps, turbine spool-up)
+ * and harmonic backing chords.
  */
 object SoundEffectEngine {
     private const val SAMPLE_RATE = 44100
-    private const val CACHE_DIR_NAME = "numspark_sfx_v5"
+    private const val CACHE_DIR_NAME = "numspark_sfx_v6"
     private const val MAX_FALLBACK_VOICES = 4
+    private const val MAX_LOADED_PACKS = 2
 
     private val initExecutor = Executors.newSingleThreadExecutor()
     private val packLoadExecutor = Executors.newSingleThreadExecutor()
@@ -99,6 +92,8 @@ object SoundEffectEngine {
     private val clipIds = ConcurrentHashMap<String, Int>()
     private val loadedSampleIds = ConcurrentHashMap.newKeySet<Int>()
     private val loadedPacks = ConcurrentHashMap.newKeySet<String>()
+    private val loadedPackOrder = kotlin.collections.ArrayDeque<String>()
+    private val packOrderLock = Any()
 
     private const val COMBO_STEPS = 8
 
@@ -157,7 +152,7 @@ object SoundEffectEngine {
         initExecutor.execute {
             try {
                 // Clean up obsolete audio cache folders from older versions
-                for (oldName in listOf("numspark_sfx_v2", "numspark_sfx_v3", "numspark_sfx_v4")) {
+                for (oldName in listOf("numspark_sfx_v2", "numspark_sfx_v3", "numspark_sfx_v4", "numspark_sfx_v5")) {
                     try {
                         File(appContext.cacheDir, oldName).deleteRecursively()
                     } catch (_: Throwable) {
@@ -183,7 +178,8 @@ object SoundEffectEngine {
                 val dir = File(appContext.cacheDir, CACHE_DIR_NAME).apply { mkdirs() }
                 appCacheDir = dir
 
-                // 1. Preload active Sound Pack immediately so first taps/chimes have zero latency
+                // 1. Preload active Sound Pack immediately so taps & chimes have zero latency.
+                // Other packs are lazy-loaded on demand when switched in Settings.
                 val active = currentPack
                 preloadPackInternal(pool, dir, active)
 
@@ -193,13 +189,6 @@ object SoundEffectEngine {
                         preloadClip(pool, dir, "voice_${id}_$variant") { synthMascotVoice(id, variant) }
                     }
                     preloadClip(pool, dir, "unlock_$id") { synthMascotUnlockFanfare(id) }
-                }
-
-                // 3. Warm up remaining sound packs in background so switching in Settings is instant
-                for (pack in SoundPackPreset.entries) {
-                    if (pack != active) {
-                        preloadPackInternal(pool, dir, pack)
-                    }
                 }
             } catch (_: Throwable) {
                 initialized.set(false)
@@ -225,6 +214,12 @@ object SoundEffectEngine {
 
     fun setSoundPack(packId: String) {
         val next = SoundPackPreset.fromId(packId)
+        synchronized(packOrderLock) {
+            if (loadedPacks.contains(next.id)) {
+                loadedPackOrder.remove(next.id)
+                loadedPackOrder.addLast(next.id)
+            }
+        }
         if (currentPack == next && loadedPacks.contains(next.id)) return
         currentPack = next
         val pool = soundPool
@@ -232,6 +227,33 @@ object SoundEffectEngine {
         if (pool != null && dir != null && !loadedPacks.contains(next.id)) {
             packLoadExecutor.execute {
                 preloadPackInternal(pool, dir, next)
+                trimInactivePacks(pool, activePackId = currentPack.id)
+            }
+        }
+    }
+
+    private fun trimInactivePacks(pool: SoundPool, activePackId: String) {
+        val toEvict = mutableListOf<String>()
+        synchronized(packOrderLock) {
+            while (loadedPackOrder.size > MAX_LOADED_PACKS) {
+                val candidate = loadedPackOrder.firstOrNull { it != activePackId } ?: break
+                loadedPackOrder.remove(candidate)
+                toEvict.add(candidate)
+            }
+        }
+        for (evicted in toEvict) {
+            loadedPacks.remove(evicted)
+            val prefix = "${evicted}_"
+            val keys = clipIds.keys.filter { it.startsWith(prefix) }
+            for (k in keys) {
+                val sampleId = clipIds.remove(k)
+                if (sampleId != null) {
+                    loadedSampleIds.remove(sampleId)
+                    try {
+                        pool.unload(sampleId)
+                    } catch (_: Throwable) {
+                    }
+                }
             }
         }
     }
@@ -240,40 +262,45 @@ object SoundEffectEngine {
         if (!loadedPacks.add(pack.id)) return
         try {
             val prefix = pack.id
-            preloadClip(pool, dir, "${prefix}_tap") { synthTap(pack) }
-            preloadClip(pool, dir, "${prefix}_pack_preview") { synthPackPreview(pack) }
-            preloadClip(pool, dir, "${prefix}_lesson_step") { synthLessonStep(pack) }
+            preloadClip(pool, dir, "${prefix}_tap") { PackSoundPresets.synthTap(pack) }
+            preloadClip(pool, dir, "${prefix}_pack_preview") { PackSoundPresets.synthPackPreview(pack) }
+            preloadClip(pool, dir, "${prefix}_lesson_step") { PackSoundPresets.synthLessonStep(pack) }
             for (idx in 0 until COMBO_STEPS) {
-                preloadClip(pool, dir, "${prefix}_correct_$idx") { synthCorrect(pack, idx) }
+                preloadClip(pool, dir, "${prefix}_correct_$idx") { PackSoundPresets.synthCorrect(pack, idx) }
             }
-            preloadClip(pool, dir, "${prefix}_duel_p1") { synthDuelPoint(pack, true) }
-            preloadClip(pool, dir, "${prefix}_duel_p2") { synthDuelPoint(pack, false) }
-            preloadClip(pool, dir, "${prefix}_tick_normal") { synthCountdownTick(pack, false) }
-            preloadClip(pool, dir, "${prefix}_tick_urgent") { synthCountdownTick(pack, true) }
-            preloadClip(pool, dir, "${prefix}_fever") { synthFever(pack) }
-            preloadClip(pool, dir, "${prefix}_tier_up") { synthTierUp(pack) }
-            preloadClip(pool, dir, "${prefix}_wrong") { synthWrong(pack) }
-            preloadClip(pool, dir, "${prefix}_retry_soft") { synthRetrySoft(pack) }
-            preloadClip(pool, dir, "${prefix}_pause") { synthPause(pack) }
-            preloadClip(pool, dir, "${prefix}_resume") { synthResume(pack) }
-            preloadClip(pool, dir, "${prefix}_sprint_start") { synthSprintStart(pack) }
-            preloadClip(pool, dir, "${prefix}_quest_start") { synthQuestStart(pack) }
-            preloadClip(pool, dir, "${prefix}_block_blast") { synthBlockBlast(pack, false) }
-            preloadClip(pool, dir, "${prefix}_block_golden") { synthBlockBlast(pack, true) }
-            preloadClip(pool, dir, "${prefix}_heart_lost") { synthHeartLost(pack) }
+            preloadClip(pool, dir, "${prefix}_duel_p1") { PackSoundPresets.synthDuelPoint(pack, true) }
+            preloadClip(pool, dir, "${prefix}_duel_p2") { PackSoundPresets.synthDuelPoint(pack, false) }
+            preloadClip(pool, dir, "${prefix}_tick_normal") { PackSoundPresets.synthCountdownTick(pack, false) }
+            preloadClip(pool, dir, "${prefix}_tick_urgent") { PackSoundPresets.synthCountdownTick(pack, true) }
+            preloadClip(pool, dir, "${prefix}_fever") { PackSoundPresets.synthFever(pack) }
+            preloadClip(pool, dir, "${prefix}_tier_up") { PackSoundPresets.synthTierUp(pack) }
+            preloadClip(pool, dir, "${prefix}_wrong") { PackSoundPresets.synthWrong(pack) }
+            preloadClip(pool, dir, "${prefix}_retry_soft") { PackSoundPresets.synthRetrySoft(pack) }
+            preloadClip(pool, dir, "${prefix}_pause") { PackSoundPresets.synthPause(pack) }
+            preloadClip(pool, dir, "${prefix}_resume") { PackSoundPresets.synthResume(pack) }
+            preloadClip(pool, dir, "${prefix}_sprint_start") { PackSoundPresets.synthSprintStart(pack) }
+            preloadClip(pool, dir, "${prefix}_quest_start") { PackSoundPresets.synthQuestStart(pack) }
+            preloadClip(pool, dir, "${prefix}_block_blast") { PackSoundPresets.synthBlockBlast(pack, false) }
+            preloadClip(pool, dir, "${prefix}_block_golden") { PackSoundPresets.synthBlockBlast(pack, true) }
+            preloadClip(pool, dir, "${prefix}_heart_lost") { PackSoundPresets.synthHeartLost(pack) }
             for (step in 0..4) {
-                preloadClip(pool, dir, "${prefix}_matrix_$step") { synthMatrixSelect(pack, step) }
+                preloadClip(pool, dir, "${prefix}_matrix_$step") { PackSoundPresets.synthMatrixSelect(pack, step) }
             }
-            preloadClip(pool, dir, "${prefix}_coin_sparkle") { synthCoinSparkle(pack) }
-            preloadClip(pool, dir, "${prefix}_purchase") { synthPurchase(pack) }
-            preloadClip(pool, dir, "${prefix}_equip") { synthEquip(pack) }
+            preloadClip(pool, dir, "${prefix}_coin_sparkle") { PackSoundPresets.synthCoinSparkle(pack) }
+            preloadClip(pool, dir, "${prefix}_purchase") { PackSoundPresets.synthPurchase(pack) }
+            preloadClip(pool, dir, "${prefix}_equip") { PackSoundPresets.synthEquip(pack) }
             for (star in 1..3) {
-                preloadClip(pool, dir, "${prefix}_star_$star") { synthStarEarned(pack, star) }
+                preloadClip(pool, dir, "${prefix}_star_$star") { PackSoundPresets.synthStarEarned(pack, star) }
             }
-            preloadClip(pool, dir, "${prefix}_chest_open") { synthChestOpen(pack) }
-            preloadClip(pool, dir, "${prefix}_streak_milestone") { synthStreakMilestone(pack) }
-            preloadClip(pool, dir, "${prefix}_victory") { synthVictory(pack) }
-            preloadClip(pool, dir, "${prefix}_unlock_fanfare") { synthUnlockFanfare(pack) }
+            preloadClip(pool, dir, "${prefix}_chest_open") { PackSoundPresets.synthChestOpen(pack) }
+            preloadClip(pool, dir, "${prefix}_streak_milestone") { PackSoundPresets.synthStreakMilestone(pack) }
+            preloadClip(pool, dir, "${prefix}_victory") { PackSoundPresets.synthVictory(pack) }
+            preloadClip(pool, dir, "${prefix}_unlock_fanfare") { PackSoundPresets.synthUnlockFanfare(pack) }
+
+            synchronized(packOrderLock) {
+                loadedPackOrder.remove(pack.id)
+                loadedPackOrder.addLast(pack.id)
+            }
         } catch (_: Throwable) {
             loadedPacks.remove(pack.id)
         }
@@ -310,108 +337,116 @@ object SoundEffectEngine {
         if (now - prev < 20L || !lastTapAtMs.compareAndSet(prev, now)) return
         val pack = currentPack
         val subtlePitch = 0.97f + (tapCounter.incrementAndGet() % 4) * 0.02f
-        playPackClip(pack, "tap", priority = 1, droppable = true, rate = subtlePitch) { synthTap(pack) }
+        playPackClip(pack, "tap", priority = 1, droppable = true, rate = subtlePitch) {
+            PackSoundPresets.synthTap(pack)
+        }
     }
 
     fun playLessonStep() {
         val pack = currentPack
-        playPackClip(pack, "lesson_step", priority = 2, droppable = true) { synthLessonStep(pack) }
+        playPackClip(pack, "lesson_step", priority = 2, droppable = true) {
+            PackSoundPresets.synthLessonStep(pack)
+        }
     }
 
     fun playSprintStart() {
         val pack = currentPack
-        playPackClip(pack, "sprint_start", priority = 4) { synthSprintStart(pack) }
+        playPackClip(pack, "sprint_start", priority = 4) { PackSoundPresets.synthSprintStart(pack) }
     }
 
     fun playQuestStart() {
         val pack = currentPack
-        playPackClip(pack, "quest_start", priority = 4) { synthQuestStart(pack) }
+        playPackClip(pack, "quest_start", priority = 4) { PackSoundPresets.synthQuestStart(pack) }
     }
 
     fun playCorrect(combo: Int = 1) {
         val pack = currentPack
         val idx = (combo - 1).coerceIn(0, COMBO_STEPS - 1)
-        playPackClip(pack, "correct_$idx", priority = 3) { synthCorrect(pack, idx) }
+        playPackClip(pack, "correct_$idx", priority = 3) { PackSoundPresets.synthCorrect(pack, idx) }
     }
 
     fun playTierUp() {
         val pack = currentPack
-        playPackClip(pack, "tier_up", priority = 5) { synthTierUp(pack) }
+        playPackClip(pack, "tier_up", priority = 5) { PackSoundPresets.synthTierUp(pack) }
     }
 
     fun playDuelPoint(playerOne: Boolean) {
         val pack = currentPack
         val key = if (playerOne) "duel_p1" else "duel_p2"
-        playPackClip(pack, key, priority = 3) { synthDuelPoint(pack, playerOne) }
+        playPackClip(pack, key, priority = 3) { PackSoundPresets.synthDuelPoint(pack, playerOne) }
     }
 
     fun playCountdownTick(urgent: Boolean = false) {
         val pack = currentPack
         val key = if (urgent) "tick_urgent" else "tick_normal"
-        playPackClip(pack, key, priority = 2, droppable = true) { synthCountdownTick(pack, urgent) }
+        playPackClip(pack, key, priority = 2, droppable = true) {
+            PackSoundPresets.synthCountdownTick(pack, urgent)
+        }
     }
 
     fun playFever() {
         val pack = currentPack
-        playPackClip(pack, "fever", priority = 4) { synthFever(pack) }
+        playPackClip(pack, "fever", priority = 4) { PackSoundPresets.synthFever(pack) }
     }
 
     fun playRetrySoft() {
         val pack = currentPack
-        playPackClip(pack, "retry_soft", priority = 3) { synthRetrySoft(pack) }
+        playPackClip(pack, "retry_soft", priority = 3) { PackSoundPresets.synthRetrySoft(pack) }
     }
 
     fun playWrong() {
         val pack = currentPack
-        playPackClip(pack, "wrong", priority = 3) { synthWrong(pack) }
+        playPackClip(pack, "wrong", priority = 3) { PackSoundPresets.synthWrong(pack) }
     }
 
     fun playHeartLost() {
         val pack = currentPack
-        playPackClip(pack, "heart_lost", priority = 4) { synthHeartLost(pack) }
+        playPackClip(pack, "heart_lost", priority = 4) { PackSoundPresets.synthHeartLost(pack) }
     }
 
     fun playBlockBlast(isGolden: Boolean = false) {
         val pack = currentPack
         val key = if (isGolden) "block_golden" else "block_blast"
-        playPackClip(pack, key, priority = 4) { synthBlockBlast(pack, isGolden) }
+        playPackClip(pack, key, priority = 4) { PackSoundPresets.synthBlockBlast(pack, isGolden) }
     }
 
     fun playMatrixSelect(step: Int = 0) {
         val pack = currentPack
         val clamped = step.coerceIn(0, 4)
-        playPackClip(pack, "matrix_$clamped", priority = 2, droppable = true) { synthMatrixSelect(pack, clamped) }
+        playPackClip(pack, "matrix_$clamped", priority = 2, droppable = true) {
+            PackSoundPresets.synthMatrixSelect(pack, clamped)
+        }
     }
 
     fun playCoinSparkle() {
         val pack = currentPack
-        playPackClip(pack, "coin_sparkle", priority = 4) { synthCoinSparkle(pack) }
+        playPackClip(pack, "coin_sparkle", priority = 4) { PackSoundPresets.synthCoinSparkle(pack) }
     }
 
     fun playPurchase() {
         val pack = currentPack
-        playPackClip(pack, "purchase", priority = 4) { synthPurchase(pack) }
+        playPackClip(pack, "purchase", priority = 4) { PackSoundPresets.synthPurchase(pack) }
     }
 
     fun playEquip() {
         val pack = currentPack
-        playPackClip(pack, "equip", priority = 3) { synthEquip(pack) }
+        playPackClip(pack, "equip", priority = 3) { PackSoundPresets.synthEquip(pack) }
     }
 
     fun playStarEarned(starIndex: Int = 1) {
         val pack = currentPack
         val clamped = starIndex.coerceIn(1, 3)
-        playPackClip(pack, "star_$clamped", priority = 4) { synthStarEarned(pack, clamped) }
+        playPackClip(pack, "star_$clamped", priority = 4) { PackSoundPresets.synthStarEarned(pack, clamped) }
     }
 
     fun playPause() {
         val pack = currentPack
-        playPackClip(pack, "pause", priority = 2) { synthPause(pack) }
+        playPackClip(pack, "pause", priority = 2) { PackSoundPresets.synthPause(pack) }
     }
 
     fun playResume() {
         val pack = currentPack
-        playPackClip(pack, "resume", priority = 2) { synthResume(pack) }
+        playPackClip(pack, "resume", priority = 2) { PackSoundPresets.synthResume(pack) }
     }
 
     /**
@@ -432,22 +467,22 @@ object SoundEffectEngine {
 
     fun playChestOpen() {
         val pack = currentPack
-        playPackClip(pack, "chest_open", priority = 5) { synthChestOpen(pack) }
+        playPackClip(pack, "chest_open", priority = 5) { PackSoundPresets.synthChestOpen(pack) }
     }
 
     fun playStreakMilestone() {
         val pack = currentPack
-        playPackClip(pack, "streak_milestone", priority = 5) { synthStreakMilestone(pack) }
+        playPackClip(pack, "streak_milestone", priority = 5) { PackSoundPresets.synthStreakMilestone(pack) }
     }
 
     fun playVictory() {
         val pack = currentPack
-        playPackClip(pack, "victory", priority = 5) { synthVictory(pack) }
+        playPackClip(pack, "victory", priority = 5) { PackSoundPresets.synthVictory(pack) }
     }
 
     fun playUnlockFanfare() {
         val pack = currentPack
-        playPackClip(pack, "unlock_fanfare", priority = 6) { synthUnlockFanfare(pack) }
+        playPackClip(pack, "unlock_fanfare", priority = 6) { PackSoundPresets.synthUnlockFanfare(pack) }
     }
 
     /**
@@ -456,7 +491,7 @@ object SoundEffectEngine {
     fun playPackPreview(packId: String) {
         if (!enabled) return
         val pack = SoundPackPreset.fromId(packId)
-        playPackClip(pack, "pack_preview", priority = 5) { synthPackPreview(pack) }
+        playPackClip(pack, "pack_preview", priority = 5) { PackSoundPresets.synthPackPreview(pack) }
     }
 
     private fun playPackClip(
@@ -558,1143 +593,8 @@ object SoundEffectEngine {
         }
     }
 
-    // =========================================================================
-    // 5 POPULAR-GAME SOUND PACK SYNTHESIZERS (RADICALLY DISTINCT MOTIFS & DSP)
-    // =========================================================================
+    // Note: All non-mascot sound pack clips are synthesized cleanly by PackSoundPresets & PackAudioDsp.
 
-    /**
-     * Signature showcase preview played when tapping a Sound Style chip in Settings.
-     * Immediately demonstrates that pack's unique tap + signature chime + mini flourish!
-     */
-    private fun synthPackPreview(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> {
-                // Duolingo signature: crisp celesta tap + ascending Major-3rd double bell (F#5 -> A#5) + D#6 sparkle
-                renderEvents(
-                    totalMs = 460,
-                    reverbWet = 0.24,
-                    events = listOf(
-                        NoteEvent(1174.66, 0, 28, SynthInstrument.CELESTA_BELL, gain = 0.42, malletClick = 0.65),
-                        NoteEvent(739.99, 65, 130, SynthInstrument.CELESTA_BELL, gain = 0.78, malletClick = 0.55),
-                        NoteEvent(932.33, 145, 260, SynthInstrument.CELESTA_BELL, gain = 0.88, malletClick = 0.60),
-                        NoteEvent(1479.98, 155, 240, SynthInstrument.CELESTA_BELL, gain = 0.36, malletClick = 0.30),
-                        NoteEvent(466.16, 145, 250, SynthInstrument.RHODES_CHORD, gain = 0.28)
-                    )
-                )
-            }
-            SoundPackPreset.ARCADE -> {
-                // Super Mario signature: 8-bit jump blip + iconic Mario Coin (B5 -> E6) in crisp 25% pulse wave
-                renderEvents(
-                    totalMs = 420,
-                    reverbWet = 0.0,
-                    events = listOf(
-                        NoteEvent(523.25, 0, 38, SynthInstrument.NES_PULSE_25, gain = 0.58, slideToHz = 1046.50, attackMs = 1.0),
-                        NoteEvent(987.77, 68, 62, SynthInstrument.NES_PULSE_25, gain = 0.84, attackMs = 1.0),
-                        NoteEvent(1318.51, 130, 250, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 1.0),
-                        NoteEvent(329.63, 130, 210, SynthInstrument.NES_SQUARE_50, gain = 0.32, attackMs = 1.0)
-                    )
-                )
-            }
-            SoundPackPreset.WOOD -> {
-                // Candy Crush / Kalimba signature: tactile suction bubble pop + upward water plop + Kalimba 5th chord
-                val buf = DoubleArray((SAMPLE_RATE * 460) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 26, startHz = 780.0, endHz = 140.0, gain = 0.75)
-                mixBubblePop(buf, startMs = 58, durationMs = 42, startHz = 280.0, endHz = 920.0, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(523.25, 95, 160, SynthInstrument.KALIMBA_TINE, gain = 0.80, malletClick = 0.55),
-                        NoteEvent(783.99, 165, 250, SynthInstrument.KALIMBA_TINE, gain = 0.88, malletClick = 0.65),
-                        NoteEvent(1046.50, 235, 200, SynthInstrument.KALIMBA_TINE, gain = 0.62, malletClick = 0.45)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> {
-                // Overwatch / Iron-Man HUD signature: double telemetry lock chirp + sub drop + detuned plasma chord
-                val buf = DoubleArray((SAMPLE_RATE * 460) / 1000)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        // Sub-bass impact drop
-                        NoteEvent(155.0, 75, 170, SynthInstrument.RHODES_CHORD, gain = 0.72, slideToHz = 44.0, attackMs = 1.5),
-                        // Double HUD telemetry lock chirp
-                        NoteEvent(1960.0, 0, 24, SynthInstrument.PLASMA_SYNTH, gain = 0.52, slideToHz = 2480.0, attackMs = 1.0),
-                        NoteEvent(2240.0, 34, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.58, slideToHz = 2860.0, attackMs = 1.0),
-                        // Detuned plasma power fifth
-                        NoteEvent(440.0, 78, 290, SynthInstrument.PLASMA_SYNTH, gain = 0.68, slideToHz = 444.0, attackMs = 4.0),
-                        NoteEvent(659.25, 110, 280, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 4.0),
-                        NoteEvent(880.0, 145, 260, SynthInstrument.PLASMA_SYNTH, gain = 0.64, attackMs = 4.0)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.22)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.MINIMAL -> {
-                // Zen ASMR signature: double mechanical keycap "thock" + lush Fender Rhodes Fmaj9 chord swell
-                val buf = DoubleArray((SAMPLE_RATE * 480) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.0, gain = 0.82)
-                mixKeycapThock(buf, startMs = 52, pitchScale = 1.14, gain = 0.85)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(349.23, 95, 340, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 8.0), // F4
-                        NoteEvent(440.00, 105, 330, SynthInstrument.RHODES_CHORD, gain = 0.50, attackMs = 8.0), // A4
-                        NoteEvent(523.25, 115, 320, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0), // C5
-                        NoteEvent(659.25, 125, 310, SynthInstrument.RHODES_CHORD, gain = 0.58, attackMs = 8.0), // E5
-                        NoteEvent(783.99, 140, 295, SynthInstrument.RHODES_CHORD, gain = 0.44, attackMs = 10.0) // G5
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.18)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 1. TAP / NUMPAD KEY PRESS — 5 completely different physical sensations!
-     */
-    private fun synthTap(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> {
-                // Duolingo: crisp celesta mallet tap with short glass ring
-                renderEvents(
-                    totalMs = 46,
-                    reverbWet = 0.12,
-                    events = listOf(
-                        NoteEvent(1174.66, 0, 34, SynthInstrument.CELESTA_BELL, gain = 0.48, malletClick = 0.75, attackMs = 1.2)
-                    )
-                )
-            }
-            SoundPackPreset.ARCADE -> {
-                // Mario 8-Bit: snappy 24ms NES 25%-pulse upward blip
-                renderEvents(
-                    totalMs = 32,
-                    reverbWet = 0.0,
-                    events = listOf(
-                        NoteEvent(659.25, 0, 26, SynthInstrument.NES_PULSE_25, gain = 0.48, slideToHz = 1174.66, attackMs = 0.8)
-                    )
-                )
-            }
-            SoundPackPreset.WOOD -> {
-                // Kalimba & Pop: authentic suction-cup bubble pop (760 Hz -> 140 Hz fast drop)
-                val buf = DoubleArray((SAMPLE_RATE * 38) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 28, startHz = 760.0, endHz = 142.0, gain = 0.68)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> {
-                // Sci-Fi HUD: futuristic high-tech telemetry lock tick (2180 Hz -> 1240 Hz + 115 Hz micro-punch)
-                renderEvents(
-                    totalMs = 34,
-                    reverbWet = 0.0,
-                    events = listOf(
-                        NoteEvent(2180.0, 0, 18, SynthInstrument.PLASMA_SYNTH, gain = 0.44, slideToHz = 1240.0, attackMs = 0.8),
-                        NoteEvent(125.0, 0, 22, SynthInstrument.RHODES_CHORD, gain = 0.36, slideToHz = 65.0, attackMs = 0.8)
-                    )
-                )
-            }
-            SoundPackPreset.MINIMAL -> {
-                // Zen ASMR: creamy 16ms lubed custom mechanical keycap "thock"
-                val buf = DoubleArray((SAMPLE_RATE * 32) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.0, gain = 0.78)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 2. LESSON STEP / CARD ADVANCE
-     */
-    private fun synthLessonStep(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 150,
-                reverbWet = 0.16,
-                events = listOf(
-                    NoteEvent(659.25, 0, 60, SynthInstrument.CELESTA_BELL, gain = 0.52, malletClick = 0.45),
-                    NoteEvent(880.00, 42, 95, SynthInstrument.CELESTA_BELL, gain = 0.62, malletClick = 0.50)
-                )
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 120,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(523.25, 0, 44, SynthInstrument.NES_PULSE_25, gain = 0.56, attackMs = 1.0),
-                    NoteEvent(783.99, 44, 65, SynthInstrument.NES_PULSE_25, gain = 0.62, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 140) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 310.0, endHz = 790.0, gain = 0.64)
-                mixEventsInto(buf, listOf(NoteEvent(659.25, 28, 95, SynthInstrument.KALIMBA_TINE, gain = 0.64, malletClick = 0.45)))
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 125,
-                reverbWet = 0.10,
-                events = listOf(
-                    NoteEvent(1480.0, 0, 28, SynthInstrument.PLASMA_SYNTH, gain = 0.46, slideToHz = 1920.0, attackMs = 1.0),
-                    NoteEvent(740.0, 26, 85, SynthInstrument.PLASMA_SYNTH, gain = 0.54, slideToHz = 980.0, attackMs = 2.0)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 140) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.12, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(392.00, 12, 115, SynthInstrument.RHODES_CHORD, gain = 0.45, attackMs = 6.0),
-                        NoteEvent(493.88, 22, 105, SynthInstrument.RHODES_CHORD, gain = 0.42, attackMs = 6.0)
-                    )
-                )
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 3. CORRECT ANSWER + COMBO ESCALATION (0..7)
-     * Every pack plays its own famous game motif that climbs dynamically with the combo streak!
-     */
-    private fun synthCorrect(pack: SoundPackPreset, comboIdx: Int): ShortArray {
-        val clamped = comboIdx.coerceIn(0, COMBO_STEPS - 1)
-        // Semitone transpose ladder across combo steps: 0, +2, +4, +5, +7, +9, +11, +12
-        val semitones = intArrayOf(0, 2, 4, 5, 7, 9, 11, 12)[clamped]
-        val pitchRatio = 2.0.pow(semitones / 12.0)
-
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> {
-                // DUOLINGO SIGNATURE: Ascending Major-3rd double chime (F#5 739.99 Hz -> A#5 932.33 Hz)
-                // with warm triad resonance + high celesta octave sparkle on higher combos
-                val n1 = 739.99 * pitchRatio
-                val n2 = 932.33 * pitchRatio
-                val fifth = 1108.73 * pitchRatio
-                val events = mutableListOf(
-                    NoteEvent(n1, 0, 115, SynthInstrument.CELESTA_BELL, gain = 0.78, malletClick = 0.62),
-                    NoteEvent(n2, 74, 220, SynthInstrument.CELESTA_BELL, gain = 0.88, malletClick = 0.68),
-                    NoteEvent(n1 * 0.5, 74, 210, SynthInstrument.RHODES_CHORD, gain = 0.30, attackMs = 5.0)
-                )
-                if (clamped >= 3) {
-                    events.add(NoteEvent(fifth, 138, 185, SynthInstrument.CELESTA_BELL, gain = 0.64, malletClick = 0.45))
-                }
-                if (clamped >= 6) {
-                    events.add(NoteEvent(n1 * 2.0, 188, 195, SynthInstrument.CELESTA_BELL, gain = 0.58, malletClick = 0.50))
-                }
-                renderEvents(totalMs = 390, reverbWet = 0.24, events = events)
-            }
-
-            SoundPackPreset.ARCADE -> {
-                // MARIO COIN SIGNATURE: B5 (987.77 Hz, 55ms) -> E6 (1318.51 Hz, 185ms) in crisp 25% pulse wave!
-                val b5 = 987.77 * (1.0 + clamped * 0.045)
-                val e6 = 1318.51 * (1.0 + clamped * 0.045)
-                val events = mutableListOf(
-                    NoteEvent(b5, 0, 56, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 0.8),
-                    NoteEvent(e6, 56, 185, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 0.8),
-                    NoteEvent(e6 * 0.25, 56, 150, SynthInstrument.NES_SQUARE_50, gain = 0.28, attackMs = 1.0)
-                )
-                if (clamped >= 4) {
-                    // Add classic 8-bit octave sparkle blip at the tail for 5x+ combos
-                    events.add(NoteEvent(e6 * 1.5, 145, 115, SynthInstrument.NES_PULSE_25, gain = 0.66, attackMs = 0.8))
-                }
-                renderEvents(totalMs = 285, reverbWet = 0.0, events = events)
-            }
-
-            SoundPackPreset.WOOD -> {
-                // CANDY CRUSH / KALIMBA SIGNATURE: Bouncy upward water-drop plop + Kalimba Perfect-5th thumb pluck
-                val root = 523.25 * pitchRatio
-                val fifth = root * 1.4983
-                val octave = root * 2.0
-                val buf = DoubleArray((SAMPLE_RATE * 350) / 1000)
-                // Upward water-drop plop
-                mixBubblePop(
-                    buf,
-                    startMs = 0,
-                    durationMs = 38,
-                    startHz = 270.0 * (1.0 + clamped * 0.04),
-                    endHz = 890.0 * (1.0 + clamped * 0.04),
-                    gain = 0.72
-                )
-                val events = mutableListOf(
-                    NoteEvent(root, 24, 145, SynthInstrument.KALIMBA_TINE, gain = 0.82, malletClick = 0.58),
-                    NoteEvent(fifth, 88, 210, SynthInstrument.KALIMBA_TINE, gain = 0.88, malletClick = 0.64)
-                )
-                if (clamped >= 3) {
-                    mixBubblePop(buf, startMs = 135, durationMs = 26, startHz = 740.0, endHz = 180.0, gain = 0.48)
-                    events.add(NoteEvent(octave, 145, 185, SynthInstrument.KALIMBA_TINE, gain = 0.72, malletClick = 0.50))
-                }
-                mixEventsInto(buf, events)
-                applyStudioReverb(buf, wet = 0.15)
-                finalizePcm(buf)
-            }
-
-            SoundPackPreset.CYBER -> {
-                // SCI-FI HUD SIGNATURE: High-tech telemetry lock chirp + sub-bass punch + detuned plasma power-chord
-                val root = 440.0 * pitchRatio
-                val fifth = root * 1.4983
-                val octave = root * 2.0
-                val events = mutableListOf(
-                    // HUD lock-on chirp
-                    NoteEvent(1820.0 + clamped * 90.0, 0, 22, SynthInstrument.PLASMA_SYNTH, gain = 0.50, slideToHz = 2420.0 + clamped * 110.0, attackMs = 0.8),
-                    // Sub-bass impact
-                    NoteEvent(145.0, 18, 125, SynthInstrument.RHODES_CHORD, gain = 0.62, slideToHz = 48.0, attackMs = 1.2),
-                    // Plasma power fifth
-                    NoteEvent(root, 22, 195, SynthInstrument.PLASMA_SYNTH, gain = 0.72, slideToHz = root * 1.01, attackMs = 3.0),
-                    NoteEvent(fifth, 64, 215, SynthInstrument.PLASMA_SYNTH, gain = 0.80, attackMs = 3.0)
-                )
-                if (clamped >= 3) {
-                    events.add(NoteEvent(octave, 112, 195, SynthInstrument.PLASMA_SYNTH, gain = 0.70, attackMs = 2.5))
-                }
-                renderEvents(totalMs = 340, reverbWet = 0.20, events = events)
-            }
-
-            SoundPackPreset.MINIMAL -> {
-                // ZEN ASMR SIGNATURE: Creamy mechanical keycap thock + warm Fender Rhodes Major-7th chord swell
-                val r = 349.23 * (1.0 + clamped * 0.06) // Gentle lo-fi voicing climb from F4
-                val buf = DoubleArray((SAMPLE_RATE * 360) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.0 + clamped * 0.04, gain = 0.82)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(r, 16, 290, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0),
-                        NoteEvent(r * 1.2599, 28, 280, SynthInstrument.RHODES_CHORD, gain = 0.48, attackMs = 8.0), // Maj 3rd
-                        NoteEvent(r * 1.4983, 40, 270, SynthInstrument.RHODES_CHORD, gain = 0.50, attackMs = 8.0), // Perfect 5th
-                        NoteEvent(r * 1.8877, 54, 265, SynthInstrument.RHODES_CHORD, gain = 0.56, attackMs = 9.0)  // Maj 7th
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 4. FEVER MODE / STREAK IGNITION
-     */
-    private fun synthFever(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> {
-                // Duolingo Golden Lesson Streak: shimmering Lydian celesta arpeggio (F#5 - A#5 - C#6 - D#6 - F#6)
-                val notes = doubleArrayOf(739.99, 932.33, 1108.73, 1244.51, 1479.98)
-                val events = notes.mapIndexed { i, hz ->
-                    NoteEvent(hz, i * 62, 230, SynthInstrument.CELESTA_BELL, gain = 0.82, malletClick = 0.55)
-                } + listOf(
-                    NoteEvent(369.99, 0, 480, SynthInstrument.RHODES_CHORD, gain = 0.32),
-                    NoteEvent(554.37, 120, 400, SynthInstrument.RHODES_CHORD, gain = 0.30)
-                )
-                renderEvents(totalMs = 580, reverbWet = 0.28, events = events)
-            }
-            SoundPackPreset.ARCADE -> {
-                // Super Mario 1-Up Mushroom 6-Note Fanfare: E6 - G6 - E7 - C7 - D7 - G7!
-                val notes = doubleArrayOf(1318.51, 1567.98, 2637.02, 2093.00, 2349.32, 3135.96)
-                val events = notes.mapIndexed { i, hz ->
-                    NoteEvent(
-                        freqHz = hz * 0.5, // Warm NES octave
-                        startMs = i * 68,
-                        durationMs = if (i == 5) 210 else 64,
-                        instrument = SynthInstrument.NES_PULSE_25,
-                        gain = 0.84,
-                        attackMs = 0.8
-                    )
-                } + listOf(
-                    NoteEvent(329.63, 0, 190, SynthInstrument.NES_SQUARE_50, gain = 0.30, attackMs = 1.0),
-                    NoteEvent(523.25, 200, 320, SynthInstrument.NES_SQUARE_50, gain = 0.34, attackMs = 1.0)
-                )
-                renderEvents(totalMs = 640, reverbWet = 0.0, events = events)
-            }
-            SoundPackPreset.WOOD -> {
-                // Kalimba & Pop: triple bubble-pop cascade + joyful syncopated African kalimba chord fanfare
-                val buf = DoubleArray((SAMPLE_RATE * 580) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 36, startHz = 260.0, endHz = 840.0, gain = 0.72)
-                mixBubblePop(buf, startMs = 110, durationMs = 36, startHz = 340.0, endHz = 980.0, gain = 0.72)
-                mixBubblePop(buf, startMs = 220, durationMs = 38, startHz = 420.0, endHz = 1180.0, gain = 0.76)
-                val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51)
-                mixEventsInto(
-                    buf,
-                    notes.mapIndexed { i, hz ->
-                        NoteEvent(hz, i * 64 + 18, 220, SynthInstrument.KALIMBA_TINE, gain = 0.82, malletClick = 0.60)
-                    }
-                )
-                applyStudioReverb(buf, wet = 0.18)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> {
-                // Sci-Fi Overdrive: plasma turbine spool-up + sub-bass drop + soaring detuned synth chord
-                renderEvents(
-                    totalMs = 600,
-                    reverbWet = 0.24,
-                    events = listOf(
-                        NoteEvent(220.0, 0, 210, SynthInstrument.PLASMA_SYNTH, gain = 0.65, slideToHz = 880.0, attackMs = 2.0),
-                        NoteEvent(165.0, 195, 260, SynthInstrument.RHODES_CHORD, gain = 0.76, slideToHz = 44.0, attackMs = 1.5),
-                        NoteEvent(587.33, 200, 360, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 3.0),
-                        NoteEvent(880.00, 230, 340, SynthInstrument.PLASMA_SYNTH, gain = 0.78, attackMs = 3.0),
-                        NoteEvent(1174.66, 260, 320, SynthInstrument.PLASMA_SYNTH, gain = 0.82, attackMs = 3.0),
-                        NoteEvent(2349.32, 195, 32, SynthInstrument.PLASMA_SYNTH, gain = 0.48, slideToHz = 2960.0, attackMs = 1.0)
-                    )
-                )
-            }
-            SoundPackPreset.MINIMAL -> {
-                // Zen ASMR: rhythmic double keycap thock + lush Neo-Soul Rhodes 9th chord bloom
-                val buf = DoubleArray((SAMPLE_RATE * 600) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 0.96, gain = 0.80)
-                mixKeycapThock(buf, startMs = 65, pitchScale = 1.12, gain = 0.84)
-                val chord = doubleArrayOf(349.23, 440.00, 523.25, 659.25, 783.99, 1046.50)
-                mixEventsInto(
-                    buf,
-                    chord.mapIndexed { i, hz ->
-                        NoteEvent(hz, 85 + i * 28, 440 - i * 35, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 9.0)
-                    }
-                )
-                applyStudioReverb(buf, wet = 0.20)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 5. TIER UP / LEVEL UP
-     */
-    private fun synthTierUp(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 520,
-                reverbWet = 0.25,
-                events = listOf(
-                    NoteEvent(587.33, 0, 110, SynthInstrument.CELESTA_BELL, gain = 0.76, malletClick = 0.55),
-                    NoteEvent(739.99, 75, 120, SynthInstrument.CELESTA_BELL, gain = 0.80, malletClick = 0.55),
-                    NoteEvent(880.00, 150, 130, SynthInstrument.CELESTA_BELL, gain = 0.84, malletClick = 0.60),
-                    NoteEvent(1174.66, 225, 260, SynthInstrument.CELESTA_BELL, gain = 0.90, malletClick = 0.65)
-                )
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 460,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(440.00, 0, 65, SynthInstrument.NES_PULSE_25, gain = 0.80, attackMs = 1.0),
-                    NoteEvent(554.37, 68, 65, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 1.0),
-                    NoteEvent(659.25, 136, 65, SynthInstrument.NES_PULSE_25, gain = 0.84, attackMs = 1.0),
-                    NoteEvent(880.00, 204, 220, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 1.0),
-                    NoteEvent(220.00, 204, 210, SynthInstrument.NES_SQUARE_50, gain = 0.34, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 480) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 36, startHz = 300.0, endHz = 960.0, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(523.25, 25, 130, SynthInstrument.KALIMBA_TINE, gain = 0.78, malletClick = 0.55),
-                        NoteEvent(659.25, 95, 140, SynthInstrument.KALIMBA_TINE, gain = 0.82, malletClick = 0.58),
-                        NoteEvent(783.99, 165, 150, SynthInstrument.KALIMBA_TINE, gain = 0.85, malletClick = 0.60),
-                        NoteEvent(1046.50, 235, 220, SynthInstrument.KALIMBA_TINE, gain = 0.90, malletClick = 0.65)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 480,
-                reverbWet = 0.22,
-                events = listOf(
-                    NoteEvent(330.0, 0, 140, SynthInstrument.PLASMA_SYNTH, gain = 0.68, slideToHz = 660.0, attackMs = 2.0),
-                    NoteEvent(660.0, 125, 140, SynthInstrument.PLASMA_SYNTH, gain = 0.74, slideToHz = 990.0, attackMs = 2.0),
-                    NoteEvent(990.0, 240, 220, SynthInstrument.PLASMA_SYNTH, gain = 0.84, slideToHz = 1320.0, attackMs = 2.0),
-                    NoteEvent(140.0, 240, 180, SynthInstrument.RHODES_CHORD, gain = 0.66, slideToHz = 46.0, attackMs = 1.5)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 500) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.08, gain = 0.80)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(392.00, 20, 420, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0),
-                        NoteEvent(493.88, 65, 380, SynthInstrument.RHODES_CHORD, gain = 0.50, attackMs = 8.0),
-                        NoteEvent(587.33, 110, 340, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0),
-                        NoteEvent(739.99, 155, 310, SynthInstrument.RHODES_CHORD, gain = 0.58, attackMs = 8.0)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.18)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 6. WRONG ANSWER / MISTAKE — Distinct & non-fatiguing per pack
-     */
-    private fun synthWrong(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> {
-                // Duolingo style: soft low muted wood-mallet double-thud (D4 -> A3)
-                renderEvents(
-                    totalMs = 240,
-                    reverbWet = 0.10,
-                    events = listOf(
-                        NoteEvent(293.66, 0, 95, SynthInstrument.KALIMBA_TINE, gain = 0.68, malletClick = 0.45),
-                        NoteEvent(220.00, 82, 140, SynthInstrument.KALIMBA_TINE, gain = 0.72, malletClick = 0.40)
-                    )
-                )
-            }
-            SoundPackPreset.ARCADE -> {
-                // Mario 8-Bit style: classic 3-step NES descending power-down slide
-                renderEvents(
-                    totalMs = 250,
-                    reverbWet = 0.0,
-                    events = listOf(
-                        NoteEvent(392.00, 0, 68, SynthInstrument.NES_SQUARE_50, gain = 0.72, slideToHz = 349.23, attackMs = 1.0),
-                        NoteEvent(329.63, 72, 68, SynthInstrument.NES_SQUARE_50, gain = 0.72, slideToHz = 293.66, attackMs = 1.0),
-                        NoteEvent(261.63, 144, 98, SynthInstrument.NES_SQUARE_50, gain = 0.76, slideToHz = 196.00, attackMs = 1.0)
-                    )
-                )
-            }
-            SoundPackPreset.WOOD -> {
-                // Kalimba & Pop: downward deflated bubble bonk + hollow wood knock
-                val buf = DoubleArray((SAMPLE_RATE * 230) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 55, startHz = 420.0, endHz = 135.0, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(246.94, 15, 90, SynthInstrument.KALIMBA_TINE, gain = 0.66, slideToHz = 196.0, malletClick = 0.40),
-                        NoteEvent(185.00, 90, 125, SynthInstrument.KALIMBA_TINE, gain = 0.70, slideToHz = 146.8, malletClick = 0.35)
-                    )
-                )
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> {
-                // Sci-Fi HUD: holographic shield-down warble (FM down-sweep + low warning pulse)
-                renderEvents(
-                    totalMs = 240,
-                    reverbWet = 0.12,
-                    events = listOf(
-                        NoteEvent(440.0, 0, 95, SynthInstrument.PLASMA_SYNTH, gain = 0.64, slideToHz = 260.0, attackMs = 1.5),
-                        NoteEvent(260.0, 88, 140, SynthInstrument.PLASMA_SYNTH, gain = 0.68, slideToHz = 135.0, attackMs = 1.5)
-                    )
-                )
-            }
-            SoundPackPreset.MINIMAL -> {
-                // Zen ASMR: soft low felted-piano muted bass interval
-                val buf = DoubleArray((SAMPLE_RATE * 220) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 0.72, gain = 0.75)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(174.61, 14, 180, SynthInstrument.RHODES_CHORD, gain = 0.56, slideToHz = 146.83, attackMs = 6.0),
-                        NoteEvent(220.00, 24, 170, SynthInstrument.RHODES_CHORD, gain = 0.46, slideToHz = 196.00, attackMs = 6.0)
-                    )
-                )
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 7. SOFT RETRY / GENTLE NUDGE
-     */
-    private fun synthRetrySoft(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 175,
-                reverbWet = 0.12,
-                events = listOf(
-                    NoteEvent(392.00, 0, 70, SynthInstrument.CELESTA_BELL, gain = 0.52, malletClick = 0.35),
-                    NoteEvent(349.23, 62, 100, SynthInstrument.CELESTA_BELL, gain = 0.55, malletClick = 0.35)
-                )
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 150,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(392.00, 0, 60, SynthInstrument.NES_PULSE_25, gain = 0.56, attackMs = 1.0),
-                    NoteEvent(329.63, 62, 80, SynthInstrument.NES_PULSE_25, gain = 0.58, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 160) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 42, startHz = 460.0, endHz = 190.0, gain = 0.62)
-                mixEventsInto(buf, listOf(NoteEvent(293.66, 35, 110, SynthInstrument.KALIMBA_TINE, gain = 0.58, malletClick = 0.35)))
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 160,
-                reverbWet = 0.10,
-                events = listOf(
-                    NoteEvent(520.0, 0, 140, SynthInstrument.PLASMA_SYNTH, gain = 0.52, slideToHz = 310.0, attackMs = 2.0)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 160) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 0.84, gain = 0.70)
-                mixEventsInto(buf, listOf(NoteEvent(246.94, 16, 130, SynthInstrument.RHODES_CHORD, gain = 0.48, attackMs = 6.0)))
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 8. HEART LOST (Math Drop)
-     */
-    private fun synthHeartLost(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.ARCADE -> {
-                val buf = DoubleArray((SAMPLE_RATE * 280) / 1000)
-                mixNesNoise(buf, startMs = 0, durationMs = 95, crunch = 6, gain = 0.55)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(330.0, 20, 110, SynthInstrument.NES_SQUARE_50, gain = 0.72, slideToHz = 165.0, attackMs = 1.0),
-                        NoteEvent(165.0, 130, 140, SynthInstrument.NES_SQUARE_50, gain = 0.76, slideToHz = 98.0, attackMs = 1.0)
-                    )
-                )
-                finalizePcm(buf)
-            }
-            else -> synthWrong(pack)
-        }
-    }
-
-    /**
-     * 9. COUNTDOWN TICK (Normal & Urgent last 5s)
-     */
-    private fun synthCountdownTick(pack: SoundPackPreset, urgent: Boolean): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = if (urgent) 95 else 65,
-                reverbWet = 0.12,
-                events = if (urgent) {
-                    listOf(
-                        NoteEvent(987.77, 0, 38, SynthInstrument.CELESTA_BELL, gain = 0.62, malletClick = 0.55),
-                        NoteEvent(1318.51, 36, 50, SynthInstrument.CELESTA_BELL, gain = 0.68, malletClick = 0.55)
-                    )
-                } else {
-                    listOf(NoteEvent(880.0, 0, 50, SynthInstrument.CELESTA_BELL, gain = 0.46, malletClick = 0.50))
-                }
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = if (urgent) 85 else 50,
-                reverbWet = 0.0,
-                events = if (urgent) {
-                    listOf(
-                        NoteEvent(880.0, 0, 34, SynthInstrument.NES_PULSE_25, gain = 0.64, attackMs = 0.8),
-                        NoteEvent(1318.51, 36, 42, SynthInstrument.NES_PULSE_25, gain = 0.70, attackMs = 0.8)
-                    )
-                } else {
-                    listOf(NoteEvent(783.99, 0, 38, SynthInstrument.NES_PULSE_25, gain = 0.48, attackMs = 0.8))
-                }
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * (if (urgent) 95 else 60)) / 1000)
-                mixBubblePop(
-                    buf,
-                    startMs = 0,
-                    durationMs = 28,
-                    startHz = if (urgent) 920.0 else 680.0,
-                    endHz = if (urgent) 260.0 else 180.0,
-                    gain = if (urgent) 0.72 else 0.54
-                )
-                if (urgent) {
-                    mixEventsInto(buf, listOf(NoteEvent(880.0, 26, 60, SynthInstrument.KALIMBA_TINE, gain = 0.65, malletClick = 0.50)))
-                }
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = if (urgent) 90 else 55,
-                reverbWet = 0.08,
-                events = if (urgent) {
-                    listOf(
-                        NoteEvent(1760.0, 0, 34, SynthInstrument.PLASMA_SYNTH, gain = 0.58, slideToHz = 2340.0, attackMs = 0.8),
-                        NoteEvent(2340.0, 38, 44, SynthInstrument.PLASMA_SYNTH, gain = 0.64, slideToHz = 2880.0, attackMs = 0.8)
-                    )
-                } else {
-                    listOf(NoteEvent(1560.0, 0, 40, SynthInstrument.PLASMA_SYNTH, gain = 0.44, slideToHz = 1220.0, attackMs = 0.8))
-                }
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * (if (urgent) 90 else 55)) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = if (urgent) 1.25 else 0.95, gain = if (urgent) 0.80 else 0.62)
-                if (urgent) {
-                    mixEventsInto(buf, listOf(NoteEvent(587.33, 18, 65, SynthInstrument.RHODES_CHORD, gain = 0.48, attackMs = 5.0)))
-                }
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 10. SPLIT DUEL POINT (Player 1 vs Player 2)
-     */
-    private fun synthDuelPoint(pack: SoundPackPreset, playerOne: Boolean): ShortArray {
-        val transpose = if (playerOne) 1.0 else 1.1892 // Minor 3rd higher for P2 so both players are distinct
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 210,
-                reverbWet = 0.18,
-                events = listOf(
-                    NoteEvent(659.25 * transpose, 0, 75, SynthInstrument.CELESTA_BELL, gain = 0.72, malletClick = 0.55),
-                    NoteEvent(880.00 * transpose, 58, 135, SynthInstrument.CELESTA_BELL, gain = 0.80, malletClick = 0.60)
-                )
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 190,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(783.99 * transpose, 0, 52, SynthInstrument.NES_PULSE_25, gain = 0.76, attackMs = 0.8),
-                    NoteEvent(1046.50 * transpose, 52, 125, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 0.8)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 200) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 280.0 * transpose, endHz = 840.0 * transpose, gain = 0.68)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(587.33 * transpose, 24, 150, SynthInstrument.KALIMBA_TINE, gain = 0.78, malletClick = 0.55)
-                    )
-                )
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 200,
-                reverbWet = 0.14,
-                events = listOf(
-                    NoteEvent(1640.0 * transpose, 0, 24, SynthInstrument.PLASMA_SYNTH, gain = 0.52, slideToHz = 2180.0 * transpose, attackMs = 0.8),
-                    NoteEvent(523.25 * transpose, 24, 160, SynthInstrument.PLASMA_SYNTH, gain = 0.72, slideToHz = 659.25 * transpose, attackMs = 2.0)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 210) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = transpose, gain = 0.76)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(392.00 * transpose, 16, 175, SynthInstrument.RHODES_CHORD, gain = 0.50, attackMs = 6.0),
-                        NoteEvent(493.88 * transpose, 28, 165, SynthInstrument.RHODES_CHORD, gain = 0.48, attackMs = 6.0)
-                    )
-                )
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 11. PAUSE & RESUME
-     */
-    private fun synthPause(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 170,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(783.99, 0, 50, SynthInstrument.NES_PULSE_25, gain = 0.62, attackMs = 1.0),
-                    NoteEvent(523.25, 52, 100, SynthInstrument.NES_PULSE_25, gain = 0.62, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 170) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 640.0, endHz = 220.0, gain = 0.62)
-                mixEventsInto(buf, listOf(NoteEvent(440.0, 28, 120, SynthInstrument.KALIMBA_TINE, gain = 0.62)))
-                finalizePcm(buf)
-            }
-            else -> renderEvents(
-                totalMs = 180,
-                reverbWet = 0.14,
-                events = listOf(
-                    NoteEvent(659.25, 0, 65, packPrimaryInstrument(pack), gain = 0.58),
-                    NoteEvent(493.88, 60, 105, packPrimaryInstrument(pack), gain = 0.58)
-                )
-            )
-        }
-    }
-
-    private fun synthResume(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 170,
-                reverbWet = 0.0,
-                events = listOf(
-                    NoteEvent(523.25, 0, 50, SynthInstrument.NES_PULSE_25, gain = 0.62, attackMs = 1.0),
-                    NoteEvent(783.99, 52, 100, SynthInstrument.NES_PULSE_25, gain = 0.68, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 170) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 240.0, endHz = 720.0, gain = 0.62)
-                mixEventsInto(buf, listOf(NoteEvent(587.33, 28, 120, SynthInstrument.KALIMBA_TINE, gain = 0.66)))
-                finalizePcm(buf)
-            }
-            else -> renderEvents(
-                totalMs = 180,
-                reverbWet = 0.14,
-                events = listOf(
-                    NoteEvent(493.88, 0, 65, packPrimaryInstrument(pack), gain = 0.58),
-                    NoteEvent(659.25, 60, 105, packPrimaryInstrument(pack), gain = 0.64)
-                )
-            )
-        }
-    }
-
-    /**
-     * 12. SPRINT START & QUEST START
-     */
-    private fun synthSprintStart(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 380,
-                reverbWet = 0.22,
-                events = listOf(
-                    NoteEvent(587.33, 0, 75, SynthInstrument.CELESTA_BELL, gain = 0.72, malletClick = 0.55),
-                    NoteEvent(739.99, 68, 75, SynthInstrument.CELESTA_BELL, gain = 0.76, malletClick = 0.55),
-                    NoteEvent(880.00, 136, 85, SynthInstrument.CELESTA_BELL, gain = 0.80, malletClick = 0.60),
-                    NoteEvent(1174.66, 204, 160, SynthInstrument.CELESTA_BELL, gain = 0.88, malletClick = 0.65)
-                )
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 360,
-                reverbWet = 0.0,
-                events = listOf(
-                    // Classic Mario Kart / NES race start "beep-beep-BEEP!"
-                    NoteEvent(523.25, 0, 58, SynthInstrument.NES_PULSE_25, gain = 0.74, attackMs = 0.8),
-                    NoteEvent(523.25, 85, 58, SynthInstrument.NES_PULSE_25, gain = 0.74, attackMs = 0.8),
-                    NoteEvent(1046.50, 170, 175, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 0.8),
-                    NoteEvent(523.25, 170, 165, SynthInstrument.NES_SQUARE_50, gain = 0.34, attackMs = 1.0)
-                )
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 360) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 280.0, endHz = 860.0, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(523.25, 25, 95, SynthInstrument.KALIMBA_TINE, gain = 0.76, malletClick = 0.55),
-                        NoteEvent(659.25, 95, 105, SynthInstrument.KALIMBA_TINE, gain = 0.80, malletClick = 0.58),
-                        NoteEvent(1046.50, 165, 180, SynthInstrument.KALIMBA_TINE, gain = 0.88, malletClick = 0.64)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.15)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 360,
-                reverbWet = 0.18,
-                events = listOf(
-                    NoteEvent(260.0, 0, 140, SynthInstrument.PLASMA_SYNTH, gain = 0.66, slideToHz = 780.0, attackMs = 1.5),
-                    NoteEvent(1960.0, 130, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.55, slideToHz = 2540.0, attackMs = 0.8),
-                    NoteEvent(783.99, 145, 195, SynthInstrument.PLASMA_SYNTH, gain = 0.82, attackMs = 2.5),
-                    NoteEvent(145.0, 145, 140, SynthInstrument.RHODES_CHORD, gain = 0.65, slideToHz = 48.0, attackMs = 1.5)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 360) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.0, gain = 0.78)
-                mixKeycapThock(buf, startMs = 70, pitchScale = 1.15, gain = 0.82)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(392.00, 90, 250, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0),
-                        NoteEvent(587.33, 110, 230, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 8.0),
-                        NoteEvent(739.99, 130, 210, SynthInstrument.RHODES_CHORD, gain = 0.56, attackMs = 8.0)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    private fun synthQuestStart(pack: SoundPackPreset): ShortArray = synthSprintStart(pack)
-
-    /**
-     * 13. MATH DROP BLOCK BLAST (Normal & Golden Block)
-     */
-    private fun synthBlockBlast(pack: SoundPackPreset, isGolden: Boolean): ShortArray {
-        val gMult = if (isGolden) 1.25 else 1.0
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = if (isGolden) 440 else 310,
-                reverbWet = 0.24,
-                events = buildList {
-                    add(NoteEvent(739.99 * gMult, 0, 95, SynthInstrument.CELESTA_BELL, gain = 0.80, malletClick = 0.70))
-                    add(NoteEvent(1108.73 * gMult, 58, 185, SynthInstrument.CELESTA_BELL, gain = 0.88, malletClick = 0.65))
-                    if (isGolden) {
-                        add(NoteEvent(1479.98 * gMult, 125, 260, SynthInstrument.CELESTA_BELL, gain = 0.84, malletClick = 0.60))
-                    }
-                }
-            )
-            SoundPackPreset.ARCADE -> {
-                // Authentic 8-bit retro block shatter (LFSR noise burst + Mario coin / power arpeggio)
-                val buf = DoubleArray((SAMPLE_RATE * (if (isGolden) 420 else 280)) / 1000)
-                mixNesNoise(buf, startMs = 0, durationMs = 55, crunch = 3, gain = 0.52)
-                val events = mutableListOf(
-                    NoteEvent(987.77, 18, 55, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 0.8),
-                    NoteEvent(1318.51, 74, 175, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 0.8)
-                )
-                if (isGolden) {
-                    events.add(NoteEvent(1567.98, 145, 75, SynthInstrument.NES_PULSE_25, gain = 0.84, attackMs = 0.8))
-                    events.add(NoteEvent(2093.00, 220, 180, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 0.8))
-                }
-                mixEventsInto(buf, events)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.WOOD -> {
-                // Juicy multi-bubble pop cascade + Kalimba chord!
-                val buf = DoubleArray((SAMPLE_RATE * (if (isGolden) 430 else 300)) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 30, startHz = 780.0, endHz = 140.0, gain = 0.76)
-                mixBubblePop(buf, startMs = 34, durationMs = 38, startHz = 280.0, endHz = 940.0, gain = 0.78)
-                if (isGolden) {
-                    mixBubblePop(buf, startMs = 82, durationMs = 40, startHz = 380.0, endHz = 1180.0, gain = 0.80)
-                }
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(659.25 * gMult, 40, 160, SynthInstrument.KALIMBA_TINE, gain = 0.82, malletClick = 0.55),
-                        NoteEvent(987.77 * gMult, 95, 210, SynthInstrument.KALIMBA_TINE, gain = 0.88, malletClick = 0.60)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = if (isGolden) 430 else 300,
-                reverbWet = 0.22,
-                events = buildList {
-                    add(NoteEvent(175.0, 0, 145, SynthInstrument.RHODES_CHORD, gain = 0.78, slideToHz = 42.0, attackMs = 1.0))
-                    add(NoteEvent(2100.0, 0, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.56, slideToHz = 920.0, attackMs = 0.8))
-                    add(NoteEvent(587.33 * gMult, 25, 220, SynthInstrument.PLASMA_SYNTH, gain = 0.78, attackMs = 2.5))
-                    add(NoteEvent(880.00 * gMult, 65, 220, SynthInstrument.PLASMA_SYNTH, gain = 0.82, attackMs = 2.5))
-                    if (isGolden) {
-                        add(NoteEvent(1174.66 * gMult, 120, 260, SynthInstrument.PLASMA_SYNTH, gain = 0.86, attackMs = 2.5))
-                    }
-                }
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * (if (isGolden) 420 else 300)) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.06, gain = 0.84)
-                if (isGolden) {
-                    mixKeycapThock(buf, startMs = 48, pitchScale = 1.22, gain = 0.84)
-                }
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(392.00 * gMult, 20, 250, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 7.0),
-                        NoteEvent(493.88 * gMult, 35, 240, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 7.0),
-                        NoteEvent(587.33 * gMult, 50, 230, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 7.0),
-                        NoteEvent(739.99 * gMult, 65, 220, SynthInstrument.RHODES_CHORD, gain = 0.58, attackMs = 7.0)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 14. TARGET MATRIX TILE SELECT (Steps 0..4 climb a distinct pentatonic scale per pack)
-     */
-    private fun synthMatrixSelect(pack: SoundPackPreset, step: Int): ShortArray {
-        val idx = step.coerceIn(0, 4)
-        val pentatonic = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 1046.50)[idx]
-        return when (pack) {
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 115,
-                reverbWet = 0.15,
-                events = listOf(NoteEvent(pentatonic * 1.25, 0, 95, SynthInstrument.CELESTA_BELL, gain = 0.66, malletClick = 0.55))
-            )
-            SoundPackPreset.ARCADE -> renderEvents(
-                totalMs = 90,
-                reverbWet = 0.0,
-                events = listOf(NoteEvent(pentatonic * 1.25, 0, 75, SynthInstrument.NES_PULSE_25, gain = 0.68, attackMs = 0.8))
-            )
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 115) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 28, startHz = 260.0 + idx * 75.0, endHz = 780.0 + idx * 140.0, gain = 0.66)
-                mixEventsInto(buf, listOf(NoteEvent(pentatonic, 18, 85, SynthInstrument.KALIMBA_TINE, gain = 0.68, malletClick = 0.45)))
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 100,
-                reverbWet = 0.10,
-                events = listOf(
-                    NoteEvent(1400.0 + idx * 240.0, 0, 22, SynthInstrument.PLASMA_SYNTH, gain = 0.48, slideToHz = 1850.0 + idx * 260.0, attackMs = 0.8),
-                    NoteEvent(pentatonic, 16, 75, SynthInstrument.PLASMA_SYNTH, gain = 0.62, attackMs = 2.0)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 115) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 0.92 + idx * 0.08, gain = 0.76)
-                mixEventsInto(buf, listOf(NoteEvent(pentatonic * 0.75, 14, 90, SynthInstrument.RHODES_CHORD, gain = 0.48, attackMs = 6.0)))
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    /**
-     * 15. COIN SPARKLE / PURCHASE / EQUIP / STAR EARNED
-     */
-    private fun synthCoinSparkle(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.ARCADE -> {
-                // Double Mario Coin pickup!
-                renderEvents(
-                    totalMs = 380,
-                    reverbWet = 0.0,
-                    events = listOf(
-                        NoteEvent(987.77, 0, 50, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 0.8),
-                        NoteEvent(1318.51, 50, 120, SynthInstrument.NES_PULSE_25, gain = 0.86, attackMs = 0.8),
-                        NoteEvent(1174.66, 150, 50, SynthInstrument.NES_PULSE_25, gain = 0.82, attackMs = 0.8),
-                        NoteEvent(1567.98, 200, 160, SynthInstrument.NES_PULSE_25, gain = 0.88, attackMs = 0.8)
-                    )
-                )
-            }
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 380) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 320.0, endHz = 980.0, gain = 0.72)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(783.99, 25, 110, SynthInstrument.KALIMBA_TINE, gain = 0.78, malletClick = 0.55),
-                        NoteEvent(1046.50, 85, 120, SynthInstrument.KALIMBA_TINE, gain = 0.82, malletClick = 0.60),
-                        NoteEvent(1318.51, 145, 200, SynthInstrument.KALIMBA_TINE, gain = 0.88, malletClick = 0.65)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.16)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> renderEvents(
-                totalMs = 360,
-                reverbWet = 0.20,
-                events = listOf(
-                    NoteEvent(1960.0, 0, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.54, slideToHz = 2640.0, attackMs = 0.8),
-                    NoteEvent(880.0, 30, 120, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 2.0),
-                    NoteEvent(1318.51, 95, 220, SynthInstrument.PLASMA_SYNTH, gain = 0.84, attackMs = 2.0)
-                )
-            )
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 380) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 1.15, gain = 0.78)
-                mixEventsInto(
-                    buf,
-                    listOf(
-                        NoteEvent(523.25, 20, 280, SynthInstrument.RHODES_CHORD, gain = 0.52, attackMs = 8.0),
-                        NoteEvent(659.25, 65, 260, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 8.0),
-                        NoteEvent(783.99, 110, 240, SynthInstrument.RHODES_CHORD, gain = 0.56, attackMs = 8.0),
-                        NoteEvent(987.77, 155, 210, SynthInstrument.RHODES_CHORD, gain = 0.58, attackMs = 8.0)
-                    )
-                )
-                applyStudioReverb(buf, wet = 0.18)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CRYSTAL -> renderEvents(
-                totalMs = 390,
-                reverbWet = 0.26,
-                events = listOf(
-                    NoteEvent(1046.50, 0, 110, SynthInstrument.CELESTA_BELL, gain = 0.78, malletClick = 0.60),
-                    NoteEvent(1318.51, 60, 130, SynthInstrument.CELESTA_BELL, gain = 0.84, malletClick = 0.62),
-                    NoteEvent(1567.98, 120, 230, SynthInstrument.CELESTA_BELL, gain = 0.90, malletClick = 0.65)
-                )
-            )
-        }
-    }
-
-    private fun synthPurchase(pack: SoundPackPreset): ShortArray = synthCoinSparkle(pack)
-
-    private fun synthEquip(pack: SoundPackPreset): ShortArray = synthLessonStep(pack)
-
-    private fun synthStarEarned(pack: SoundPackPreset, starIndex: Int): ShortArray {
-        val s = starIndex.coerceIn(1, 3)
-        return synthCorrect(pack, comboIdx = s * 2)
-    }
-
-    /**
-     * 16. CHEST OPEN / SECRET DISCOVERY / UNLOCK FANFARE / VICTORY
-     */
-    private fun synthChestOpen(pack: SoundPackPreset): ShortArray {
-        return when (pack) {
-            SoundPackPreset.ARCADE -> {
-                // Iconic ZELDA 8-Note Secret Discovery Chime: G5 - F#5 - D#5 - A4 - G#4 - E5 - G#5 - C6!
-                val zeldaNotes = doubleArrayOf(783.99, 739.99, 622.25, 440.00, 415.30, 659.25, 830.61, 1046.50)
-                val events = zeldaNotes.mapIndexed { i, hz ->
-                    NoteEvent(
-                        freqHz = hz,
-                        startMs = i * 74,
-                        durationMs = if (i == 7) 260 else 70,
-                        instrument = SynthInstrument.NES_PULSE_25,
-                        gain = 0.85,
-                        attackMs = 0.8
-                    )
-                }
-                renderEvents(totalMs = 860, reverbWet = 0.0, events = events)
-            }
-            SoundPackPreset.CRYSTAL -> {
-                // Duolingo Treasure Chest: sparkling celesta & glockenspiel harp cascade
-                val notes = doubleArrayOf(587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00)
-                val events = notes.mapIndexed { i, hz ->
-                    NoteEvent(hz, i * 68, 280, SynthInstrument.CELESTA_BELL, gain = 0.84, malletClick = 0.58)
-                } + listOf(
-                    NoteEvent(293.66, 0, 680, SynthInstrument.RHODES_CHORD, gain = 0.34),
-                    NoteEvent(440.00, 180, 520, SynthInstrument.RHODES_CHORD, gain = 0.34)
-                )
-                renderEvents(totalMs = 760, reverbWet = 0.28, events = events)
-            }
-            SoundPackPreset.WOOD -> {
-                val buf = DoubleArray((SAMPLE_RATE * 720) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 720.0, endHz = 150.0, gain = 0.74)
-                mixBubblePop(buf, startMs = 95, durationMs = 38, startHz = 280.0, endHz = 940.0, gain = 0.76)
-                mixBubblePop(buf, startMs = 210, durationMs = 40, startHz = 360.0, endHz = 1180.0, gain = 0.80)
-                val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98)
-                mixEventsInto(
-                    buf,
-                    notes.mapIndexed { i, hz ->
-                        NoteEvent(hz, i * 66 + 35, 250, SynthInstrument.KALIMBA_TINE, gain = 0.84, malletClick = 0.60)
-                    }
-                )
-                applyStudioReverb(buf, wet = 0.18)
-                finalizePcm(buf)
-            }
-            SoundPackPreset.CYBER -> {
-                renderEvents(
-                    totalMs = 720,
-                    reverbWet = 0.24,
-                    events = listOf(
-                        NoteEvent(180.0, 0, 240, SynthInstrument.PLASMA_SYNTH, gain = 0.68, slideToHz = 720.0, attackMs = 2.0),
-                        NoteEvent(155.0, 220, 260, SynthInstrument.RHODES_CHORD, gain = 0.78, slideToHz = 42.0, attackMs = 1.2),
-                        NoteEvent(2150.0, 215, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.55, slideToHz = 2840.0, attackMs = 0.8),
-                        NoteEvent(523.25, 230, 440, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 3.0),
-                        NoteEvent(783.99, 275, 410, SynthInstrument.PLASMA_SYNTH, gain = 0.78, attackMs = 3.0),
-                        NoteEvent(1046.50, 320, 370, SynthInstrument.PLASMA_SYNTH, gain = 0.84, attackMs = 3.0),
-                        NoteEvent(1567.98, 365, 340, SynthInstrument.PLASMA_SYNTH, gain = 0.80, attackMs = 3.0)
-                    )
-                )
-            }
-            SoundPackPreset.MINIMAL -> {
-                val buf = DoubleArray((SAMPLE_RATE * 720) / 1000)
-                mixKeycapThock(buf, startMs = 0, pitchScale = 0.95, gain = 0.82)
-                mixKeycapThock(buf, startMs = 60, pitchScale = 1.12, gain = 0.84)
-                mixKeycapThock(buf, startMs = 120, pitchScale = 1.28, gain = 0.84)
-                val chord = doubleArrayOf(349.23, 440.00, 523.25, 659.25, 783.99, 987.77)
-                mixEventsInto(
-                    buf,
-                    chord.mapIndexed { i, hz ->
-                        NoteEvent(hz, 140 + i * 42, 520 - i * 40, SynthInstrument.RHODES_CHORD, gain = 0.54, attackMs = 10.0)
-                    }
-                )
-                applyStudioReverb(buf, wet = 0.22)
-                finalizePcm(buf)
-            }
-        }
-    }
-
-    private fun synthStreakMilestone(pack: SoundPackPreset): ShortArray = synthFever(pack)
-
-    private fun synthVictory(pack: SoundPackPreset): ShortArray = synthChestOpen(pack)
-
-    private fun synthUnlockFanfare(pack: SoundPackPreset): ShortArray = synthChestOpen(pack)
-
-    private fun packPrimaryInstrument(pack: SoundPackPreset): SynthInstrument = when (pack) {
-        SoundPackPreset.CRYSTAL -> SynthInstrument.CELESTA_BELL
-        SoundPackPreset.ARCADE -> SynthInstrument.NES_PULSE_25
-        SoundPackPreset.WOOD -> SynthInstrument.KALIMBA_TINE
-        SoundPackPreset.CYBER -> SynthInstrument.PLASMA_SYNTH
-        SoundPackPreset.MINIMAL -> SynthInstrument.RHODES_CHORD
-    }
 
     // =========================================================================
     // MASCOT SIGNATURE VOICES & UNLOCK FANFARES (2-FORMANT VOCAL TRACT + FOLEY)
@@ -1943,15 +843,15 @@ object SoundEffectEngine {
 
     /**
      * Bespoke 950ms Mascot Unlock Showcase Fanfare combining each mascot's musical theme
-     * with their signature vocal cheer at the climax!
+     * with their signature vocal cheer at the climax! (Preserved untouched.)
      */
     private fun synthMascotUnlockFanfare(mascotId: String): ShortArray {
         val voicePcm = synthMascotVoice(mascotId, 0)
         val fanfarePcm = when (mascotId) {
-            "mascot_bloop" -> synthChestOpen(SoundPackPreset.ARCADE)
-            "mascot_pebble" -> synthChestOpen(SoundPackPreset.CYBER)
-            "mascot_kibo" -> synthChestOpen(SoundPackPreset.WOOD)
-            else -> synthChestOpen(SoundPackPreset.CRYSTAL)
+            "mascot_bloop" -> synthLegacyMascotBacking(SoundPackPreset.ARCADE)
+            "mascot_pebble" -> synthLegacyMascotBacking(SoundPackPreset.CYBER)
+            "mascot_kibo" -> synthLegacyMascotBacking(SoundPackPreset.WOOD)
+            else -> synthLegacyMascotBacking(SoundPackPreset.CRYSTAL)
         }
         val offsetSamples = (SAMPLE_RATE * 260) / 1000
         val totalLen = maxOf(fanfarePcm.size, offsetSamples + voicePcm.size)
@@ -1962,6 +862,63 @@ object SoundEffectEngine {
             out[i] = ((a * 0.78 + b * 0.88).toInt()).coerceIn(-32767, 32767).toShort()
         }
         return out
+    }
+
+    private fun synthLegacyMascotBacking(pack: SoundPackPreset): ShortArray {
+        return when (pack) {
+            SoundPackPreset.ARCADE -> {
+                val zeldaNotes = doubleArrayOf(783.99, 739.99, 622.25, 440.00, 415.30, 659.25, 830.61, 1046.50)
+                val events = zeldaNotes.mapIndexed { i, hz ->
+                    NoteEvent(
+                        freqHz = hz,
+                        startMs = i * 74,
+                        durationMs = if (i == 7) 260 else 70,
+                        instrument = SynthInstrument.NES_PULSE_25,
+                        gain = 0.85,
+                        attackMs = 0.8
+                    )
+                }
+                renderEvents(totalMs = 860, reverbWet = 0.0, events = events)
+            }
+            SoundPackPreset.WOOD -> {
+                val buf = DoubleArray((SAMPLE_RATE * 720) / 1000)
+                mixBubblePop(buf, startMs = 0, durationMs = 34, startHz = 720.0, endHz = 150.0, gain = 0.74)
+                mixBubblePop(buf, startMs = 95, durationMs = 38, startHz = 280.0, endHz = 940.0, gain = 0.76)
+                mixBubblePop(buf, startMs = 210, durationMs = 40, startHz = 360.0, endHz = 1180.0, gain = 0.80)
+                val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98)
+                mixEventsInto(
+                    buf,
+                    notes.mapIndexed { i, hz ->
+                        NoteEvent(hz, i * 66 + 35, 250, SynthInstrument.KALIMBA_TINE, gain = 0.84, malletClick = 0.60)
+                    }
+                )
+                applyStudioReverb(buf, wet = 0.18)
+                finalizePcm(buf)
+            }
+            SoundPackPreset.CYBER -> renderEvents(
+                totalMs = 720,
+                reverbWet = 0.24,
+                events = listOf(
+                    NoteEvent(180.0, 0, 240, SynthInstrument.PLASMA_SYNTH, gain = 0.68, slideToHz = 720.0, attackMs = 2.0),
+                    NoteEvent(155.0, 220, 260, SynthInstrument.RHODES_CHORD, gain = 0.78, slideToHz = 42.0, attackMs = 1.2),
+                    NoteEvent(2150.0, 215, 26, SynthInstrument.PLASMA_SYNTH, gain = 0.55, slideToHz = 2840.0, attackMs = 0.8),
+                    NoteEvent(523.25, 230, 440, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 3.0),
+                    NoteEvent(783.99, 275, 410, SynthInstrument.PLASMA_SYNTH, gain = 0.78, attackMs = 3.0),
+                    NoteEvent(1046.50, 320, 370, SynthInstrument.PLASMA_SYNTH, gain = 0.84, attackMs = 3.0),
+                    NoteEvent(1567.98, 365, 340, SynthInstrument.PLASMA_SYNTH, gain = 0.80, attackMs = 3.0)
+                )
+            )
+            else -> {
+                val notes = doubleArrayOf(587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00)
+                val events = notes.mapIndexed { i, hz ->
+                    NoteEvent(hz, i * 68, 280, SynthInstrument.CELESTA_BELL, gain = 0.84, malletClick = 0.58)
+                } + listOf(
+                    NoteEvent(293.66, 0, 680, SynthInstrument.RHODES_CHORD, gain = 0.34),
+                    NoteEvent(440.00, 180, 520, SynthInstrument.RHODES_CHORD, gain = 0.34)
+                )
+                renderEvents(totalMs = 760, reverbWet = 0.28, events = events)
+            }
+        }
     }
 
     // =========================================================================
@@ -2129,80 +1086,6 @@ object SoundEffectEngine {
         }
     }
 
-    /**
-     * Zen ASMR Lubed Custom Mechanical Keycap "Thock" (16ms PBT switch bottom-out + cushioned air).
-     */
-    private fun mixKeycapThock(
-        buf: DoubleArray,
-        startMs: Int,
-        pitchScale: Double,
-        gain: Double
-    ) {
-        val startIdx = ((SAMPLE_RATE.toLong() * startMs) / 1000L).toInt().coerceAtLeast(0)
-        val durSamples = ((SAMPLE_RATE.toLong() * 22) / 1000L).toInt()
-        if (startIdx >= buf.size) return
-        val endIdx = (startIdx + durSamples).coerceAtMost(buf.size)
-
-        var phaseA = 0.0
-        var phaseB = 0.0
-        var rng = 0x1F3D5B79
-        var lpNoise = 0.0
-
-        for (i in startIdx until endIdx) {
-            val local = i - startIdx
-            val progress = local.toDouble() / durSamples.toDouble()
-            val tSec = local.toDouble() / SAMPLE_RATE.toDouble()
-
-            // Deep PBT housing resonance (330 Hz -> 92 Hz) + stem bottom-out knock (680 Hz -> 190 Hz)
-            val hzA = (330.0 - 238.0 * progress.pow(0.55)) * pitchScale
-            val hzB = (680.0 - 490.0 * progress.pow(0.45)) * pitchScale
-            phaseA += (2.0 * PI * hzA) / SAMPLE_RATE.toDouble()
-            phaseB += (2.0 * PI * hzB) / SAMPLE_RATE.toDouble()
-
-            rng = rng xor (rng shl 13)
-            rng = rng xor (rng ushr 17)
-            rng = rng xor (rng shl 5)
-            val white = (rng and 0x7FFF).toDouble() / 16384.0 - 1.0
-            lpNoise = lpNoise * 0.78 + white * 0.22 // Low-passed warm switch cushion
-
-            val envA = exp(-tSec * 195.0)
-            val envB = exp(-tSec * 360.0)
-            val sample = (sin(phaseA) * 0.72 * envA) + (sin(phaseB) * 0.38 * envB) + (lpNoise * 0.26 * envB)
-            buf[i] += sample * gain
-        }
-    }
-
-    /**
-     * Authentic 8-Bit NES LFSR Noise Channel for retro block blasts & power-downs.
-     */
-    private fun mixNesNoise(
-        buf: DoubleArray,
-        startMs: Int,
-        durationMs: Int,
-        crunch: Int,
-        gain: Double
-    ) {
-        val startIdx = ((SAMPLE_RATE.toLong() * startMs) / 1000L).toInt().coerceAtLeast(0)
-        val durSamples = ((SAMPLE_RATE.toLong() * durationMs) / 1000L).toInt().coerceAtLeast(16)
-        if (startIdx >= buf.size) return
-        val endIdx = (startIdx + durSamples).coerceAtMost(buf.size)
-
-        var lfsr = 0x4321
-        var heldSample = 0.5
-        val holdStep = crunch.coerceAtLeast(1)
-
-        for (i in startIdx until endIdx) {
-            val local = i - startIdx
-            val progress = local.toDouble() / durSamples.toDouble()
-            if (local % holdStep == 0) {
-                val bit = ((lfsr shr 0) xor (lfsr shr 1)) and 1
-                lfsr = (lfsr shr 1) or (bit shl 14)
-                heldSample = if ((lfsr and 1) == 1) 0.75 else -0.75
-            }
-            val env = (1.0 - progress).pow(1.4)
-            buf[i] += heldSample * env * gain
-        }
-    }
 
     /**
      * 2-Formant Vocal Tract Synthesizer (`F1` mouth opening + `F2` tongue vowel position)
