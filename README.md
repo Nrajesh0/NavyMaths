@@ -6,7 +6,7 @@
 
 **Offline mental math trainer, 20-chapter campaign, arcade mini-games, and companion studio for Android.**
 
-Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`2.3`
+Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`2.4`
 
 </div>
 

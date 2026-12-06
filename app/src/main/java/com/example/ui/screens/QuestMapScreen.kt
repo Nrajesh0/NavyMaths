@@ -28,20 +28,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,12 +67,12 @@ import com.example.audio.SoundEffectEngine
 import com.example.data.local.QuestProgressEntity
 import com.example.data.model.ChapterChest
 import com.example.data.model.GameCatalog
+import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
 import com.example.ui.components.AnimatedQuestChest
 import com.example.ui.components.ChapterAtlasModalSheet
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
-import com.example.ui.components.QuestCampaignRankBanner
 import com.example.ui.components.QuestChapterHeaderBanner
 import com.example.ui.components.QuestChapterMeta
 import com.example.ui.components.QuestChestOpeningOverlay
@@ -114,8 +111,8 @@ fun QuestMapScreen(
     var openingChest by remember { mutableStateOf<Triple<ChapterChest, Color, Color>?>(null) }
     val lockedChestShakes = remember { mutableStateMapOf<String, Int>() }
     val listState = rememberLazyListState()
-    val chapterRowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val currentRank = remember(totalStars) { QuestCampaignCatalog.rankForStars(totalStars) }
 
     fun isNodeUnlocked(index: Int): Boolean {
         if (index == 0) return true
@@ -214,7 +211,7 @@ fun QuestMapScreen(
     }
 
     // Smart jump avoids slow multi-second animated scrolling across 170 items
-    fun jumpToListIndex(targetItemIndex: Int, targetChapter: Int) {
+    fun jumpToListIndex(targetItemIndex: Int) {
         val current = listState.firstVisibleItemIndex
         val distance = kotlin.math.abs(current - targetItemIndex)
         scope.launch {
@@ -223,7 +220,6 @@ fun QuestMapScreen(
             } else {
                 listState.animateScrollToItem(targetItemIndex.coerceAtLeast(0))
             }
-            chapterRowState.scrollToItem((targetChapter - 1).coerceAtLeast(0))
         }
     }
 
@@ -249,7 +245,6 @@ fun QuestMapScreen(
         if (!didInitialAutoScroll && frontierIndex >= 4) {
             didInitialAutoScroll = true
             listState.scrollToItem((1 + frontierIndex - 1).coerceAtLeast(1))
-            chapterRowState.scrollToItem((frontierNode.chapter - 2).coerceAtLeast(0))
         } else {
             didInitialAutoScroll = true
         }
@@ -264,20 +259,30 @@ fun QuestMapScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Integrated Quests Header, Continue Frontier Card, and 20-Chapter Switcher + Atlas Trigger
+            // Minimal, airy Quests Header (Rank + Chapters Atlas trigger + Settings)
             item {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .statusBarsPadding()
-                        .padding(top = 4.dp, bottom = 6.dp)
+                        .padding(top = 4.dp, bottom = 4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    SoundEffectEngine.playTap()
+                                    showAtlasSheet = true
+                                }
+                        ) {
                             Text(
                                 text = "Quests",
                                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -286,50 +291,79 @@ fun QuestMapScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onBackground
                             )
-                            Text(
-                                text = "20 Chapters · ${nodes.size} Stages",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = currentRank.title,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "·",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = palette.amber,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "$totalStars/$maxStars",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.amberDeep
+                                )
+                            }
                         }
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(50),
-                                color = palette.amberSoft
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Rounded.Star, null, tint = palette.amber, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "$totalStars/$maxStars",
-                                        color = palette.amberDeep,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily)
-                                    )
-                                }
-                            }
-                            Surface(
                                 onClick = {
                                     SoundEffectEngine.playTap()
                                     showAtlasSheet = true
                                 },
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(14.dp),
                                 color = palette.subtleSurface,
+                                border = BorderStroke(1.dp, palette.border),
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("quest_open_atlas_button")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Map,
                                         contentDescription = "Open 20-Chapter Campaign Atlas",
                                         tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Ch $visibleChapter/20",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -342,13 +376,7 @@ fun QuestMapScreen(
                         }
                     }
 
-                    // Campaign Rank Progression Strip (Spark Apprentice -> Astral Legend)
-                    QuestCampaignRankBanner(
-                        totalStars = totalStars,
-                        maxStars = maxStars
-                    )
-
-                    // Unclaimed Ready Chest Alert Pill (1-tap jump straight to the chest)
+                    // Only shown when a milestone chest is actually unlocked & ready to claim
                     val firstReady = readyChests.firstOrNull()
                     if (firstReady != null) {
                         val (readyMeta, readyChest) = firstReady
@@ -356,11 +384,11 @@ fun QuestMapScreen(
                             onClick = {
                                 SoundEffectEngine.playTap()
                                 val targetItemIdx = 1 + readyMeta.startIndex + readyMeta.stageCount - 1
-                                jumpToListIndex(targetItemIdx, readyMeta.chapter)
+                                jumpToListIndex(targetItemIdx)
                             },
                             shape = RoundedCornerShape(14.dp),
                             color = palette.amberSoft,
-                            border = BorderStroke(1.3.dp, palette.amber),
+                            border = BorderStroke(1.2.dp, palette.amber),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
@@ -382,13 +410,13 @@ fun QuestMapScreen(
                                         imageVector = Icons.Rounded.CardGiftcard,
                                         contentDescription = "Ready milestone chest",
                                         tint = palette.amberDeep,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Text(
                                         text = if (readyChests.size > 1) {
-                                            "${readyChests.size} Milestone Chests Ready · Jump to Ch ${readyMeta.chapter}"
+                                            "${readyChests.size} Chests Ready · Jump to Ch ${readyMeta.chapter}"
                                         } else {
-                                            "Chest Ready: ${readyChest.chapterName} (+${readyChest.rewardCoins}c)"
+                                            "Chest Ready · ${readyChest.chapterName} (+${readyChest.rewardCoins}c)"
                                         },
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                                         color = palette.amberDeep,
@@ -402,166 +430,6 @@ fun QuestMapScreen(
                                     tint = palette.amberDeep,
                                     modifier = Modifier.size(18.dp)
                                 )
-                            }
-                        }
-                    }
-
-                    // Active Frontier / Quick-Continue Card
-                    val (fFill, fDeep) = chapterThemes[(frontierNode.chapter - 1) % chapterThemes.size]
-                    val allCleared = totalStars > 0 && (questProgress[nodes.last().id]?.starsEarned ?: 0) > 0
-                    CleanCard(
-                        borderColor = fFill.copy(alpha = 0.48f),
-                        contentPadding = PaddingValues(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (allCleared) "CAMPAIGN CONQUERED" else "ACTIVE FRONTIER · CH ${frontierNode.chapter}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.6.sp
-                                    ),
-                                    color = fDeep
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "Stage ${frontierNode.stageNumber}: ${frontierNode.title}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (frontierNode.conceptTag.isNotBlank()) {
-                                    Text(
-                                        text = "Learn: ${frontierNode.conceptTag}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    onClick = {
-                                        SoundEffectEngine.playTap()
-                                        jumpToListIndex(1 + frontierIndex, frontierNode.chapter)
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = palette.subtleSurface,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("quest_jump_active")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.MyLocation,
-                                            contentDescription = "Locate active stage",
-                                            tint = fDeep,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    onClick = {
-                                        SoundEffectEngine.playTap()
-                                        selectedNode = frontierNode
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = fFill,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .testTag("quest_continue_frontier")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = "Briefing for active stage",
-                                            tint = palette.contentColorFor(fFill),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = "Play",
-                                            color = palette.contentColorFor(fFill),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Horizontal 20-Chapter Jump Strip synced with scroll position
-                    LazyRow(
-                        state = chapterRowState,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(chapterMetas, key = { it.chapter }) { meta ->
-                            val (chFill, chDeep) = chapterThemes[(meta.chapter - 1) % chapterThemes.size]
-                            val isViewed = meta.chapter == visibleChapter
-                            val isCompletedCh = meta.earnedStars >= meta.maxStars
-                            Surface(
-                                onClick = {
-                                    SoundEffectEngine.playTap()
-                                    jumpToListIndex(1 + meta.startIndex, meta.chapter)
-                                },
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("quest_jump_ch_${meta.chapter}"),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isViewed) chFill.copy(alpha = 0.16f) else palette.subtleSurface,
-                                border = if (isViewed) BorderStroke(1.3.dp, chFill) else null
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(if (meta.unlocked) chFill else palette.border)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Ch ${meta.chapter}",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (isViewed) FontWeight.ExtraBold else FontWeight.Bold
-                                        ),
-                                        color = if (isViewed) chDeep else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isCompletedCh) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = "Chapter completed",
-                                            tint = palette.success,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    } else if (meta.earnedStars > 0) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "${meta.earnedStars}★",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                            color = palette.amberDeep
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -588,9 +456,10 @@ fun QuestMapScreen(
                         QuestChapterHeaderBanner(
                             meta = meta,
                             fillColor = chapterFill,
-                            deepColor = chapterDeep
+                            deepColor = chapterDeep,
+                            onClick = { showAtlasSheet = true }
                         )
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(18.dp))
                     } else {
                         val prevOffset = offsetForStage(index - 1)
                         QuestPathConnector(
@@ -839,11 +708,11 @@ fun QuestMapScreen(
                 chapterDeep = sDeep,
                 onPrevChapter = {
                     val prev = chapterMetas[(stickyMeta.chapter - 2).coerceAtLeast(0)]
-                    jumpToListIndex(1 + prev.startIndex, prev.chapter)
+                    jumpToListIndex(1 + prev.startIndex)
                 },
                 onNextChapter = {
                     val next = chapterMetas[stickyMeta.chapter.coerceAtMost(chapterMetas.lastIndex)]
-                    jumpToListIndex(1 + next.startIndex, next.chapter)
+                    jumpToListIndex(1 + next.startIndex)
                 },
                 onOpenAtlas = { showAtlasSheet = true }
             )
@@ -862,7 +731,7 @@ fun QuestMapScreen(
             Surface(
                 onClick = {
                     SoundEffectEngine.playTap()
-                    jumpToListIndex(1 + frontierIndex, frontierNode.chapter)
+                    jumpToListIndex(1 + frontierIndex)
                 },
                 shape = RoundedCornerShape(50),
                 color = fFill,
@@ -883,7 +752,7 @@ fun QuestMapScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Ch ${frontierNode.chapter} · Stage ${frontierNode.stageNumber}",
+                        text = "Stage ${frontierNode.stageNumber}",
                         color = palette.contentColorFor(fFill),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold)
                     )
@@ -906,10 +775,17 @@ fun QuestMapScreen(
         ChapterAtlasModalSheet(
             chapterMetas = chapterMetas,
             activeChapter = frontierNode.chapter,
+            frontierNode = frontierNode,
+            totalStars = totalStars,
+            maxStars = maxStars,
             chapterThemes = chapterThemes,
+            onContinueFrontier = {
+                showAtlasSheet = false
+                jumpToListIndex(1 + frontierIndex)
+            },
             onSelectChapter = { meta ->
                 showAtlasSheet = false
-                jumpToListIndex(1 + meta.startIndex, meta.chapter)
+                jumpToListIndex(1 + meta.startIndex)
             },
             onDismiss = { showAtlasSheet = false }
         )

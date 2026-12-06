@@ -368,7 +368,7 @@ fun QuestPathConnector(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(26.dp)
+            .height(30.dp)
             .drawWithCache {
                 val centerX = size.width / 2f
                 val startX = centerX + fromOffset.toPx()
@@ -414,6 +414,7 @@ fun QuestChapterHeaderBanner(
     meta: QuestChapterMeta,
     fillColor: Color,
     deepColor: Color,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -424,8 +425,19 @@ fun QuestChapterHeaderBanner(
         label = "ch_mastery_${meta.chapter}"
     )
 
+    val cardModifier = if (onClick != null) {
+        modifier
+            .fillMaxWidth()
+            .clickable {
+                SoundEffectEngine.playTap()
+                onClick()
+            }
+    } else {
+        modifier.fillMaxWidth()
+    }
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = cardModifier,
         shape = RoundedCornerShape(22.dp),
         color = fillColor,
         border = BorderStroke(1.dp, fg.copy(alpha = 0.14f))
@@ -470,13 +482,12 @@ fun QuestChapterHeaderBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        val arcLabel = if (meta.arcName.isNotBlank()) "${meta.arcName.uppercase()}  ·  " else ""
                         Text(
-                            text = "${arcLabel}CH ${meta.chapter}  ·  ${meta.difficultyLabel.uppercase()}",
-                            color = fg.copy(alpha = 0.85f),
+                            text = "CHAPTER ${meta.chapter}  ·  ${meta.difficultyLabel.uppercase()}",
+                            color = fg.copy(alpha = 0.84f),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.7.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -854,11 +865,17 @@ fun QuestStageNodeRow(
 fun ChapterAtlasModalSheet(
     chapterMetas: List<QuestChapterMeta>,
     activeChapter: Int,
+    frontierNode: QuestNode,
+    totalStars: Int,
+    maxStars: Int,
     chapterThemes: List<Pair<Color, Color>>,
+    onContinueFrontier: () -> Unit,
     onSelectChapter: (QuestChapterMeta) -> Unit,
     onDismiss: () -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val (fFill, fDeep) = chapterThemes[(frontierNode.chapter - 1) % chapterThemes.size]
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -885,7 +902,7 @@ fun ChapterAtlasModalSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "20 Chapters across 5 Learning Arcs",
+                        text = "20 Chapters · 5 Learning Arcs",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -901,6 +918,79 @@ fun ChapterAtlasModalSheet(
                         ),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Campaign Rank Progress Card (organized neatly inside the Atlas drawer)
+            QuestCampaignRankBanner(
+                totalStars = totalStars,
+                maxStars = maxStars
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Quick-Continue Active Stage Row
+            Surface(
+                onClick = {
+                    SoundEffectEngine.playTap()
+                    onContinueFrontier()
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = fFill.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, fFill.copy(alpha = 0.42f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("atlas_continue_frontier")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "UP NEXT · CHAPTER ${frontierNode.chapter}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp
+                            ),
+                            color = fDeep
+                        )
+                        Text(
+                            text = "Stage ${frontierNode.stageNumber}: ${frontierNode.title}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = fFill
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Jump to active stage",
+                                tint = palette.contentColorFor(fFill),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Jump",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.contentColorFor(fFill)
+                            )
+                        }
+                    }
                 }
             }
 
