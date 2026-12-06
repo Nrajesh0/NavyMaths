@@ -1,116 +1,86 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable/ic_launcher_potato_full.png" alt="Potato App Icon" width="96" />
+<img src="app/src/main/res/drawable/ic_launcher_potato_full.png" alt="Potato" width="88" />
 
-# Potato — Offline Mental Math, Arcade & Companion Studio
+# Potato
 
-**A high-speed, 100% offline Android mental arithmetic trainer built with Kotlin, Jetpack Compose, Material 3, Room, and a custom procedural DSP audio engine.**
+**Offline mental math trainer, arcade mini-games, and companion studio for Android.**
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
-[![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Android](https://img.shields.io/badge/Min%20SDK-24%20%7C%20Target%20SDK-36-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
-[![Room](https://img.shields.io/badge/Persistence-Room%202.7.0%20Offline-0E9460?style=for-the-badge)](https://developer.android.com/training/data-storage/room)
-[![Audio](https://img.shields.io/badge/Audio-Procedural%20DSP%20Engine-F59E0B?style=for-the-badge)](#procedural-dsp-audio-engine)
-
-<br />
-
-<img src="docs/screenshots/hero-banner.jpg" alt="Potato Hero Banner" width="100%" />
+Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36`
 
 </div>
 
 ---
 
-## Table of Contents
+Potato (`com.aistudio.numspark.vxkrmq`, v2.2) is a 100% offline Android app for building mental arithmetic speed and accuracy. Everything—question generation, bot opponents, local database persistence, notifications, and procedural game audio—runs locally on-device with no network permission, accounts, or ads.
 
-- [Overview](#overview)
-- [Screenshots](#screenshots)
-- [Core Training & Exam Dojo](#core-training--exam-dojo)
-- [Quest Campaign & Bot Arena](#quest-campaign--bot-arena)
-- [Arcade Mini-Games](#arcade-mini-games)
-- [Companion Studio & Progression](#companion-studio--progression)
-- [Procedural DSP Audio Engine](#procedural-dsp-audio-engine)
-- [Analytics, Themes & Accessibility](#analytics-themes--accessibility)
-- [Architecture & Project Structure](#architecture--project-structure)
-- [Tech Stack](#tech-stack)
-- [Build & Test Setup](#build--test-setup)
+## Highlights
+
+- **Smart Question Engine**: Canonical per-session deduplication, 140-question cross-session memory, anti-echo filtering, and a **Spaced Repetition** queue that brings missed problems back 4–6 questions later as `REVIEW` items.
+- **10 Operation Modes**: `All Mix`, `Add (+)`, `Sub (−)`, `Mul (×)`, `Div (÷)`, `Squares (x²)`, `Percent (%)`, `Roots & Cubes (√³)`, `Missing (?=)`, and `2-Step Chains`.
+- **Dynamic Difficulty & Combos**: Real-time **Speed Tiers (1–4)** scale with your momentum; hit a `5×` streak to trigger **Fever Mode** (`2×` at `5×`, `3×` at `10×`, `4×` at `15×` combo) with a 3-try retry system before locking in a miss.
+- **5 Game Tabs**: **Train**, **Quests**, **Games**, **Stats**, and **Studio**, switching cleanly between bottom `NavigationBar` (phones) and side `NavigationRail` (tablets/foldables `>= 700dp`).
 
 ---
 
-## Overview
+## Training Modes & Exam Dojo
 
-**Potato** (`v2.2`, `com.aistudio.numspark.vxkrmq`) turns rapid mental calculation into an engaging, distraction-free daily habit. Designed around an offline-first architecture with zero cloud lock-in, ads, or network latency, every calculation drill, arcade game, campaign boss, companion voice, and Room persistence flow runs locally on-device.
+### Speed Sprints & Daily Modes
+| Mode | Rules |
+| :--- | :--- |
+| **Speed Sprint** | Pick difficulty (`Easy`, `Medium`, `Hard`, `Expert`), duration (`1m`, `2m`, `5m`), and any of the 10 operations. |
+| **Daily Gauntlet** | Fixed 2-minute `Medium` `All Mix` sprint deterministically seeded per calendar day. Earn **Bronze** (`350+`), **Silver** (`750+`), **Gold** (`1300+`), or **Diamond** (`2000+`) medals. |
+| **Endless Surge** | Survival sprint with **3 hearts** and a per-question countdown bar. |
+| **Smart Drill** | 1-tap drill targeting your lowest-accuracy / slowest tracked operation (or a `60s` mixed warm-up). |
 
-Whether preparing for quantitative exams (**CAT / GMAT / SSC / Olympiad**), sharpening everyday arithmetic speed, or challenging a friend in **2-Player Split Duel**, Potato pairs tactile Material 3 ergonomics with real-time performance telemetry.
+### Custom Drill Lab
+Build focused drills with custom operand bounds (`minA..maxA`, `minB..maxB`), negative-number toggle, custom operation subsets, and duration—or launch one of 5 built-in presets:
+- **Zetamac Classic** (`2m`, `+ / − / × / ÷`, `2–100` × `2–12`)
+- **2-Digit × 1-Digit** (`60s`)
+- **Squares 11–50** (`60s`)
+- **CAT Percentages** (`2m`)
+- **Negative Blitz** (`60s`, signed `+ / −`)
 
----
-
-## Screenshots
-
-<div align="center">
-
-| Train Hub (`Warm Paper`) | 4-Chapter Quests (`Warm Paper`) | Games & Bot Arena (`Midnight Navy`) | Companion Studio (`Midnight Navy`) |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/screen-train.jpg" alt="Potato Train Hub Screen" width="200" /> | <img src="docs/screenshots/screen-quests.jpg" alt="Potato Quest Map Screen" width="200" /> | <img src="docs/screenshots/screen-games.jpg" alt="Potato Games Hub Screen" width="200" /> | <img src="docs/screenshots/screen-studio.jpg" alt="Potato Companion Studio Screen" width="200" /> |
-
-</div>
-
----
-
-## Core Training & Exam Dojo
-
-### 1. Timed Speed Sprints & Daily Modes
-* **Quick Sprint Configurator**: Pick **4 Difficulty Tiers** (`Easy`, `Medium`, `Hard`, `Expert`), **3 Durations** (`1m`, `2m`, `5m`), and **10 Operation Modes**:
-  * `All Mix`, `Add (+)`, `Sub (−)`, `Mul (×)`, `Div (÷)`, `Squares (x²)`, `Percent (%)`, `Roots & Cubes (√³)`, `Missing (?=)`, and `2-Step Chains`.
-* **Daily Challenge**: Deterministic daily seed with medal tiers (**Bronze** `350+`, **Silver** `750+`, **Gold** `1300+`, **Diamond** `2000+`).
-* **Endless Surge (`SURVIVAL`)**: High-pressure lives-based endurance run that ramps difficulty as combos grow.
-* **Smart Weak-Spot Drill**: Automatically identifies your lowest-accuracy or slowest operation from `OperationStatEntity` history and launches a targeted 1-tap drill.
-
-### 2. Custom Drill Lab (`CustomDrillLabScreen`)
-Fine-tune number ranges via `RangeSlider`, pick custom operation subsets, toggle timer/auto-submit rules, and generate focused drills on demand.
-
-### 3. Exam Tricks Dojo (`ExamTricksCatalog`)
-**16 interactive shortcut lessons** organized into **Core**, **Tactical**, and **Master** tiers for competitive exams (**SSC / Quant**, **CAT / GMAT**, **Olympiad**), each featuring step-by-step mental breakdowns and live generated practice problems:
+### Exam Tricks Dojo
+**16 interactive shortcut lessons** grouped into **Core**, **Tactical**, and **Master** tiers for **SSC / Quant**, **CAT / GMAT**, and **Olympiad** prep. Each lesson walks through a step-by-step mental breakdown followed by live generated practice problems:
 
 <details>
-<summary><strong>Explore all 16 Exam Trick Lessons</strong></summary>
+<summary>All 16 Exam Dojo Lessons</summary>
 
-| Tier | Lesson | Formula / Technique | Tag |
+| Tier | Lesson | Technique | Focus |
 | :--- | :--- | :--- | :--- |
-| **Core** | Instant ×25, ×125 & ÷5 | `÷4 × 100`, `÷8 × 1000`, `×2 ÷ 10` | `SSC / QUANT` |
-| **Core** | 10% · 5% · 1% Decomposition | Decimal-shift building blocks & symmetry | `CAT / GMAT` |
-| **Core** | All from 9, Last from 10 | Borrow-free complement subtraction from `10ⁿ` | `SSC / QUANT` |
-| **Core** | Squares Near 50 & Ending in 5 | `(50 ± d)² = (25 ± d)\|d²`, `(n5)² = n(n+1)\|25` | `SSC / QUANT` |
-| **Core** | Instant 2-Second Cube Root | Units mapping (`2↔8`, `3↔7`) + left-block bounding | `SSC / QUANT` |
-| **Tactical** | Difference of Squares | `(m − d)(m + d) = m² − d²` | `OLYMPIAD` |
-| **Tactical** | Mod 9 & Mod 11 Missing Digit | Casting out 9s & alternating parity sum | `SSC / QUANT` |
-| **Tactical** | Base-100 Nikhilam | `(100 ± a)(100 ± b) = (100 ± a ± b)\|(a × b)` | `CAT / GMAT` |
-| **Tactical** | Golden Fraction ↔ % Ratios | Eighths, sixths & ninths rapid conversion | `CAT / GMAT` |
-| **Tactical** | Power Last-Digit Cyclicity | `dⁿ ≡ dʳ (mod 10)` via mod-4 cycle reduction | `OLYMPIAD` |
-| **Tactical** | Successive % Change | `Net % = a + b + (a × b) / 100` | `CAT / GMAT` |
-| **Tactical** | Alligation Teeter-Totter | Inverse distance ratio for weighted mixtures | `CAT / GMAT` |
-| **Master** | Crisscross 2×2 Multiply | Left-to-right `100(ac) + 10(ad+bc) + bd` | `OLYMPIAD` |
-| **Master** | CP↔SP Trap & Reverse % | Quantity flips & `+1/n ↔ −1/(n+1)` reciprocals | `CAT / GMAT` |
-| **Master** | Negative Remainder & Fermat | Grouping powers to hit `±1 (mod d)` | `CAT / GMAT` |
-| **Master** | LCM Pipes & Harmonic Speed | Unit-rate LCM work & `2ab/(a+b)` round-trip speed | `OLYMPIAD` |
+| Core | Instant ×25, ×125 & ÷5 | `÷4 × 100`, `÷8 × 1000`, `×2 ÷ 10` | SSC / Quant |
+| Core | 10% · 5% · 1% Decomposition | Decimal-shift building blocks & symmetry | CAT / GMAT |
+| Core | All from 9, Last from 10 | Borrow-free complement subtraction from `10ⁿ` | SSC / Quant |
+| Core | Squares Near 50 & Ending in 5 | `(50 ± d)² = (25 ± d)\|d²`, `(n5)² = n(n+1)\|25` | SSC / Quant |
+| Core | Instant 2-Second Cube Root | Units mapping (`2↔8`, `3↔7`) + left-block bounding | SSC / Quant |
+| Tactical | Difference of Squares | `(m − d)(m + d) = m² − d²` | Olympiad |
+| Tactical | Mod 9 & Mod 11 Missing Digit | Casting out 9s & alternating position parity | SSC / Quant |
+| Tactical | Base-100 Nikhilam | `(100 ± a)(100 ± b)` cross-addition | CAT / GMAT |
+| Tactical | Golden Fraction ↔ % Ratios | Eighths, sixths & fifths mental conversions | CAT / GMAT |
+| Tactical | Power Last-Digit Cyclicity | `dⁿ ≡ dʳ (mod 10)` via mod-4 cycle reduction | Olympiad |
+| Tactical | Successive % Change | `a + b + (a × b) / 100` | CAT / GMAT |
+| Tactical | Alligation Teeter-Totter | Inverse gap ratio for weighted mixtures | CAT / GMAT |
+| Master | Crisscross 2×2 Multiply | Left-to-right `100(ac) + 10(ad+bc) + bd` | Olympiad |
+| Master | CP↔SP Trap & Reverse % | Quantity flips & `+1/n ↔ −1/(n+1)` reciprocals | CAT / GMAT |
+| Master | Negative Remainder & Fermat | Grouping powers to hit `±1 (mod d)` | CAT / GMAT |
+| Master | LCM Pipes & Harmonic Speed | LCM unit work & `2ab/(a+b)` round-trip speed | Olympiad |
 
 </details>
 
 ---
 
-## Quest Campaign & Bot Arena
+## Quests & Bot Duel Arena
 
-### 4-Chapter Quest Map (`16 Stages` + `4 Chapter Chests`)
-Progress sequentially across 4 themed chapters featuring **Speed Goals**, **Precision Trials**, **Squares Mastery**, **Streak Trials**, and **Chapter Bosses**, earning up to **48 stars**:
+### 4-Chapter Quest Campaign (`16 Stages` · `48 Stars`)
+Progress through 4 themed chapters featuring **Speed Goals**, **Precision Trials**, **Squares Mastery**, **Streak Trials**, and **Chapter Bosses**, plus 4 **Chapter Chests** (unlocked at 8 stars per chapter):
+1. **Spark Valley** (`Easy`) — *Valley Guardian*
+2. **Cloud Foundry** (`Medium`) — *Foundry Overlord*
+3. **Prism Peak** (`Hard`) — *Prism Titan*
+4. **Nova Summit** (`Expert`) — *Apex Singularity*
 
-| Chapter | Name | Difficulty Focus | Boss Stage |
-| :---: | :--- | :--- | :--- |
-| **Ch 1** | **Spark Valley** | Foundations (`+`, `−`, squares to `20²`) | *Valley Guardian* |
-| **Ch 2** | **Cloud Foundry** | Medium Speed (`8×` combo, `÷`, squares to `30²`) | *Foundry Overlord* |
-| **Ch 3** | **Prism Peak** | Hard Mastery (`92%+` precision, squares to `42²`) | *Prism Titan* |
-| **Ch 4** | **Nova Summit** | Expert Legends (`50²` club, 5-min marathon, `12×` combo) | *Apex Singularity* |
-
-### Bot Duel Arena (`BotArenaScreen`)
-Test your speed in **1v1 offline duels** against **6 AI bots** with distinct pacing profiles and live Elo rating progression:
+### Bot Duel Arena
+Real-time offline 1v1 matches against **6 Elo-rated AI bots** with distinct pacing profiles and live tug-of-war scoring:
 
 | Bot | Title | Elo | Playstyle | Accuracy |
 | :--- | :--- | :---: | :--- | :---: |
@@ -125,128 +95,103 @@ Test your speed in **1v1 offline duels** against **6 AI bots** with distinct pac
 
 ## Arcade Mini-Games
 
-Accessible from the **Games** tab with selectable difficulty and persistent mode high scores:
-
-* **Math Drop** — Featured arcade action game: solve falling expression blocks before they hit the floor, with 3 lives and freeze bonuses.
-* **True/False Blitz** — Rapid-fire equation verification under a ticking clock.
-* **Target Matrix** — Spot all grid expressions matching the target value.
-* **Operator Rush** — Pick the missing arithmetic operator (`+`, `−`, `×`, `÷`) at lightning speed.
-* **2P Split Duel** — Head-to-head **same-device split-screen** multiplayer battle where Player 1 and Player 2 face off simultaneously on opposite halves of the screen.
+- **Math Drop** — 3-lane falling expression blocks with 3 hearts, Golden Freeze blocks, particle bursts, and rising drop speed.
+- **True/False Blitz** — Rapid equation truth checks under timer pressure.
+- **Target Matrix** — Scan a grid and tap all expressions matching the target value.
+- **Operator Rush** — Pick the missing operator (`+`, `−`, `×`, `÷`) as quickly as possible.
+- **2P Split Duel** — Local two-player split-screen battle (`First to 10`, `First to 15`, or `60s Blitz`) with custom player names, difficulty selector, and operation-aware distractors.
 
 ---
 
-## Companion Studio & Progression
+## Companions, Progression & Studio
 
-### 6 Collectible 2D Companions
-Every companion features custom Compose Canvas rendering, reactive facial moods (`PipMood`), bond leveling (**Levels 1–10**), autonomous chatter, daily mascot gifts, and unique **gameplay perks**:
+### 6 Collectible 2D Mascots
+All companions are rendered procedurally with Compose `Canvas`, feature Bond Levels **1–10**, daily `+25 Coin` High-Five treats, autonomous idle chatter, and passive reward perks:
 
-| Mascot | Species | Gameplay Perk | Cost |
+| Companion | Species | Passive Perk | Cost |
 | :--- | :--- | :--- | :---: |
 | **Pip** | Spark Fox | `+10% Sprint XP` | Starter |
-| **Mochi** | Cloud Bunny | `+15% Combo Coins` | `400` Coins |
-| **Kibo** | Scholar Owl | `+20% Squares XP` | `950` Coins |
-| **Lumi** | Starlight Axolotl | `+15% Quest Coins` | `1,650` Coins |
-| **Byte** | 8-Bit Bot | `+20% Arcade Coins` | `2,600` Coins |
-| **Aero** | Arc-Suit Hero | `+20% All Rewards` | `4,200` Coins |
+| **Mochi** | Cloud Bunny | `+15% Combo Coins` | `400` |
+| **Kibo** | Scholar Owl | `+20% Squares XP` | `950` |
+| **Lumi** | Starlight Axolotl | `+15% Quest Coins` | `1,650` |
+| **Byte** | 8-Bit Bot | `+20% Arcade Coins` | `2,600` |
+| **Aero** | Arc-Suit Hero | `+20% All Rewards` | `4,200` |
 
-### Studio Customization & Retention Loops
-* **Cosmetic Vault**: **11 Hats** (6 universal + 5 mascot-exclusive gear items like *Sakura Ribbon*, *Star Wizard Hat*, *Cyber Pearl Halo*, *Pixel Crown*, *Holo HUD Crest*), **6 Live Canvas FX** (*Soft Sparkles*, *Floating Bubbles*, *Starlight Orbit*, *Volt Surge*, *Aurora Ring*), **6 Coats**, and **5 Profile Titles**.
-* **Missions & Economy**: Daily & Weekly missions, Daily Milestone Chests, Streak Freezes (up to 5 stocked), and Prestige Stars.
-* **Daily Reminders**: Optional scheduled training notifications via `DailyReminderScheduler` and `ReminderBroadcastReceiver` (`POST_NOTIFICATIONS` requested gracefully at runtime on Android 13+).
-
----
-
-## Procedural DSP Audio Engine
-
-Potato ships **zero pre-recorded third-party SFX files**. Every click, chime, countdown, coin burst, and mascot reaction is synthesized offline in Kotlin (`SoundEffectEngine`, `PackAudioDsp`, `PackSoundPresets`) at **44.1 kHz**, rendered to speaker-safe WAV buffers, cached (`numspark_sfx_v6`), and lazy-loaded into `SoundPool` with a 2-pack LRU footprint:
-
-* **5 Distinct Sound Packs** (*41 synthesized clips per pack*):
-  * **Duolingo (`crystal`)** — Crisp celesta bells & warm major-3rd chimes
-  * **Mario 8-Bit (`arcade`)** — Retro NES coins, 1-Up & Zelda-style secrets via PolyBLEP synthesis
-  * **Kalimba (`wood`)** — Bouncy thumb-piano tines & tactile bubble pops
-  * **Sci-Fi HUD (`cyber`)** — Plasma synths, sub-drops & target locks
-  * **Zen ASMR (`minimal`)** — Mechanical key thocks & warm Rhodes chords
-* **2-Formant Mascot Voices**: Each of the 6 companions speaks with dual-formant (`F1`/`F2`) vocal-tract bandpass resonators layered with species foley.
-* **DSP Safeguards**: Anti-aliased PolyBLEP oscillators, zero-crossing fade-ins/outs, FDN room reverb, warm biquad filtering, and soft-knee mastering prevent clipping and harsh speaker transients.
+### Customization & Daily Loops
+- **Studio Vault**: **11 Hats** (6 universal + 5 mascot-exclusive gear items), **6 Live Canvas FX** (`Soft Sparkles` to `Aurora Ring`), **6 Coats**, **5 Profile Titles**, **Streak Freezes** (up to 5 stocked), and **Prestige Stars**.
+- **Daily & Weekly Loops**: Daily Goals (`5`, `10`, `15`, or `25` min/day), 3 Daily Missions, 3 Weekly Missions, 3-tier Daily Milestone Chests (*Bronze Pouch*, *Silver Crate*, *Royal Chest*), and optional daily reminder notifications (`AlarmManager` + `BroadcastReceiver`).
+- **Onboarding & Help**: First-launch placement/goal setup (`OnboardingTourScreen`) and a replayable interactive **App Walkthrough** (`GuidedAppTourOverlay`), plus a Settings promo-code drawer (`FRENCHFRIES` grants tester Spark Coins).
 
 ---
 
-## Analytics, Themes & Accessibility
+## Analytics & Personalization
 
-* **Stats Dashboard (`StatsScreen`)**: Interactive **Speed QPM / Accuracy / Score** trend charts, multi-axis **Skill Radar Chart**, **Speed Index Gauge**, **Activity Heatmap**, mode records, and missed-question reviews with mental shortcut hints.
-* **7 Surface Themes × 6 Accent Colors**:
-  * *Light*: **Warm Paper** (default `#F3EEE3`), **Pure Snow**, **Sage Mist**
-  * *Dark*: **Midnight Navy** (`#081226`), **Warm Espresso**, **Graphite**, **AMOLED Pitch**
-  * *Accents*: **Navy Cobalt**, **Forest Emerald**, **Ocean Teal**, **Honey Amber**, **Crimson Rose**, **Plum Violet**
-* **Adaptive Layout**: Automatically transitions between bottom `NavigationBar` on phones and side `NavigationRail` on tablets/foldables (`>=700dp`), paired with full edge-to-edge `WindowInsets` support, `48dp+` touch targets, `JetBrains Mono` numerical alignment, and toggleable haptics + auto-submit.
+- **Potato Speed Index (`0–999`)**: Weighted composite of Speed (`bestQpm`), Overall Accuracy, Arena Elo, and Best Streak (`Rookie` to `Grandmaster`).
+- **Charts & Reviews**: **Skill Radar Chart**, **12-Session Trend Chart** (`Speed QPM`, `Accuracy %`, or `Score`), **35-Day Activity Heatmap**, **Per-Mode Records**, **6 Milestone Badges**, **Missed Question Review** with step hints, and one-tap **Share Result** cards.
+- **7 Surface Themes × 6 Accents**:
+  - *Light*: **Warm Paper** (default `#F3EEE3`), **Pure Snow**, **Sage Mist**
+  - *Dark*: **Midnight Navy** (`#081226`), **Warm Espresso**, **Graphite**, **AMOLED Pitch**
+  - *Accents*: **Navy Cobalt**, **Forest Emerald**, **Ocean Teal**, **Honey Amber**, **Crimson Rose**, **Plum Violet**
+- **Input Ergonomics**: Custom tactile keypad with optional **Auto-Submit Answers**, **Haptic Feedback** toggle, and automatic pause when backgrounded.
 
 ---
 
-## Architecture & Project Structure
+## Offline Procedural Audio Engine
 
-Potato follows an **MVVM + Offline Repository** architecture backed by reactive `StateFlow` streams:
+Instead of bundling static `.mp3` or `.ogg` assets, Potato synthesizes all sound effects at runtime in Kotlin (`44.1 kHz` PCM cached as WAVs and played via `SoundPool`, with lazy pack loading and LRU eviction):
+
+- **5 Sound Packs** (`42` synthesized clips per pack):
+  - **Duolingo (`crystal`)** — Celesta bells & major-3rd chimes
+  - **Mario 8-Bit (`arcade`)** — NES-style pulse/triangle coins & 1-Up motifs
+  - **Kalimba (`wood`)** — Thumb-piano tines & water-drop pops
+  - **Sci-Fi HUD (`cyber`)** — Analog synths, sub-drops & target locks
+  - **Zen ASMR (`minimal`)** — Mechanical key thocks & warm Rhodes chords
+- **Mascot Voices**: Dual-formant (`F1`/`F2`) vocal-tract synthesis layered with species foley for all 6 companions (toggleable separately from SFX with a live Settings volume slider and preview triggers).
+
+---
+
+## Project Structure
 
 ```text
 app/src/main/java/com/example/
-├── MainActivity.kt                  # Edge-to-edge entry point & lifecycle audio hooks
+├── MainActivity.kt                  # Edge-to-edge setup & audio lifecycle hooks
 ├── audio/
-│   ├── SoundEffectEngine.kt         # SoundPool + lazy LRU pack manager & formant voices
-│   ├── PackAudioDsp.kt              # PolyBLEP oscillators, biquad filters, FDN reverb, Limiter
-│   └── PackSoundPresets.kt          # 5 sound packs × 41 synthesized waveforms
+│   ├── PackAudioDsp.kt              # Band-limited oscillators, filters, reverb & limiter
+│   ├── PackSoundPresets.kt          # 5 themed sound packs
+│   └── SoundEffectEngine.kt         # SoundPool cache manager & formant mascot voices
 ├── data/
-│   ├── local/
-│   │   ├── Entities.kt              # 7 Room entities (UserProfile, SessionHistory, Quests, etc.)
-│   │   ├── NumSparkDao.kt           # Flow & suspend queries
-│   │   └── NumSparkDatabase.kt      # Room v9 database & migrations
-│   ├── model/
-│   │   ├── GameModels.kt            # Enums & domain models
-│   │   ├── GameCatalog.kt           # 6 Mascots, 6 Bots, 16 Quests, 4 Chests, Studio Vault
-│   │   └── ExamTricksCatalog.kt     # 16 Exam shortcut lessons & practice generators
-│   └── repository/                  # Offline repository orchestration
+│   ├── local/                       # Room v9 DB, 7 entities, DAO & migrations
+│   ├── model/                       # Catalogs (Mascots, Bots, Quests, 16 Exam Tricks)
+│   └── repository/                  # Offline progression, economy & stat updates
 ├── domain/
-│   ├── MathQuestionGenerator.kt     # Adaptive problem & shortcut-hint generator
-│   └── CustomDrillGenerator.kt      # Range-customizable drill builder
-├── notifications/
-│   ├── DailyReminderScheduler.kt    # Exact/daily alarm scheduling
-│   └── ReminderBroadcastReceiver.kt # Notification dispatch
+│   ├── MathQuestionGenerator.kt     # Anti-repetition & spaced-repetition problem engine
+│   └── CustomDrillGenerator.kt      # Custom Drill Lab presets & bounded generator
+├── notifications/                   # Daily reminder AlarmManager scheduler & receiver
 ├── ui/
-│   ├── NumSparkApp.kt               # Navigation host & adaptive NavigationBar / Rail
-│   ├── components/                  # MascotAvatar2D, BotAvatar2D, Charts, Keypad, Cards
+│   ├── NumSparkApp.kt               # NavHost & adaptive NavigationBar / NavigationRail
+│   ├── components/                  # 2D Mascots, Charts, Keypad, Workout Cards & Tour
 │   ├── screens/                     # 14 Jetpack Compose screens
-│   └── theme/                       # Color.kt, Theme.kt, Type.kt (Nunito & JetBrains Mono)
-└── viewmodel/                       # StateFlow ViewModels managing active runs & vault state
+│   └── theme/                       # 7 surface themes, 6 accent palettes & typography
+├── util/                            # Plain-text result share helper
+└── viewmodel/                       # AppViewModel & GameSessionViewModel
 ```
 
 ---
 
-## Tech Stack
+## Tech Stack & Build
 
-| Layer | Technology | Version |
-| :--- | :--- | :--- |
-| **Language** | Kotlin | `2.4.21` |
-| **UI Toolkit** | Jetpack Compose + Material 3 (Compose BOM) | `2024.09.00` |
-| **Navigation** | Navigation Compose | `2.8.9` |
-| **Persistence** | Room (`runtime`, `ktx`, `compiler` via KSP) | `2.7.0` (`KSP 2.3.14`) |
-| **Async / State** | Kotlin Coroutines & Lifecycle `StateFlow` | `1.10.2` / `2.8.7` |
-| **Audio** | Custom PCM/WAV DSP (`SoundPool` + `AudioTrack`) | Offline Native |
-| **Build System** | Android Gradle Plugin (Kotlin DSL) | `9.1.1` |
-| **SDK Targets** | `minSdk 24` · `targetSdk 36` · `compileSdk 36` | Java 11 |
+| Component | Details |
+| :--- | :--- |
+| **Language / UI** | Kotlin `2.4.21`, Jetpack Compose BOM `2024.09.00` (Material 3), Navigation Compose `2.8.9` |
+| **Persistence / Async** | Room `2.7.0` (`KSP 2.3.14`), Kotlin Coroutines `1.10.2`, Lifecycle `2.8.7` |
+| **Build / SDK** | AGP `9.1.1`, `minSdk 24`, `targetSdk 36`, `compileSdk 36`, Java `11` |
+| **Permissions** | `VIBRATE`, `POST_NOTIFICATIONS` (no `INTERNET` permission) |
 
----
-
-## Build & Test Setup
-
-### Prerequisites
-* Android Studio (Meerkat / Narwhal or newer) or Android SDK with **Platform 36** and **JDK 11+**
-* No API keys, Firebase credentials, or network connection are required — the project compiles and runs completely offline.
-
-### Build Debug APK
+### Build & Unit Tests
 ```bash
+# Build debug APK
 gradle assembleDebug
-```
 
-### Run Unit Tests
-Run the core math generator and procedural DSP audio verification suite:
-```bash
+# Run core math generator & procedural audio tests
 gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" --tests "com.example.MathQuestionGeneratorTest"
 ```
