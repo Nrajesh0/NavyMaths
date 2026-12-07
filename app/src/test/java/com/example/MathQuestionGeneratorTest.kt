@@ -249,7 +249,7 @@ class MathQuestionGeneratorTest {
                 assertTrue("Missing tip text on ${n.id}", n.learningTip.isNotBlank())
                 assertTrue("Missing recall/example line on ${n.id}", n.exampleWalkthrough.isNotBlank())
             }
-            assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 80..95)
+            assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 75..90)
             assertTrue("Target solved must be positive on ${n.id}", n.targetCorrect > 0)
             assertTrue("Rewards must be positive on ${n.id}", n.rewardCoins > 0 && n.rewardXp > 0)
             assertTrue("3-star target must exceed 2-star target on ${n.id}", n.threeStarTarget > n.twoStarTarget)
@@ -474,66 +474,109 @@ class MathQuestionGeneratorTest {
             val q = gen.nextQuestion(Difficulty.EASY, OperationType.CHAINS, 1, drillFocus = QuestDrillFocus.CHAIN_BRACKETS)
             assertTrue("Expected bracketed chain, got ${q.expression}", q.expression.startsWith("(") && q.expression.contains(") × "))
         }
+
+        // 8. ADD_SUB_ONLY (Stage 3 Sniper Trial): strictly + or − with small Easy numbers
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.EASY, OperationType.MIXED, 1, drillFocus = QuestDrillFocus.ADD_SUB_ONLY)
+            assertTrue("Expected ADD or SUB only, got ${q.operation} (${q.expression})", q.operation == OperationType.ADD || q.operation == OperationType.SUB)
+        }
+
+        // 9. Beginner EASY Tier 1 numbers stay genuinely small on a fresh Stage 1 run
+        val beginnerAddGen = MathQuestionGenerator(Random(2026)).apply { resetHistory(seed = 101L) }
+        val addRegex = Regex("""^(\d+) \+ (\d+)$""")
+        repeat(25) {
+            val q = beginnerAddGen.nextQuestion(Difficulty.EASY, OperationType.ADD, 1)
+            val m = addRegex.matchEntire(q.expression)!!
+            val a = m.groupValues[1].toInt()
+            val b = m.groupValues[2].toInt()
+            assertTrue("Expected small beginner addend <= 13 in '${q.expression}'", a <= 13 && b <= 13)
+        }
+        val beginnerMulGen = MathQuestionGenerator(Random(2026)).apply { resetHistory(seed = 202L) }
+        val mulSmallRegex = Regex("""^(\d+) × (\d+)$""")
+        repeat(20) {
+            val q = beginnerMulGen.nextQuestion(Difficulty.EASY, OperationType.MUL, 1)
+            val m = mulSmallRegex.matchEntire(q.expression)!!
+            val a = m.groupValues[1].toInt()
+            val b = m.groupValues[2].toInt()
+            assertTrue("Expected small beginner factors <= 8 in '${q.expression}'", a <= 8 && b <= 8)
+        }
     }
 
     @Test
-    fun `all 170 quests stay within human-doable pace accuracy and streak bounds and assist is selective`() {
+    fun `all 170 quests stay within balanced pace accuracy and streak bounds and assist excludes only tables squares cubes`() {
         val nodes = GameCatalog.questNodes
         nodes.forEach { n ->
             val spq = n.durationSeconds.toDouble() / n.targetCorrect.toDouble()
             val minDoableSpq = when {
                 n.difficulty == Difficulty.EXPERT && n.operation in setOf(
                     OperationType.MUL, OperationType.DIV, OperationType.PERCENT, OperationType.CHAINS
-                ) -> 5.8
-                n.difficulty == Difficulty.EXPERT && n.operation == OperationType.MISSING -> 5.2
-                n.difficulty == Difficulty.EXPERT -> 4.3
-                n.difficulty == Difficulty.HARD -> 4.1
-                else -> 3.8
+                ) -> 7.0
+                n.difficulty == Difficulty.EXPERT && n.operation == OperationType.MISSING -> 6.5
+                n.difficulty == Difficulty.EXPERT -> 5.5
+                n.difficulty == Difficulty.HARD -> 5.2
+                else -> 4.8
             }
             assertTrue(
                 "Stage ${n.stageNumber} (${n.title}) pace too tight: ${"%.2f".format(spq)}s/q < ${minDoableSpq}s/q",
                 spq >= minDoableSpq
             )
             assertTrue(
-                "Stage ${n.stageNumber} (${n.title}) accuracy target ${n.targetAccuracy}% exceeds 92% ceiling",
-                n.targetAccuracy <= 92
+                "Stage ${n.stageNumber} (${n.title}) accuracy target ${n.targetAccuracy}% out of 75..90 range",
+                n.targetAccuracy in 75..90
             )
             if (n.targetCombo > 0) {
                 assertTrue(
                     "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds targetCorrect ${n.targetCorrect}",
                     n.targetCombo <= n.targetCorrect
                 )
-                val maxDoableCombo = if (n.difficulty == Difficulty.EXPERT) 14 else 15
                 assertTrue(
-                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds doable ceiling $maxDoableCombo",
-                    n.targetCombo <= maxDoableCombo
+                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds doable ceiling 12",
+                    n.targetCombo <= 12
                 )
             }
+
+            // Every quest EXCEPT tables, squares, and cubes/roots must enable 3-try adaptive hardness reduction
+            val isRecallStage = n.tableRange != null ||
+                n.squareRange != null ||
+                n.cubeRange != null ||
+                n.operation == OperationType.SQUARES ||
+                n.operation == OperationType.ROOTS_CUBES ||
+                n.ruleType == com.example.data.model.QuestRuleType.SQUARES
+            assertEquals(
+                "Stage ${n.stageNumber} (${n.title}) assistEligible mismatch (isRecallStage=$isRecallStage)",
+                !isRecallStage,
+                n.assistEligible
+            )
         }
 
-        // Selective countermeasure: only a curated subset of tough bottleneck quests, NOT all 170
-        val assistNodes = nodes.filter { it.assistEligible }
-        assertTrue(
-            "Expected selective subset of assist-eligible quests (15..35), got ${assistNodes.size}",
-            assistNodes.size in 15..35
-        )
-        // Early warmups and final Grandmaster boss stay pure
-        assertFalse("Stage 1 should not use adaptive assist", nodes.first().assistEligible)
-        assertFalse("Final boss Omega Potato should remain pure", nodes.last().assistEligible)
+        // Verify beginning stages (Ch 1) are welcoming (8-13 solves, 75-85% acc)
+        val stage1 = nodes.first()
+        assertEquals(8, stage1.targetCorrect)
+        assertEquals(75, stage1.targetAccuracy)
 
-        // Verify withAdaptiveAssist eases eligible stages and leaves ineligible stages untouched
-        val eligible = assistNodes.first()
-        val assisted = eligible.withAdaptiveAssist(true)
-        assertTrue(assisted.assistActive)
-        assertTrue(assisted.targetCorrect < eligible.targetCorrect)
-        assertTrue(assisted.targetAccuracy <= eligible.targetAccuracy)
-        assertEquals(1, assisted.evaluateStars(assisted.targetCorrect, assisted.targetAccuracy, assisted.targetCombo))
+        // Verify withAdaptiveAssist steps down difficulty AND eases targets on eligible stages
+        val hardEligible = nodes.first { it.assistEligible && it.difficulty == Difficulty.HARD }
+        val hardAssisted = hardEligible.withAdaptiveAssist(true)
+        assertTrue(hardAssisted.assistActive)
+        assertEquals(Difficulty.MEDIUM, hardAssisted.difficulty)
+        assertTrue(hardAssisted.targetCorrect < hardEligible.targetCorrect)
+        assertTrue(hardAssisted.targetAccuracy < hardEligible.targetAccuracy)
+        assertEquals(1, hardAssisted.evaluateStars(hardAssisted.targetCorrect, hardAssisted.targetAccuracy, hardAssisted.targetCombo))
 
-        val pure = nodes.first()
-        val pureUnchanged = pure.withAdaptiveAssist(true)
-        assertFalse(pureUnchanged.assistActive)
-        assertEquals(pure.targetCorrect, pureUnchanged.targetCorrect)
-        assertEquals(pure.targetAccuracy, pureUnchanged.targetAccuracy)
+        val expertEligible = nodes.first { it.assistEligible && it.difficulty == Difficulty.EXPERT }
+        assertEquals(Difficulty.HARD, expertEligible.withAdaptiveAssist(true).difficulty)
+
+        // Verify Tables, Squares, and Cubes stages remain untouched by adaptive assist
+        val tableStage = nodes.first { it.tableRange != null }
+        val squareStage = nodes.first { it.squareRange != null }
+        val cubeStage = nodes.first { it.cubeRange != null }
+        for (recall in listOf(tableStage, squareStage, cubeStage)) {
+            val unchanged = recall.withAdaptiveAssist(true)
+            assertFalse("${recall.title} must not activate adaptive assist", unchanged.assistActive)
+            assertEquals(recall.difficulty, unchanged.difficulty)
+            assertEquals(recall.targetCorrect, unchanged.targetCorrect)
+            assertEquals(recall.targetAccuracy, unchanged.targetAccuracy)
+        }
 
         // Verify non-destructive Room migrations through 12 -> 13 are registered
         assertTrue(com.example.data.local.NumSparkDatabase.ALL_MIGRATIONS.size >= 6)

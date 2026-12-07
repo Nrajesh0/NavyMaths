@@ -100,6 +100,7 @@ enum class QuestTipKind {
 }
 
 enum class QuestDrillFocus {
+    ADD_SUB_ONLY,
     NEAR_TEN_SUB,
     PERCENT_CORE,
     PERCENT_TEN_FIVE,
@@ -141,18 +142,25 @@ data class QuestNode(
     val assistEligible: Boolean = false,
     val assistActive: Boolean = false
 ) {
-    val twoStarTarget: Int get() = (targetCorrect * 1.12).roundToInt().coerceAtLeast(targetCorrect + 1)
-    val threeStarTarget: Int get() = (targetCorrect * 1.24).roundToInt().coerceAtLeast(twoStarTarget + 1)
-    val twoStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 2, 87), 95)
-    val threeStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 4, 91), 96)
+    val twoStarTarget: Int get() = (targetCorrect * 1.14).roundToInt().coerceAtLeast(targetCorrect + 1)
+    val threeStarTarget: Int get() = (targetCorrect * 1.28).roundToInt().coerceAtLeast(twoStarTarget + 1)
+    val twoStarAccuracy: Int get() = (targetAccuracy + 4).coerceIn(82, 94)
+    val threeStarAccuracy: Int get() = (targetAccuracy + 8).coerceIn(88, 96)
 
     fun withAdaptiveAssist(enabled: Boolean): QuestNode {
         if (!enabled || !assistEligible) return this
-        val reduction = maxOf(2, (targetCorrect * 0.15).roundToInt())
-        val easedCorrect = (targetCorrect - reduction).coerceAtLeast(8)
-        val easedAcc = (targetAccuracy - 3).coerceAtLeast(80)
-        val easedCombo = if (targetCombo > 0) (targetCombo - 2).coerceAtLeast(5) else 0
+        val easedDifficulty = when (difficulty) {
+            Difficulty.EXPERT -> Difficulty.HARD
+            Difficulty.HARD -> Difficulty.MEDIUM
+            Difficulty.MEDIUM -> Difficulty.EASY
+            Difficulty.EASY -> Difficulty.EASY
+        }
+        val reduction = maxOf(2, (targetCorrect * 0.18).roundToInt())
+        val easedCorrect = (targetCorrect - reduction).coerceAtLeast(6)
+        val easedAcc = (targetAccuracy - 4).coerceAtLeast(72)
+        val easedCombo = if (targetCombo > 0) (targetCombo - 2).coerceAtLeast(4) else 0
         return copy(
+            difficulty = easedDifficulty,
             targetCorrect = easedCorrect,
             targetAccuracy = easedAcc,
             targetCombo = easedCombo,

@@ -152,15 +152,19 @@ fun TrueFalseBlitzScreen(
         }
         val tier = (1 + solved / 8).coerceAtMost(4)
         // Exclude OperationType.MISSING so we never render "a + ? = c" above "= shownResult"
-        val cleanOps = listOf(
-            OperationType.ADD,
-            OperationType.SUB,
-            OperationType.MUL,
-            OperationType.DIV,
-            OperationType.SQUARES,
-            OperationType.PERCENT,
-            OperationType.CHAINS
-        )
+        val cleanOps = if (difficulty == Difficulty.EASY && tier <= 2) {
+            listOf(OperationType.ADD, OperationType.SUB, OperationType.MUL, OperationType.DIV)
+        } else {
+            listOf(
+                OperationType.ADD,
+                OperationType.SUB,
+                OperationType.MUL,
+                OperationType.DIV,
+                OperationType.SQUARES,
+                OperationType.PERCENT,
+                OperationType.CHAINS
+            )
+        }
         val lastOp = recentOps.lastOrNull()
         val prevOp = if (recentOps.size >= 2) recentOps[recentOps.size - 2] else null
         val thirdOp = if (recentOps.size >= 3) recentOps[recentOps.size - 3] else null
@@ -618,13 +622,13 @@ fun TargetMatrixScreen(
         for (attempt in 0 until 40) {
             val rawPair = if (isMul) {
                 when (difficulty) {
-                    Difficulty.EASY -> rng.nextInt(3, 10 + ramp) to rng.nextInt(3, 10 + ramp)
+                    Difficulty.EASY -> rng.nextInt(2, 7 + ramp) to rng.nextInt(2, 7 + ramp)
                     Difficulty.MEDIUM -> rng.nextInt(4 + ramp, 14 + ramp * 2) to rng.nextInt(3, 12 + ramp)
                     else -> rng.nextInt(6 + ramp, 19 + ramp * 2) to rng.nextInt(4, 15 + ramp)
                 }
             } else {
                 when (difficulty) {
-                    Difficulty.EASY -> rng.nextInt(6 + ramp * 2, 26 + ramp * 5) to rng.nextInt(5 + ramp, 25 + ramp * 4)
+                    Difficulty.EASY -> rng.nextInt(2 + ramp * 2, 14 + ramp * 4) to rng.nextInt(2 + ramp, 13 + ramp * 3)
                     Difficulty.MEDIUM -> rng.nextInt(14 + ramp * 4, 58 + ramp * 8) to rng.nextInt(12 + ramp * 3, 48 + ramp * 7)
                     else -> rng.nextInt(28 + ramp * 6, 96 + ramp * 12) to rng.nextInt(25 + ramp * 5, 88 + ramp * 10)
                 }
@@ -1026,12 +1030,12 @@ fun OperatorRushScreen(
             val (a, b, res) = when (op) {
                 OperationType.ADD -> {
                     val x = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(4 + ramp * 2, 26 + ramp * 6)
+                        Difficulty.EASY -> rng.nextInt(2 + ramp * 2, 14 + ramp * 5)
                         Difficulty.MEDIUM -> rng.nextInt(14 + ramp * 4, 66 + ramp * 10)
                         else -> rng.nextInt(25 + ramp * 6, 98 + ramp * 14)
                     }
                     val y = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(3 + ramp, 22 + ramp * 5)
+                        Difficulty.EASY -> rng.nextInt(2 + ramp, 13 + ramp * 4)
                         Difficulty.MEDIUM -> rng.nextInt(11 + ramp * 3, 56 + ramp * 8)
                         else -> rng.nextInt(18 + ramp * 5, 86 + ramp * 12)
                     }
@@ -1039,21 +1043,21 @@ fun OperatorRushScreen(
                 }
                 OperationType.SUB -> {
                     val x = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(12 + ramp * 3, 36 + ramp * 7)
+                        Difficulty.EASY -> rng.nextInt(7 + ramp * 3, 21 + ramp * 6)
                         Difficulty.MEDIUM -> rng.nextInt(25 + ramp * 5, 86 + ramp * 12)
                         else -> rng.nextInt(45 + ramp * 8, 134 + ramp * 16)
                     }
-                    val y = rng.nextInt(3, (x - 2).coerceAtLeast(4))
+                    val y = rng.nextInt(2, (x - 2).coerceAtLeast(3))
                     Triple(x, y, x - y)
                 }
                 OperationType.MUL -> {
                     val x = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(3, 11 + ramp)
+                        Difficulty.EASY -> rng.nextInt(2, 8 + ramp)
                         Difficulty.MEDIUM -> rng.nextInt(5 + ramp / 2, 16 + ramp * 2)
                         else -> rng.nextInt(7 + ramp, 24 + ramp * 2)
                     }
                     val y = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(3, 10 + ramp)
+                        Difficulty.EASY -> rng.nextInt(2, 8 + ramp)
                         Difficulty.MEDIUM -> rng.nextInt(3, 12 + ramp)
                         else -> rng.nextInt(4, 15 + ramp)
                     }
@@ -1061,12 +1065,12 @@ fun OperatorRushScreen(
                 }
                 else -> {
                     val divisor = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(2, 10 + ramp)
+                        Difficulty.EASY -> rng.nextInt(2, 8 + ramp)
                         Difficulty.MEDIUM -> rng.nextInt(3, 13 + ramp)
                         else -> rng.nextInt(4, 16 + ramp)
                     }
                     val quotient = when (difficulty) {
-                        Difficulty.EASY -> rng.nextInt(3, 12 + ramp)
+                        Difficulty.EASY -> rng.nextInt(2, 9 + ramp)
                         Difficulty.MEDIUM -> rng.nextInt(4, 17 + ramp * 2)
                         else -> rng.nextInt(6, 23 + ramp * 2)
                     }

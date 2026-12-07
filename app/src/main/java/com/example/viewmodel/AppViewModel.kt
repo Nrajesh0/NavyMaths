@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class QuickDrillConfig(
-    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val difficulty: Difficulty = Difficulty.EASY,
     val durationSeconds: Int = 120,
     val operation: OperationType = OperationType.MIXED
 )

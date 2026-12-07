@@ -113,9 +113,9 @@ private data class CalibrationPrompt(
 )
 
 private val calibrationPrompts = listOf(
-    CalibrationPrompt("14 + 19", 33, "Add 20, subtract 1 -> 33"),
-    CalibrationPrompt("8 × 7", 56, "56 = 7 × 8 (5, 6, 7, 8!)"),
-    CalibrationPrompt("25% of 48", 12, "25% is simply ÷ 4 -> 48 ÷ 4 = 12")
+    CalibrationPrompt("8 + 7", 15, "Make a 10: 8 + 2 = 10, plus 5 -> 15"),
+    CalibrationPrompt("6 × 7", 42, "Anchor fact: 6 × 7 = 42"),
+    CalibrationPrompt("50% of 36", 18, "50% is simply half -> 36 ÷ 2 = 18")
 )
 
 private data class ReminderTimePreset(
@@ -238,8 +238,8 @@ fun OnboardingTourScreen(
     val recommendedDifficulty = remember(calCorrect, calTotalMs, calDone) {
         val avgMs = if (calCorrect > 0) calTotalMs / calCorrect else 5000L
         when {
-            calCorrect == 3 && avgMs < 2600L -> Difficulty.HARD
-            calCorrect >= 2 -> Difficulty.MEDIUM
+            calCorrect == 3 && avgMs < 2200L -> Difficulty.HARD
+            calCorrect == 3 && avgMs < 4000L -> Difficulty.MEDIUM
             else -> Difficulty.EASY
         }
     }

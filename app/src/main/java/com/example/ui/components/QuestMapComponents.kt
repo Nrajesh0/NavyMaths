@@ -1547,7 +1547,7 @@ fun QuestStageBriefingSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "Adaptive Assist Active · Targets & pace eased after 3 tries",
+                                text = "Adaptive Assist Active · Easier numbers & targets after 3 tries",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.skyDeep
                             )

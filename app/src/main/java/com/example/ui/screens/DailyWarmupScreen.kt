@@ -154,12 +154,12 @@ fun DailyWarmupScreen(
                         mistakeExpr = m.expression
                     )
                 } else {
-                    val q = generator.nextQuestion(Difficulty.MEDIUM, OperationType.MUL, 1, false)
+                    val q = generator.nextQuestion(Difficulty.EASY, OperationType.MUL, 1, false)
                     WarmupPrompt(q.expression, q.correctAnswer)
                 }
             }
             WarmupStage.SPRINT -> {
-                val q = generator.nextQuestion(Difficulty.MEDIUM, OperationType.MIXED, 2, false)
+                val q = generator.nextQuestion(Difficulty.EASY, OperationType.MIXED, 2, false)
                 WarmupPrompt(q.expression, q.correctAnswer)
             }
         }

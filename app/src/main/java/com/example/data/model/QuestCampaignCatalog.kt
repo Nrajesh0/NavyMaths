@@ -4,12 +4,13 @@ package com.example.data.model
  * 20-Chapter, 170-Stage (510★) Beginner -> Pro Competitive Speed-Math Campaign.
  *
  * Designed around how competitive exam & quant toppers actually build speed:
- * 1. Muscle-memory recall sheets for the core tables worth memorizing
+ * 1. Small, welcoming beginner stages in Chapters 1–2 so new users build instant confidence.
+ * 2. Muscle-memory recall sheets for the core tables worth memorizing
  *    (tables, 11²–30² & 50² club, cubes 1³–20³, fraction↔% equivalents).
- * 2. Only the ~15 genuinely fast real-world shortcuts that work in <2 seconds
+ * 3. Only the ~15 genuinely fast real-world shortcuts that work in <2 seconds
  *    under exam pressure (no convoluted formulas or invented tricks).
- * 3. Pure timed speed, accuracy, streak, and endurance drills across the rest
- *    so retrieval becomes automatic reflex.
+ * 4. Balanced question counts & accuracy targets across all 170 stages, plus automatic
+ *    3-try adaptive hardness reduction on every non-Tables/Squares/Cubes stage.
  *
  * Update-safety guarantees:
  * - Chapters 1 & 2 keep their exact 4-stage IDs (q_1_1..q_2_4) and chests (chest_c1..chest_c2).
@@ -29,6 +30,23 @@ object QuestCampaignCatalog {
     private const val ARC_3 = "Arc III · Speed & Accuracy"
     private const val ARC_4 = "Arc IV · Exam Pace"
     private const val ARC_5 = "Arc V · Pro Gauntlet"
+
+    /**
+     * Pure memory-recall stages (Tables, Squares, and Cubes/Roots) keep fixed hardness so users
+     * memorize the exact fact bank; every other quest decreases hardness after 3 failed tries.
+     */
+    private fun isTablesSquaresOrCubesStage(
+        operation: OperationType,
+        ruleType: QuestRuleType,
+        tableRange: IntRange?,
+        squareRange: IntRange?,
+        cubeRange: IntRange?
+    ): Boolean = tableRange != null ||
+        squareRange != null ||
+        cubeRange != null ||
+        operation == OperationType.SQUARES ||
+        operation == OperationType.ROOTS_CUBES ||
+        ruleType == QuestRuleType.SQUARES
 
     private data class StageSpec(
         val title: String,
@@ -51,8 +69,7 @@ object QuestCampaignCatalog {
         val tableRange: IntRange? = null,
         val cubeRange: IntRange? = null,
         val squareRange: IntRange? = null,
-        val drillFocus: QuestDrillFocus? = null,
-        val assistEligible: Boolean = false
+        val drillFocus: QuestDrillFocus? = null
     )
 
     private fun ch(
@@ -88,7 +105,13 @@ object QuestCampaignCatalog {
             cubeRange = s.cubeRange,
             squareRange = s.squareRange,
             drillFocus = s.drillFocus,
-            assistEligible = s.assistEligible
+            assistEligible = !isTablesSquaresOrCubesStage(
+                operation = s.operation,
+                ruleType = s.ruleType,
+                tableRange = s.tableRange,
+                squareRange = s.squareRange,
+                cubeRange = s.cubeRange
+            )
         )
     }
 
@@ -113,98 +136,107 @@ object QuestCampaignCatalog {
 
     val nodes: List<QuestNode> = buildList {
         // ==================================================================
-        // ARC I · CORE REFLEXES (Chapters 1–4 · Easy -> Medium)
+        // ARC I · CORE REFLEXES (Chapters 1–4 · Small Easy -> Medium)
         // ==================================================================
 
-        // Chapter 1: Spark Valley (4 Stages · Preserved)
+        // Chapter 1: Spark Valley (4 Stages · Preserved IDs · Cozy small-number start)
         addAll(
             listOf(
                 QuestNode(
                     id = "q_1_1", chapter = 1, chapterName = "Spark Valley", stageNumber = 1,
-                    title = "First Ignition", subtitle = "Warm up with clean addition",
+                    title = "First Ignition", subtitle = "Warm up with small, clean sums",
                     ruleType = QuestRuleType.SPEED, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 12, targetAccuracy = 80,
+                    durationSeconds = 60, targetCorrect = 8, targetAccuracy = 75,
                     operation = OperationType.ADD, rewardCoins = 55, rewardXp = 85,
                     arcName = ARC_1, conceptTag = "Add Left-to-Right",
                     tipKind = QuestTipKind.SHORTCUT,
-                    learningTip = "Add the tens first, then the ones — don't carry right-to-left in your head.",
-                    exampleWalkthrough = "47 + 38  →  77 + 8 = 85"
+                    learningTip = "Add tens first, then ones — or make a clean 10 with small numbers.",
+                    exampleWalkthrough = "14 + 9  →  14 + 10 − 1 = 23  ·  8 + 7 → 10 + 5 = 15",
+                    assistEligible = true
                 ),
                 QuestNode(
                     id = "q_1_2", chapter = 1, chapterName = "Spark Valley", stageNumber = 2,
-                    title = "Clean Subtracts", subtitle = "Fast subtraction without borrowing",
+                    title = "Clean Subtracts", subtitle = "Quick small-number subtraction",
                     ruleType = QuestRuleType.SPEED, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 13, targetAccuracy = 82,
+                    durationSeconds = 60, targetCorrect = 9, targetAccuracy = 75,
                     operation = OperationType.SUB, rewardCoins = 65, rewardXp = 95,
                     arcName = ARC_1, conceptTag = "Count Up",
                     tipKind = QuestTipKind.SHORTCUT,
-                    learningTip = "Count up from the smaller number to the next ten, then up to the target.",
-                    exampleWalkthrough = "83 − 47  →  47→50 (+3) + 33 = 36"
+                    learningTip = "Count up from the smaller number to 10, then up to the target.",
+                    exampleWalkthrough = "17 − 8  →  8→10 (+2) + 7 = 9",
+                    assistEligible = true
                 ),
                 QuestNode(
                     id = "q_1_3", chapter = 1, chapterName = "Spark Valley", stageNumber = 3,
-                    title = "Sniper Trial", subtitle = "90%+ accuracy on mixed +/−",
+                    title = "Sniper Trial", subtitle = "85%+ accuracy on mixed +/−",
                     ruleType = QuestRuleType.PRECISION, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 14, targetAccuracy = 90,
+                    durationSeconds = 60, targetCorrect = 10, targetAccuracy = 85,
                     operation = OperationType.MIXED, rewardCoins = 80, rewardXp = 115,
-                    arcName = ARC_1, conceptTag = "Accuracy 90%"
+                    arcName = ARC_1, conceptTag = "Accuracy 85%",
+                    drillFocus = QuestDrillFocus.ADD_SUB_ONLY,
+                    assistEligible = true
                 ),
                 QuestNode(
                     id = "q_1_4", chapter = 1, chapterName = "Spark Valley", stageNumber = 4,
-                    title = "Valley Guardian", subtitle = "Chapter Boss · 18 solves in 75s",
+                    title = "Valley Guardian", subtitle = "Chapter Boss · 13 solves in 75s",
                     ruleType = QuestRuleType.BOSS, difficulty = Difficulty.EASY,
-                    durationSeconds = 75, targetCorrect = 18, targetAccuracy = 85,
+                    durationSeconds = 75, targetCorrect = 13, targetAccuracy = 80,
                     operation = OperationType.MIXED, isBoss = true, rewardCoins = 140, rewardXp = 190,
-                    arcName = ARC_1, conceptTag = "Chapter Boss"
+                    arcName = ARC_1, conceptTag = "Chapter Boss",
+                    assistEligible = true
                 )
             )
         )
 
-        // Chapter 2: Cloud Foundry (4 Stages · Preserved)
+        // Chapter 2: Cloud Foundry (4 Stages · Preserved IDs)
         addAll(
             listOf(
                 QuestNode(
                     id = "q_2_1", chapter = 2, chapterName = "Cloud Foundry", stageNumber = 5,
                     title = "Table 9", subtitle = "Memorize the full 9 times table",
                     ruleType = QuestRuleType.SPEED, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 15, targetAccuracy = 85,
+                    durationSeconds = 60, targetCorrect = 10, targetAccuracy = 80,
                     operation = OperationType.MUL, rewardCoins = 95, rewardXp = 135,
                     arcName = ARC_1, conceptTag = "Table 9",
                     tipKind = QuestTipKind.RECALL,
                     learningTip = "Glance over all 8 facts — answer on sight without counting:",
                     exampleWalkthrough = "9×2=18 · 9×3=27 · 9×4=36 · 9×5=45 · 9×6=54 · 9×7=63 · 9×8=72 · 9×9=81",
-                    tableRange = 9..9
+                    tableRange = 9..9,
+                    assistEligible = false
                 ),
                 QuestNode(
                     id = "q_2_2", chapter = 2, chapterName = "Cloud Foundry", stageNumber = 6,
-                    title = "Fever Ignition", subtitle = "Hit a 6× streak on division",
+                    title = "Fever Ignition", subtitle = "Hit a 5× streak on division",
                     ruleType = QuestRuleType.COMBO, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 13, targetAccuracy = 84, targetCombo = 6,
+                    durationSeconds = 60, targetCorrect = 10, targetAccuracy = 78, targetCombo = 5,
                     operation = OperationType.DIV, rewardCoins = 110, rewardXp = 155,
                     arcName = ARC_1, conceptTag = "Reverse Tables",
                     tipKind = QuestTipKind.SHORTCUT,
                     learningTip = "Don't divide from scratch — recall the multiplication triplet directly.",
-                    exampleWalkthrough = "72 ÷ 6 → think 6 × ? = 72 → 12"
+                    exampleWalkthrough = "42 ÷ 6 → think 6 × ? = 42 → 7",
+                    assistEligible = true
                 ),
                 QuestNode(
                     id = "q_2_3", chapter = 2, chapterName = "Cloud Foundry", stageNumber = 7,
                     title = "Square Sparks", subtitle = "Pure recall on 11² through 15²",
                     ruleType = QuestRuleType.SQUARES, difficulty = Difficulty.EASY,
-                    durationSeconds = 60, targetCorrect = 14, targetAccuracy = 85,
+                    durationSeconds = 60, targetCorrect = 10, targetAccuracy = 80,
                     operation = OperationType.SQUARES, rewardCoins = 125, rewardXp = 175,
                     arcName = ARC_1, conceptTag = "Squares 11–15",
                     tipKind = QuestTipKind.RECALL,
                     learningTip = "Memorize these 5 until you answer on sight — no multiplying:",
                     exampleWalkthrough = "11²=121 · 12²=144 · 13²=169 · 14²=196 · 15²=225",
-                    squareRange = 11..15
+                    squareRange = 11..15,
+                    assistEligible = false
                 ),
                 QuestNode(
                     id = "q_2_4", chapter = 2, chapterName = "Cloud Foundry", stageNumber = 8,
                     title = "Foundry Overlord", subtitle = "Chapter Boss · Medium Mix",
                     ruleType = QuestRuleType.BOSS, difficulty = Difficulty.MEDIUM,
-                    durationSeconds = 90, targetCorrect = 22, targetAccuracy = 86,
+                    durationSeconds = 90, targetCorrect = 16, targetAccuracy = 80,
                     operation = OperationType.MIXED, isBoss = true, rewardCoins = 210, rewardXp = 290,
-                    arcName = ARC_1, conceptTag = "Chapter Boss", assistEligible = true
+                    arcName = ARC_1, conceptTag = "Chapter Boss",
+                    assistEligible = true
                 )
             )
         )
@@ -215,15 +247,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 3, chapterName = "Cobalt Forge", arcName = ARC_1, startStageNumber = 9,
                 specs = listOf(
-                    StageSpec("Two-Digit Warmup", "Build steady addition rhythm", QuestRuleType.SPEED, Difficulty.EASY, 60, 15, 84, OperationType.ADD, 100, 140, "Speed Drill", idOverride = "q_3_1"),
-                    StageSpec("Near-Ten Subtract", "Subtract 9, 19, 29 in one step", QuestRuleType.SPEED, Difficulty.EASY, 60, 15, 84, OperationType.SUB, 105, 150, "Round & Adjust", tipKind = QuestTipKind.SHORTCUT, tip = "When subtracting a number ending in 8 or 9, subtract the next ten and add back 1 or 2.", example = "74 − 29  →  74 − 30 + 1 = 45", idOverride = "q_3_2", drillFocus = QuestDrillFocus.NEAR_TEN_SUB),
-                    StageSpec("Table 12", "Memorize the full 12 times table", QuestRuleType.SPEED, Difficulty.EASY, 60, 15, 85, OperationType.MUL, 115, 160, "Table 12", tipKind = QuestTipKind.RECALL, tip = "Study all 8 facts before starting — aim for instant recall:", example = "12×2=24 · 12×3=36 · 12×4=48 · 12×5=60 · 12×6=72 · 12×7=84 · 12×8=96 · 12×9=108", idOverride = "q_3_3", tableRange = 12..12),
-                    StageSpec("Streak Builder 7×", "7 clean answers in a row", QuestRuleType.COMBO, Difficulty.EASY, 75, 16, 85, OperationType.SUB, 125, 175, "7× Streak", targetCombo = 7, idOverride = "q_3_4"),
-                    StageSpec("Forge Gatekeeper", "Mid-Boss · Fast +/− Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 75, 18, 86, OperationType.MIXED, 165, 230, "Mid-Boss", isBoss = true, idOverride = "q_3_5"),
-                    StageSpec("Medium Sums", "Step up to Medium addition", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 18, 85, OperationType.ADD, 130, 185, "Speed Drill", idOverride = "q_3_6"),
-                    StageSpec("Table 13", "Memorize the full 13 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 15, 85, OperationType.MUL, 135, 190, "Table 13", tipKind = QuestTipKind.RECALL, tip = "Lock in all 8 facts for Table 13 — no calculating on the spot:", example = "13×2=26 · 13×3=39 · 13×4=52 · 13×5=65 · 13×6=78 · 13×7=91 · 13×8=104 · 13×9=117", idOverride = "q_3_7", tableRange = 13..13),
-                    StageSpec("Clean Carry 90%", "90%+ accuracy on Medium +", QuestRuleType.PRECISION, Difficulty.MEDIUM, 75, 18, 90, OperationType.ADD, 145, 205, "Accuracy 90%", idOverride = "q_3_8"),
-                    StageSpec("Cobalt Smith", "Chapter Boss · 90s +/− Flow", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 22, 87, OperationType.MIXED, 230, 320, "Chapter Boss", isBoss = true, idOverride = "q_3_9")
+                    StageSpec("Two-Digit Warmup", "Build steady addition rhythm", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 78, OperationType.ADD, 100, 140, "Speed Drill", idOverride = "q_3_1"),
+                    StageSpec("Near-Ten Subtract", "Subtract 9, 19, 29 in one step", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 78, OperationType.SUB, 105, 150, "Round & Adjust", tipKind = QuestTipKind.SHORTCUT, tip = "When subtracting a number ending in 8 or 9, subtract the next ten and add back 1 or 2.", example = "44 − 19  →  44 − 20 + 1 = 25", idOverride = "q_3_2", drillFocus = QuestDrillFocus.NEAR_TEN_SUB),
+                    StageSpec("Table 12", "Memorize the full 12 times table", QuestRuleType.SPEED, Difficulty.EASY, 60, 11, 80, OperationType.MUL, 115, 160, "Table 12", tipKind = QuestTipKind.RECALL, tip = "Study all 8 facts before starting — aim for instant recall:", example = "12×2=24 · 12×3=36 · 12×4=48 · 12×5=60 · 12×6=72 · 12×7=84 · 12×8=96 · 12×9=108", idOverride = "q_3_3", tableRange = 12..12),
+                    StageSpec("Streak Builder 5×", "5 clean answers in a row", QuestRuleType.COMBO, Difficulty.EASY, 75, 12, 80, OperationType.SUB, 125, 175, "5× Streak", targetCombo = 5, idOverride = "q_3_4"),
+                    StageSpec("Forge Gatekeeper", "Mid-Boss · Fast +/− Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 75, 13, 80, OperationType.MIXED, 165, 230, "Mid-Boss", isBoss = true, idOverride = "q_3_5"),
+                    StageSpec("Medium Sums", "Step up to Medium addition", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 13, 80, OperationType.ADD, 130, 185, "Speed Drill", idOverride = "q_3_6"),
+                    StageSpec("Table 13", "Memorize the full 13 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 135, 190, "Table 13", tipKind = QuestTipKind.RECALL, tip = "Lock in all 8 facts for Table 13 — no calculating on the spot:", example = "13×2=26 · 13×3=39 · 13×4=52 · 13×5=65 · 13×6=78 · 13×7=91 · 13×8=104 · 13×9=117", idOverride = "q_3_7", tableRange = 13..13),
+                    StageSpec("Clean Carry 86%", "86%+ accuracy on Medium +", QuestRuleType.PRECISION, Difficulty.MEDIUM, 75, 13, 86, OperationType.ADD, 145, 205, "Accuracy 86%", idOverride = "q_3_8"),
+                    StageSpec("Cobalt Smith", "Chapter Boss · 90s +/− Flow", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 17, 82, OperationType.MIXED, 230, 320, "Chapter Boss", isBoss = true, idOverride = "q_3_9")
                 )
             )
         )
@@ -234,15 +266,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 4, chapterName = "Jade Basin", arcName = ARC_1, startStageNumber = 18,
                 specs = listOf(
-                    StageSpec("Core % Fractions", "Recognize 50%, 25%, 20%, 10%", QuestRuleType.SPEED, Difficulty.EASY, 60, 12, 82, OperationType.PERCENT, 115, 160, "Core Fractions", tipKind = QuestTipKind.RECALL, tip = "Never multiply out basic percentages — divide directly:", example = "50% = ÷2 · 25% = ÷4 · 20% = ÷5 · 10% = ÷10", idOverride = "q_4_1", drillFocus = QuestDrillFocus.PERCENT_CORE),
-                    StageSpec("10% & 5% Split", "Build 15%, 30%, 35% fast", QuestRuleType.SPEED, Difficulty.EASY, 60, 13, 84, OperationType.PERCENT, 125, 175, "10% + 5% Split", tipKind = QuestTipKind.SHORTCUT, tip = "Find 10% by dropping a zero, then take half of that for 5%.", example = "15% of 80  →  10% (8) + 5% (4) = 12", idOverride = "q_4_2", drillFocus = QuestDrillFocus.PERCENT_TEN_FIVE),
-                    StageSpec("Table 14", "Memorize the full 14 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 15, 85, OperationType.MUL, 135, 190, "Table 14", tipKind = QuestTipKind.RECALL, tip = "Scan all 8 facts — drill Table 14 until it's automatic:", example = "14×2=28 · 14×3=42 · 14×4=56 · 14×5=70 · 14×6=84 · 14×7=98 · 14×8=112 · 14×9=126", idOverride = "q_4_3", tableRange = 14..14),
-                    StageSpec("Percent Streak 7×", "7 consecutive clean % solves", QuestRuleType.COMBO, Difficulty.EASY, 75, 15, 85, OperationType.PERCENT, 145, 205, "7× Streak", targetCombo = 7, idOverride = "q_4_4"),
-                    StageSpec("Jade Keeper", "Mid-Boss · Mixed & %", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 20, 86, OperationType.PERCENT, 190, 265, "Mid-Boss", isBoss = true, idOverride = "q_4_5"),
-                    StageSpec("Tables 9–14 Mix", "Mix & match tables 9 through 14", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 17, 86, OperationType.MUL, 150, 210, "Tables 9–14 Mix", idOverride = "q_4_6", tableRange = 9..14),
-                    StageSpec("Quarter & Fifths", "Lock in 75%, 40%, 60%, 80%", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 16, 86, OperationType.PERCENT, 155, 220, "Fraction Multiples", tipKind = QuestTipKind.RECALL, tip = "Use simple fraction multiples instead of long multiplication:", example = "75% = ¾ · 40% = ⅖ · 60% = ⅗ · 80% = ⅘", idOverride = "q_4_7", drillFocus = QuestDrillFocus.PERCENT_QUARTERS),
-                    StageSpec("Table 15", "Memorize the full 15 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 15, 86, OperationType.MUL, 165, 235, "Table 15", tipKind = QuestTipKind.RECALL, tip = "Lock in Table 15 — it speeds up percentages and time math too:", example = "15×2=30 · 15×3=45 · 15×4=60 · 15×5=75 · 15×6=90 · 15×7=105 · 15×8=120 · 15×9=135", idOverride = "q_4_8", tableRange = 15..15),
-                    StageSpec("Jade Sovereign", "Chapter Boss · Arc I Finale", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 23, 87, OperationType.MIXED, 250, 355, "Chapter Boss", isBoss = true, idOverride = "q_4_9", assistEligible = true)
+                    StageSpec("Core % Fractions", "Recognize 50%, 25%, 20%, 10%", QuestRuleType.SPEED, Difficulty.EASY, 60, 9, 78, OperationType.PERCENT, 115, 160, "Core Fractions", tipKind = QuestTipKind.RECALL, tip = "Never multiply out basic percentages — divide directly:", example = "50% = ÷2 · 25% = ÷4 · 20% = ÷5 · 10% = ÷10", idOverride = "q_4_1", drillFocus = QuestDrillFocus.PERCENT_CORE),
+                    StageSpec("10% & 5% Split", "Build 15%, 30%, 35% fast", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 80, OperationType.PERCENT, 125, 175, "10% + 5% Split", tipKind = QuestTipKind.SHORTCUT, tip = "Find 10% by dropping a zero, then take half of that for 5%.", example = "15% of 80  →  10% (8) + 5% (4) = 12", idOverride = "q_4_2", drillFocus = QuestDrillFocus.PERCENT_TEN_FIVE),
+                    StageSpec("Table 14", "Memorize the full 14 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 135, 190, "Table 14", tipKind = QuestTipKind.RECALL, tip = "Scan all 8 facts — drill Table 14 until it's automatic:", example = "14×2=28 · 14×3=42 · 14×4=56 · 14×5=70 · 14×6=84 · 14×7=98 · 14×8=112 · 14×9=126", idOverride = "q_4_3", tableRange = 14..14),
+                    StageSpec("Percent Streak 6×", "6 consecutive clean % solves", QuestRuleType.COMBO, Difficulty.EASY, 75, 12, 80, OperationType.PERCENT, 145, 205, "6× Streak", targetCombo = 6, idOverride = "q_4_4"),
+                    StageSpec("Jade Keeper", "Mid-Boss · Mixed & %", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 15, 82, OperationType.PERCENT, 190, 265, "Mid-Boss", isBoss = true, idOverride = "q_4_5"),
+                    StageSpec("Tables 9–14 Mix", "Mix & match tables 9 through 14", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 13, 82, OperationType.MUL, 150, 210, "Tables 9–14 Mix", idOverride = "q_4_6", tableRange = 9..14),
+                    StageSpec("Quarter & Fifths", "Lock in 75%, 40%, 60%, 80%", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 12, 82, OperationType.PERCENT, 155, 220, "Fraction Multiples", tipKind = QuestTipKind.RECALL, tip = "Use simple fraction multiples instead of long multiplication:", example = "75% = ¾ · 40% = ⅖ · 60% = ⅗ · 80% = ⅘", idOverride = "q_4_7", drillFocus = QuestDrillFocus.PERCENT_QUARTERS),
+                    StageSpec("Table 15", "Memorize the full 15 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 82, OperationType.MUL, 165, 235, "Table 15", tipKind = QuestTipKind.RECALL, tip = "Lock in Table 15 — it speeds up percentages and time math too:", example = "15×2=30 · 15×3=45 · 15×4=60 · 15×5=75 · 15×6=90 · 15×7=105 · 15×8=120 · 15×9=135", idOverride = "q_4_8", tableRange = 15..15),
+                    StageSpec("Jade Sovereign", "Chapter Boss · Arc I Finale", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 18, 82, OperationType.MIXED, 250, 355, "Chapter Boss", isBoss = true, idOverride = "q_4_9")
                 )
             )
         )
@@ -256,15 +288,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 5, chapterName = "Amber Canyon", arcName = ARC_2, startStageNumber = 27,
                 specs = listOf(
-                    StageSpec("Table 16", "Memorize the full 16 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 15, 85, OperationType.MUL, 140, 200, "Table 16", tipKind = QuestTipKind.RECALL, tip = "Study all 8 facts for Table 16 — answer on sight:", example = "16×2=32 · 16×3=48 · 16×4=64 · 16×5=80 · 16×6=96 · 16×7=112 · 16×8=128 · 16×9=144", tableRange = 16..16),
-                    StageSpec("Tables 9–15 Mix", "Mix & match tables 9 through 15", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 18, 86, OperationType.MUL, 145, 205, "Tables 9–15 Mix", tableRange = 9..15),
-                    StageSpec("Division Breather", "Flip your tables into quick ÷", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 16, 86, OperationType.DIV, 155, 220, "Reverse Tables"),
-                    StageSpec("Table 17", "Memorize the full 17 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 14, 85, OperationType.MUL, 160, 225, "Table 17", tipKind = QuestTipKind.RECALL, tip = "Most students calculate 17× on the spot — memorize all 8 instead:", example = "17×2=34 · 17×3=51 · 17×4=68 · 17×5=85 · 17×6=102 · 17×7=119 · 17×8=136 · 17×9=153", tableRange = 17..17),
-                    StageSpec("Canyon Crusher", "Mid-Boss · Tables 12–17 Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 22, 86, OperationType.MUL, 210, 295, "Tables 12–17 Boss", isBoss = true, tableRange = 12..17),
-                    StageSpec("Table 18", "Memorize the full 18 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 14, 85, OperationType.MUL, 165, 235, "Table 18", tipKind = QuestTipKind.RECALL, tip = "Glance over all 8 facts for Table 18 before starting:", example = "18×2=36 · 18×3=54 · 18×4=72 · 18×5=90 · 18×6=108 · 18×7=126 · 18×8=144 · 18×9=162", tableRange = 18..18),
-                    StageSpec("Canyon Mix Breather", "Quick mixed mental reset", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 18, 86, OperationType.MIXED, 175, 245, "Mixed Breather"),
-                    StageSpec("Table 19", "Memorize the full 19 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 14, 85, OperationType.MUL, 185, 260, "Table 19", tipKind = QuestTipKind.RECALL, tip = "Use 20×n − n at first until all 8 facts become instant recall:", example = "19×2=38 · 19×3=57 · 19×4=76 · 19×5=95 · 19×6=114 · 19×7=133 · 19×8=152 · 19×9=171", tableRange = 19..19),
-                    StageSpec("Amber Titan", "Chapter Boss · Full Tables 9–20", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 23, 87, OperationType.MUL, 275, 385, "Tables 9–20 Boss", isBoss = true, tableRange = 9..20, assistEligible = true)
+                    StageSpec("Table 16", "Memorize the full 16 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 140, 200, "Table 16", tipKind = QuestTipKind.RECALL, tip = "Study all 8 facts for Table 16 — answer on sight:", example = "16×2=32 · 16×3=48 · 16×4=64 · 16×5=80 · 16×6=96 · 16×7=112 · 16×8=128 · 16×9=144", tableRange = 16..16),
+                    StageSpec("Tables 9–15 Mix", "Mix & match tables 9 through 15", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 14, 82, OperationType.MUL, 145, 205, "Tables 9–15 Mix", tableRange = 9..15),
+                    StageSpec("Division Breather", "Flip your tables into quick ÷", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 13, 82, OperationType.DIV, 155, 220, "Reverse Tables"),
+                    StageSpec("Table 17", "Memorize the full 17 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 160, 225, "Table 17", tipKind = QuestTipKind.RECALL, tip = "Most students calculate 17× on the spot — memorize all 8 instead:", example = "17×2=34 · 17×3=51 · 17×4=68 · 17×5=85 · 17×6=102 · 17×7=119 · 17×8=136 · 17×9=153", tableRange = 17..17),
+                    StageSpec("Canyon Crusher", "Mid-Boss · Tables 12–17 Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 17, 82, OperationType.MUL, 210, 295, "Tables 12–17 Boss", isBoss = true, tableRange = 12..17),
+                    StageSpec("Table 18", "Memorize the full 18 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 165, 235, "Table 18", tipKind = QuestTipKind.RECALL, tip = "Glance over all 8 facts for Table 18 before starting:", example = "18×2=36 · 18×3=54 · 18×4=72 · 18×5=90 · 18×6=108 · 18×7=126 · 18×8=144 · 18×9=162", tableRange = 18..18),
+                    StageSpec("Canyon Mix Breather", "Quick mixed mental reset", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 14, 82, OperationType.MIXED, 175, 245, "Mixed Breather"),
+                    StageSpec("Table 19", "Memorize the full 19 times table", QuestRuleType.SPEED, Difficulty.MEDIUM, 60, 11, 80, OperationType.MUL, 185, 260, "Table 19", tipKind = QuestTipKind.RECALL, tip = "Use 20×n − n at first until all 8 facts become instant recall:", example = "19×2=38 · 19×3=57 · 19×4=76 · 19×5=95 · 19×6=114 · 19×7=133 · 19×8=152 · 19×9=171", tableRange = 19..19),
+                    StageSpec("Amber Titan", "Chapter Boss · Full Tables 9–20", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 18, 83, OperationType.MUL, 275, 385, "Tables 9–20 Boss", isBoss = true, tableRange = 9..20)
                 )
             )
         )
@@ -274,15 +306,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 6, chapterName = "Crimson Ridge", arcName = ARC_2, startStageNumber = 36,
                 specs = listOf(
-                    StageSpec("Squares 11²–15²", "Pure recall on 11² through 15²", QuestRuleType.SQUARES, Difficulty.EASY, 60, 15, 86, OperationType.SQUARES, 155, 220, "Memorize 11²–15²", tipKind = QuestTipKind.RECALL, tip = "Review these 5 squares before starting — aim for instant recall:", example = "11²=121 · 12²=144 · 13²=169 · 14²=196 · 15²=225", squareRange = 11..15),
-                    StageSpec("Squares 16²–20²", "Pure recall on 16² through 20²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 16, 85, OperationType.SQUARES, 165, 235, "Memorize 16²–20²", tipKind = QuestTipKind.RECALL, tip = "Notice 16²=256 and 17²=289 — study these 5 before hitting Start:", example = "16²=256 · 17²=289 · 18²=324 · 19²=361 · 20²=400", squareRange = 16..20),
-                    StageSpec("Ending in 5", "1-second squares for 25², 35², 45²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 17, 86, OperationType.SQUARES, 175, 245, "Ending in 5", tipKind = QuestTipKind.SHORTCUT, tip = "Multiply the first digit by the next number up, then stick 25 at the end.", example = "25² → 2×3|25 = 625  ·  35² → 3×4|25 = 1225", drillFocus = QuestDrillFocus.SQUARES_ENDING_5),
-                    StageSpec("Squares 21²–25²", "Pure recall on 21² through 25²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 17, 86, OperationType.SQUARES, 180, 255, "Memorize 21²–25²", tipKind = QuestTipKind.RECALL, tip = "Notice the mirror pair 21²=441 (12²=144) — commit these 5 to memory:", example = "21²=441 · 22²=484 · 23²=529 · 24²=576 · 25²=625", squareRange = 21..25),
-                    StageSpec("Ridge Knight", "Mid-Boss · Squares 1²–25²", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 22, 87, OperationType.SQUARES, 235, 330, "Mid-Boss", isBoss = true, squareRange = 2..25),
-                    StageSpec("Squares 26²–30²", "Pure recall on 26² through 30²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 17, 86, OperationType.SQUARES, 190, 270, "Memorize 26²–30²", tipKind = QuestTipKind.RECALL, tip = "Every exam topper knows up to 30² cold — memorize these final 5:", example = "26²=676 · 27²=729 · 28²=784 · 29²=841 · 30²=900", squareRange = 26..30),
-                    StageSpec("Tables 16–20 Refresh", "90%+ spaced recall on 16–20 tables", QuestRuleType.PRECISION, Difficulty.MEDIUM, 75, 18, 90, OperationType.MUL, 200, 285, "Tables 16–20", tableRange = 16..20),
-                    StageSpec("Square Streak 10×", "10 consecutive instant 11²–30²", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 19, 87, OperationType.SQUARES, 210, 295, "10× Streak", targetCombo = 10, squareRange = 11..30, assistEligible = true),
-                    StageSpec("Crimson Warden", "Chapter Boss · Squares & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 23, 87, OperationType.MIXED, 305, 430, "Chapter Boss", isBoss = true)
+                    StageSpec("Squares 11²–15²", "Pure recall on 11² through 15²", QuestRuleType.SQUARES, Difficulty.EASY, 60, 11, 82, OperationType.SQUARES, 155, 220, "Memorize 11²–15²", tipKind = QuestTipKind.RECALL, tip = "Review these 5 squares before starting — aim for instant recall:", example = "11²=121 · 12²=144 · 13²=169 · 14²=196 · 15²=225", squareRange = 11..15),
+                    StageSpec("Squares 16²–20²", "Pure recall on 16² through 20²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 13, 82, OperationType.SQUARES, 165, 235, "Memorize 16²–20²", tipKind = QuestTipKind.RECALL, tip = "Notice 16²=256 and 17²=289 — study these 5 before hitting Start:", example = "16²=256 · 17²=289 · 18²=324 · 19²=361 · 20²=400", squareRange = 16..20),
+                    StageSpec("Ending in 5", "1-second squares for 25², 35², 45²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 13, 82, OperationType.SQUARES, 175, 245, "Ending in 5", tipKind = QuestTipKind.SHORTCUT, tip = "Multiply the first digit by the next number up, then stick 25 at the end.", example = "25² → 2×3|25 = 625  ·  35² → 3×4|25 = 1225", drillFocus = QuestDrillFocus.SQUARES_ENDING_5),
+                    StageSpec("Squares 21²–25²", "Pure recall on 21² through 25²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 13, 82, OperationType.SQUARES, 180, 255, "Memorize 21²–25²", tipKind = QuestTipKind.RECALL, tip = "Notice the mirror pair 21²=441 (12²=144) — commit these 5 to memory:", example = "21²=441 · 22²=484 · 23²=529 · 24²=576 · 25²=625", squareRange = 21..25),
+                    StageSpec("Ridge Knight", "Mid-Boss · Squares 2²–25²", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 17, 83, OperationType.SQUARES, 235, 330, "Mid-Boss", isBoss = true, squareRange = 2..25),
+                    StageSpec("Squares 26²–30²", "Pure recall on 26² through 30²", QuestRuleType.SQUARES, Difficulty.MEDIUM, 75, 13, 82, OperationType.SQUARES, 190, 270, "Memorize 26²–30²", tipKind = QuestTipKind.RECALL, tip = "Every exam topper knows up to 30² cold — memorize these final 5:", example = "26²=676 · 27²=729 · 28²=784 · 29²=841 · 30²=900", squareRange = 26..30),
+                    StageSpec("Tables 16–20 Refresh", "87%+ spaced recall on 16–20 tables", QuestRuleType.PRECISION, Difficulty.MEDIUM, 75, 14, 87, OperationType.MUL, 200, 285, "Tables 16–20", tableRange = 16..20),
+                    StageSpec("Square Streak 8×", "8 consecutive instant 11²–30²", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 15, 83, OperationType.SQUARES, 210, 295, "8× Streak", targetCombo = 8, squareRange = 11..30),
+                    StageSpec("Crimson Warden", "Chapter Boss · Squares & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 18, 83, OperationType.MIXED, 305, 430, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -292,15 +324,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 7, chapterName = "Obsidian Cavern", arcName = ARC_2, startStageNumber = 45,
                 specs = listOf(
-                    StageSpec("Missing Basics", "Find the blank in + and −", QuestRuleType.SPEED, Difficulty.EASY, 60, 14, 84, OperationType.MISSING, 175, 245, "Flip the Sign", tipKind = QuestTipKind.SHORTCUT, tip = "Move the known number to the other side by flipping + ↔ −.", example = "28 + ? = 73  →  73 − 28 = 45", drillFocus = QuestDrillFocus.MISSING_ADD_SUB),
-                    StageSpec("Missing Factors", "Find the blank in × and ÷", QuestRuleType.SPEED, Difficulty.EASY, 60, 14, 84, OperationType.MISSING, 185, 260, "Table Triplets", drillFocus = QuestDrillFocus.MISSING_MUL_DIV),
-                    StageSpec("Clean Blanks", "90%+ accuracy on Easy ?=", QuestRuleType.PRECISION, Difficulty.EASY, 75, 16, 90, OperationType.MISSING, 195, 275, "Accuracy 90%"),
-                    StageSpec("Blank Streak 8×", "8× streak on missing numbers", QuestRuleType.COMBO, Difficulty.MEDIUM, 75, 16, 85, OperationType.MISSING, 205, 290, "8× Streak", targetCombo = 8),
-                    StageSpec("Cavern Golem", "Mid-Boss · Missing Ops", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 22, 87, OperationType.MISSING, 265, 375, "Mid-Boss", isBoss = true),
-                    StageSpec("Medium Blanks", "Faster Medium ?= sprint", QuestRuleType.SPEED, Difficulty.MEDIUM, 90, 20, 86, OperationType.MISSING, 215, 305, "Speed Drill"),
-                    StageSpec("Tables 9–20 Streak", "9× unbroken recall across 9–20", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 20, 88, OperationType.MUL, 225, 320, "Tables 9–20", targetCombo = 9, tableRange = 9..20),
-                    StageSpec("Blank Streak 10×", "10× clean Medium ?= run", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 19, 87, OperationType.MISSING, 235, 335, "10× Streak", targetCombo = 10, assistEligible = true),
-                    StageSpec("Obsidian Shade", "Chapter Boss · Missing & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 105, 26, 88, OperationType.MIXED, 335, 475, "Chapter Boss", isBoss = true)
+                    StageSpec("Missing Basics", "Find the blank in + and −", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 80, OperationType.MISSING, 175, 245, "Flip the Sign", tipKind = QuestTipKind.SHORTCUT, tip = "Move the known number to the other side by flipping + ↔ −.", example = "12 + ? = 29  →  29 − 12 = 17", drillFocus = QuestDrillFocus.MISSING_ADD_SUB),
+                    StageSpec("Missing Factors", "Find the blank in × and ÷", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 80, OperationType.MISSING, 185, 260, "Table Triplets", drillFocus = QuestDrillFocus.MISSING_MUL_DIV),
+                    StageSpec("Clean Blanks", "87%+ accuracy on Easy ?=", QuestRuleType.PRECISION, Difficulty.EASY, 75, 13, 87, OperationType.MISSING, 195, 275, "Accuracy 87%"),
+                    StageSpec("Blank Streak 6×", "6× streak on missing numbers", QuestRuleType.COMBO, Difficulty.MEDIUM, 75, 13, 82, OperationType.MISSING, 205, 290, "6× Streak", targetCombo = 6),
+                    StageSpec("Cavern Golem", "Mid-Boss · Missing Ops", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 16, 83, OperationType.MISSING, 265, 375, "Mid-Boss", isBoss = true),
+                    StageSpec("Medium Blanks", "Faster Medium ?= sprint", QuestRuleType.SPEED, Difficulty.MEDIUM, 90, 16, 82, OperationType.MISSING, 215, 305, "Speed Drill"),
+                    StageSpec("Tables 9–20 Streak", "7× unbroken recall across 9–20", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 16, 84, OperationType.MUL, 225, 320, "Tables 9–20", targetCombo = 7, tableRange = 9..20),
+                    StageSpec("Blank Streak 8×", "8× clean Medium ?= run", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 15, 83, OperationType.MISSING, 235, 335, "8× Streak", targetCombo = 8),
+                    StageSpec("Obsidian Shade", "Chapter Boss · Missing & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 105, 20, 84, OperationType.MIXED, 335, 475, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -310,15 +342,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 8, chapterName = "Frost Spire", arcName = ARC_2, startStageNumber = 54,
                 specs = listOf(
-                    StageSpec("Cubes 1³–6³", "Pure recall drill on 1³ through 6³", QuestRuleType.SPEED, Difficulty.EASY, 60, 14, 84, OperationType.ROOTS_CUBES, 195, 275, "Memorize 1³–6³", tipKind = QuestTipKind.RECALL, tip = "Learn these 6 cubes cold — they show up constantly in exams:", example = "1³=1 · 2³=8 · 3³=27 · 4³=64 · 5³=125 · 6³=216", cubeRange = 1..6),
-                    StageSpec("Cubes 7³–12³", "Pure recall drill on 7³ through 12³", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 15, 84, OperationType.ROOTS_CUBES, 205, 290, "Memorize 7³–12³", tipKind = QuestTipKind.RECALL, tip = "Study these 6 cubes before hitting Start — recall on sight:", example = "7³=343 · 8³=512 · 9³=729 · 10³=1000 · 11³=1331 · 12³=1728", cubeRange = 7..12),
-                    StageSpec("Cube Root Trick", "Instant ³√ using the last digit", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 16, 85, OperationType.ROOTS_CUBES, 215, 305, "Last-Digit Swap", tipKind = QuestTipKind.SHORTCUT, tip = "Last digit matches the cube root except 2↔8 and 3↔7.", example = "³√1728 → ends 8→2, left 1→1  ⇒  12", drillFocus = QuestDrillFocus.CUBE_ROOT_ONLY),
-                    StageSpec("Cubes 1³–12³ Recall", "Rapid pure recall across all 1³–12³", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 17, 86, OperationType.ROOTS_CUBES, 225, 320, "Cubes 1³–12³", cubeRange = 1..12),
-                    StageSpec("Frost Yeti", "Mid-Boss · Roots & Cubes", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 21, 87, OperationType.ROOTS_CUBES, 295, 420, "Mid-Boss", isBoss = true),
-                    StageSpec("Root Accuracy 91%", "91%+ on Medium √ and ³√", QuestRuleType.PRECISION, Difficulty.MEDIUM, 90, 19, 91, OperationType.ROOTS_CUBES, 235, 335, "Accuracy 91%"),
-                    StageSpec("Root Streak 9×", "9× unbroken streak on √ / ³√", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 20, 86, OperationType.ROOTS_CUBES, 245, 350, "9× Streak", targetCombo = 9),
-                    StageSpec("Memory Mix", "Test tables, squares & roots together", QuestRuleType.SPEED, Difficulty.MEDIUM, 105, 26, 87, OperationType.MIXED, 260, 370, "Mixed Recall"),
-                    StageSpec("Frost Monarch", "Chapter Boss · Arc II Finale", QuestRuleType.BOSS, Difficulty.MEDIUM, 120, 29, 88, OperationType.MIXED, 375, 530, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Cubes 1³–6³", "Pure recall drill on 1³ through 6³", QuestRuleType.SPEED, Difficulty.EASY, 60, 11, 80, OperationType.ROOTS_CUBES, 195, 275, "Memorize 1³–6³", tipKind = QuestTipKind.RECALL, tip = "Learn these 6 cubes cold — they show up constantly in exams:", example = "1³=1 · 2³=8 · 3³=27 · 4³=64 · 5³=125 · 6³=216", cubeRange = 1..6),
+                    StageSpec("Cubes 7³–12³", "Pure recall drill on 7³ through 12³", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 12, 80, OperationType.ROOTS_CUBES, 205, 290, "Memorize 7³–12³", tipKind = QuestTipKind.RECALL, tip = "Study these 6 cubes before hitting Start — recall on sight:", example = "7³=343 · 8³=512 · 9³=729 · 10³=1000 · 11³=1331 · 12³=1728", cubeRange = 7..12),
+                    StageSpec("Cube Root Trick", "Instant ³√ using the last digit", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 12, 82, OperationType.ROOTS_CUBES, 215, 305, "Last-Digit Swap", tipKind = QuestTipKind.SHORTCUT, tip = "Last digit matches the cube root except 2↔8 and 3↔7.", example = "³√1728 → ends 8→2, left 1→1  ⇒  12", drillFocus = QuestDrillFocus.CUBE_ROOT_ONLY),
+                    StageSpec("Cubes 1³–12³ Recall", "Rapid pure recall across all 1³–12³", QuestRuleType.SPEED, Difficulty.MEDIUM, 75, 13, 82, OperationType.ROOTS_CUBES, 225, 320, "Cubes 1³–12³", cubeRange = 1..12),
+                    StageSpec("Frost Yeti", "Mid-Boss · Roots & Cubes", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 16, 83, OperationType.ROOTS_CUBES, 295, 420, "Mid-Boss", isBoss = true),
+                    StageSpec("Root Accuracy 88%", "88%+ on Medium √ and ³√", QuestRuleType.PRECISION, Difficulty.MEDIUM, 90, 15, 88, OperationType.ROOTS_CUBES, 235, 335, "Accuracy 88%"),
+                    StageSpec("Root Streak 7×", "7× unbroken streak on √ / ³√", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 15, 83, OperationType.ROOTS_CUBES, 245, 350, "7× Streak", targetCombo = 7),
+                    StageSpec("Memory Mix", "Test tables, squares & roots together", QuestRuleType.SPEED, Difficulty.MEDIUM, 105, 20, 84, OperationType.MIXED, 260, 370, "Mixed Recall"),
+                    StageSpec("Frost Monarch", "Chapter Boss · Arc II Finale", QuestRuleType.BOSS, Difficulty.MEDIUM, 120, 23, 84, OperationType.MIXED, 375, 530, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -332,15 +364,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 9, chapterName = "Volt Harbor", arcName = ARC_3, startStageNumber = 63,
                 specs = listOf(
-                    StageSpec("Chain Warmup", "Solve 2-step expressions cleanly", QuestRuleType.SPEED, Difficulty.EASY, 60, 13, 84, OperationType.CHAINS, 220, 315, "Multiply First", tipKind = QuestTipKind.SHORTCUT, tip = "Do ×, ÷, or brackets first, keep that one result, then add or subtract.", example = "6 × 7 + 15  →  42 + 15 = 57"),
-                    StageSpec("Bracket Flow", "Practice (a ± b) × c smoothly", QuestRuleType.SPEED, Difficulty.EASY, 75, 15, 85, OperationType.CHAINS, 230, 330, "Speed Drill", drillFocus = QuestDrillFocus.CHAIN_BRACKETS),
-                    StageSpec("Chain Accuracy", "90%+ on Easy 2-step chains", QuestRuleType.PRECISION, Difficulty.EASY, 75, 15, 90, OperationType.CHAINS, 240, 340, "Accuracy 90%"),
-                    StageSpec("Medium Chains", "Step up to Medium 2-step speed", QuestRuleType.SPEED, Difficulty.MEDIUM, 90, 19, 86, OperationType.CHAINS, 250, 355, "Speed Drill"),
-                    StageSpec("Harbor Kraken", "Mid-Boss · 2-Step Chains", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 20, 87, OperationType.CHAINS, 325, 460, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Chain Streak 9×", "9× clean Medium chain streak", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 20, 86, OperationType.CHAINS, 265, 375, "9× Streak", targetCombo = 9),
-                    StageSpec("Zero-Slip Chains", "91%+ precision on Medium chains", QuestRuleType.PRECISION, Difficulty.MEDIUM, 90, 19, 91, OperationType.CHAINS, 275, 390, "Accuracy 91%"),
-                    StageSpec("2-Min Chain Run", "120s steady 2-step endurance", QuestRuleType.SPEED, Difficulty.MEDIUM, 120, 27, 87, OperationType.CHAINS, 290, 410, "2-Min Stamina"),
-                    StageSpec("Volt Captain", "Chapter Boss · Chains & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 120, 30, 88, OperationType.MIXED, 410, 585, "Chapter Boss", isBoss = true)
+                    StageSpec("Chain Warmup", "Solve 2-step expressions cleanly", QuestRuleType.SPEED, Difficulty.EASY, 60, 10, 80, OperationType.CHAINS, 220, 315, "Multiply First", tipKind = QuestTipKind.SHORTCUT, tip = "Do ×, ÷, or brackets first, keep that one result, then add or subtract.", example = "4 × 6 + 7  →  24 + 7 = 31"),
+                    StageSpec("Bracket Flow", "Practice (a ± b) × c smoothly", QuestRuleType.SPEED, Difficulty.EASY, 75, 12, 82, OperationType.CHAINS, 230, 330, "Speed Drill", drillFocus = QuestDrillFocus.CHAIN_BRACKETS),
+                    StageSpec("Chain Accuracy", "87%+ on Easy 2-step chains", QuestRuleType.PRECISION, Difficulty.EASY, 75, 12, 87, OperationType.CHAINS, 240, 340, "Accuracy 87%"),
+                    StageSpec("Medium Chains", "Step up to Medium 2-step speed", QuestRuleType.SPEED, Difficulty.MEDIUM, 90, 15, 82, OperationType.CHAINS, 250, 355, "Speed Drill"),
+                    StageSpec("Harbor Kraken", "Mid-Boss · 2-Step Chains", QuestRuleType.BOSS, Difficulty.MEDIUM, 90, 16, 83, OperationType.CHAINS, 325, 460, "Mid-Boss", isBoss = true),
+                    StageSpec("Chain Streak 7×", "7× clean Medium chain streak", QuestRuleType.COMBO, Difficulty.MEDIUM, 90, 15, 83, OperationType.CHAINS, 265, 375, "7× Streak", targetCombo = 7),
+                    StageSpec("Zero-Slip Chains", "88%+ precision on Medium chains", QuestRuleType.PRECISION, Difficulty.MEDIUM, 90, 15, 88, OperationType.CHAINS, 275, 390, "Accuracy 88%"),
+                    StageSpec("2-Min Chain Run", "120s steady 2-step endurance", QuestRuleType.SPEED, Difficulty.MEDIUM, 120, 21, 84, OperationType.CHAINS, 290, 410, "2-Min Stamina"),
+                    StageSpec("Volt Captain", "Chapter Boss · Chains & Mix", QuestRuleType.BOSS, Difficulty.MEDIUM, 120, 23, 85, OperationType.MIXED, 410, 585, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -350,15 +382,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 10, chapterName = "Prism Peak", arcName = ARC_3, startStageNumber = 72,
                 specs = listOf(
-                    StageSpec("Hard + Warmup", "First Hard addition sprint", QuestRuleType.SPEED, Difficulty.HARD, 90, 19, 85, OperationType.ADD, 255, 360, "Hard Speed"),
-                    StageSpec("Hard − Warmup", "First Hard subtraction sprint", QuestRuleType.SPEED, Difficulty.HARD, 90, 18, 85, OperationType.SUB, 265, 375, "Hard Speed"),
-                    StageSpec("Hard × Warmup", "Bigger 2×1 products at speed", QuestRuleType.SPEED, Difficulty.HARD, 90, 17, 85, OperationType.MUL, 275, 390, "Hard Speed"),
-                    StageSpec("Hard ÷ Warmup", "Clean Hard exact divisions", QuestRuleType.SPEED, Difficulty.HARD, 90, 17, 86, OperationType.DIV, 290, 410, "Chunk 10× / 20×", tipKind = QuestTipKind.SHORTCUT, tip = "Pull out a clean 10× or 20× chunk first, then divide the small leftover.", example = "238 ÷ 14  →  140 (10×) + 98 (7×) = 17"),
-                    StageSpec("Prism Sentinel", "Mid-Boss · First Hard Boss", QuestRuleType.BOSS, Difficulty.HARD, 120, 26, 87, OperationType.MIXED, 370, 525, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Base-50 Squares", "Instant squares from 41²–50²", QuestRuleType.SQUARES, Difficulty.HARD, 90, 18, 86, OperationType.SQUARES, 305, 435, "Base-50 Trick", tipKind = QuestTipKind.SHORTCUT, tip = "For numbers near 50: subtract the gap from 25, then attach gap².", example = "48² (gap 2) → 25−2 = 23, 2²=04 ⇒ 2304", squareRange = 41..50),
-                    StageSpec("Hard Percentages", "Faster Hard % sprints", QuestRuleType.SPEED, Difficulty.HARD, 90, 17, 86, OperationType.PERCENT, 320, 455, "Hard Speed"),
-                    StageSpec("Hard Streak 10×", "Hold a 10× streak on Hard Mix", QuestRuleType.COMBO, Difficulty.HARD, 120, 25, 87, OperationType.MIXED, 335, 475, "10× Streak", targetCombo = 10),
-                    StageSpec("Prism Archon", "Chapter Boss · Hard Graduation", QuestRuleType.BOSS, Difficulty.HARD, 120, 28, 88, OperationType.MIXED, 465, 660, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Hard + Warmup", "First Hard addition sprint", QuestRuleType.SPEED, Difficulty.HARD, 90, 14, 82, OperationType.ADD, 255, 360, "Hard Speed"),
+                    StageSpec("Hard − Warmup", "First Hard subtraction sprint", QuestRuleType.SPEED, Difficulty.HARD, 90, 14, 82, OperationType.SUB, 265, 375, "Hard Speed"),
+                    StageSpec("Hard × Warmup", "Bigger 2×1 products at speed", QuestRuleType.SPEED, Difficulty.HARD, 90, 13, 82, OperationType.MUL, 275, 390, "Hard Speed"),
+                    StageSpec("Hard ÷ Warmup", "Clean Hard exact divisions", QuestRuleType.SPEED, Difficulty.HARD, 90, 13, 82, OperationType.DIV, 290, 410, "Chunk 10× / 20×", tipKind = QuestTipKind.SHORTCUT, tip = "Pull out a clean 10× or 20× chunk first, then divide the small leftover.", example = "238 ÷ 14  →  140 (10×) + 98 (7×) = 17"),
+                    StageSpec("Prism Sentinel", "Mid-Boss · First Hard Boss", QuestRuleType.BOSS, Difficulty.HARD, 120, 20, 84, OperationType.MIXED, 370, 525, "Mid-Boss", isBoss = true),
+                    StageSpec("Base-50 Squares", "Instant squares from 41²–50²", QuestRuleType.SQUARES, Difficulty.HARD, 90, 14, 83, OperationType.SQUARES, 305, 435, "Base-50 Trick", tipKind = QuestTipKind.SHORTCUT, tip = "For numbers near 50: subtract the gap from 25, then attach gap².", example = "48² (gap 2) → 25−2 = 23, 2²=04 ⇒ 2304", squareRange = 41..50),
+                    StageSpec("Hard Percentages", "Faster Hard % sprints", QuestRuleType.SPEED, Difficulty.HARD, 90, 13, 83, OperationType.PERCENT, 320, 455, "Hard Speed"),
+                    StageSpec("Hard Streak 8×", "Hold an 8× streak on Hard Mix", QuestRuleType.COMBO, Difficulty.HARD, 120, 19, 84, OperationType.MIXED, 335, 475, "8× Streak", targetCombo = 8),
+                    StageSpec("Prism Archon", "Chapter Boss · Hard Graduation", QuestRuleType.BOSS, Difficulty.HARD, 120, 21, 85, OperationType.MIXED, 465, 660, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -368,15 +400,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 11, chapterName = "Solar Bastion", arcName = ARC_3, startStageNumber = 81,
                 specs = listOf(
-                    StageSpec("Sniper 91% · +", "91%+ accuracy on Hard +", QuestRuleType.PRECISION, Difficulty.HARD, 90, 18, 91, OperationType.ADD, 295, 420, "Accuracy 91%"),
-                    StageSpec("Sniper 91% · −", "91%+ accuracy on Hard −", QuestRuleType.PRECISION, Difficulty.HARD, 90, 18, 91, OperationType.SUB, 310, 440, "Accuracy 91%"),
-                    StageSpec("Fever Run 11×", "11× unbroken streak on Hard ×", QuestRuleType.COMBO, Difficulty.HARD, 120, 22, 88, OperationType.MUL, 325, 460, "11× Streak", targetCombo = 11),
-                    StageSpec("Sniper 91% · ÷", "91%+ accuracy on Hard ÷", QuestRuleType.PRECISION, Difficulty.HARD, 90, 17, 91, OperationType.DIV, 340, 480, "Accuracy 91%"),
-                    StageSpec("Solar Paladin", "Mid-Boss · 90% Precision", QuestRuleType.BOSS, Difficulty.HARD, 120, 26, 90, OperationType.MIXED, 425, 605, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Fever Run 12×", "12× unbroken streak on Hard Mix", QuestRuleType.COMBO, Difficulty.HARD, 120, 25, 88, OperationType.MIXED, 355, 505, "12× Streak", targetCombo = 12),
-                    StageSpec("Sniper 92% · %", "92%+ accuracy on Hard %", QuestRuleType.PRECISION, Difficulty.HARD, 90, 17, 92, OperationType.PERCENT, 370, 525, "Accuracy 92%"),
-                    StageSpec("Hyper-Fever 15×", "Hit ×4 Hyper Fever on Medium Mix", QuestRuleType.COMBO, Difficulty.MEDIUM, 120, 28, 88, OperationType.MIXED, 390, 555, "15× Hyper-Fever", targetCombo = 15, assistEligible = true),
-                    StageSpec("Solar Commander", "Chapter Boss · High-Accuracy Hard", QuestRuleType.BOSS, Difficulty.HARD, 120, 28, 89, OperationType.MIXED, 530, 755, "Chapter Boss", isBoss = true)
+                    StageSpec("Sniper 88% · +", "88%+ accuracy on Hard +", QuestRuleType.PRECISION, Difficulty.HARD, 90, 14, 88, OperationType.ADD, 295, 420, "Accuracy 88%"),
+                    StageSpec("Sniper 88% · −", "88%+ accuracy on Hard −", QuestRuleType.PRECISION, Difficulty.HARD, 90, 14, 88, OperationType.SUB, 310, 440, "Accuracy 88%"),
+                    StageSpec("Fever Run 8×", "8× unbroken streak on Hard ×", QuestRuleType.COMBO, Difficulty.HARD, 120, 18, 84, OperationType.MUL, 325, 460, "8× Streak", targetCombo = 8),
+                    StageSpec("Sniper 88% · ÷", "88%+ accuracy on Hard ÷", QuestRuleType.PRECISION, Difficulty.HARD, 90, 13, 88, OperationType.DIV, 340, 480, "Accuracy 88%"),
+                    StageSpec("Solar Paladin", "Mid-Boss · 87% Precision", QuestRuleType.BOSS, Difficulty.HARD, 120, 20, 87, OperationType.MIXED, 425, 605, "Mid-Boss", isBoss = true),
+                    StageSpec("Fever Run 9×", "9× unbroken streak on Hard Mix", QuestRuleType.COMBO, Difficulty.HARD, 120, 19, 85, OperationType.MIXED, 355, 505, "9× Streak", targetCombo = 9),
+                    StageSpec("Sniper 89% · %", "89%+ accuracy on Hard %", QuestRuleType.PRECISION, Difficulty.HARD, 90, 13, 89, OperationType.PERCENT, 370, 525, "Accuracy 89%"),
+                    StageSpec("Hyper-Fever 12×", "Hit a 12× streak on Medium Mix", QuestRuleType.COMBO, Difficulty.MEDIUM, 120, 22, 85, OperationType.MIXED, 390, 555, "12× Streak", targetCombo = 12),
+                    StageSpec("Solar Commander", "Chapter Boss · High-Accuracy Hard", QuestRuleType.BOSS, Difficulty.HARD, 120, 22, 86, OperationType.MIXED, 530, 755, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -386,15 +418,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 12, chapterName = "Horizon Citadel", arcName = ARC_3, startStageNumber = 90,
                 specs = listOf(
-                    StageSpec("3-Digit Sprint", "Fast Hard 3-digit sums", QuestRuleType.SPEED, Difficulty.HARD, 120, 26, 88, OperationType.ADD, 345, 490, "Speed Drill"),
-                    StageSpec("3-Digit Gaps", "Fast Hard 3-digit subtractions", QuestRuleType.SPEED, Difficulty.HARD, 120, 25, 88, OperationType.SUB, 360, 510, "Speed Drill"),
-                    StageSpec("Hard Tables Blitz", "High-tempo Hard multiplication", QuestRuleType.SPEED, Difficulty.HARD, 120, 24, 88, OperationType.MUL, 375, 535, "Speed Drill"),
-                    StageSpec("3-Min Addition", "180s nonstop Hard + stamina", QuestRuleType.SPEED, Difficulty.HARD, 180, 38, 88, OperationType.ADD, 395, 560, "3-Min Stamina"),
-                    StageSpec("Citadel Guardian", "Mid-Boss · 2.5-Min Hard", QuestRuleType.BOSS, Difficulty.HARD, 150, 33, 89, OperationType.MIXED, 495, 705, "Mid-Boss", isBoss = true),
-                    StageSpec("3-Min Subtraction", "180s nonstop Hard − stamina", QuestRuleType.SPEED, Difficulty.HARD, 180, 37, 89, OperationType.SUB, 415, 590, "3-Min Stamina"),
-                    StageSpec("Zero-Tilt 92%", "92%+ accuracy under Hard speed", QuestRuleType.PRECISION, Difficulty.HARD, 120, 24, 92, OperationType.MIXED, 435, 615, "Accuracy 92%"),
-                    StageSpec("3-Min Mixed Run", "180s full Hard endurance sprint", QuestRuleType.SPEED, Difficulty.HARD, 180, 39, 88, OperationType.MIXED, 455, 645, "3-Min Stamina"),
-                    StageSpec("Horizon Emperor", "Chapter Boss · Arc III Finale", QuestRuleType.BOSS, Difficulty.HARD, 150, 35, 89, OperationType.MIXED, 610, 865, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("3-Digit Sprint", "Fast Hard 3-digit sums", QuestRuleType.SPEED, Difficulty.HARD, 120, 20, 84, OperationType.ADD, 345, 490, "Speed Drill"),
+                    StageSpec("3-Digit Gaps", "Fast Hard 3-digit subtractions", QuestRuleType.SPEED, Difficulty.HARD, 120, 19, 84, OperationType.SUB, 360, 510, "Speed Drill"),
+                    StageSpec("Hard Tables Blitz", "High-tempo Hard multiplication", QuestRuleType.SPEED, Difficulty.HARD, 120, 19, 84, OperationType.MUL, 375, 535, "Speed Drill"),
+                    StageSpec("3-Min Addition", "180s nonstop Hard + stamina", QuestRuleType.SPEED, Difficulty.HARD, 180, 30, 85, OperationType.ADD, 395, 560, "3-Min Stamina"),
+                    StageSpec("Citadel Guardian", "Mid-Boss · 2.5-Min Hard", QuestRuleType.BOSS, Difficulty.HARD, 150, 26, 86, OperationType.MIXED, 495, 705, "Mid-Boss", isBoss = true),
+                    StageSpec("3-Min Subtraction", "180s nonstop Hard − stamina", QuestRuleType.SPEED, Difficulty.HARD, 180, 29, 85, OperationType.SUB, 415, 590, "3-Min Stamina"),
+                    StageSpec("Zero-Tilt 89%", "89%+ accuracy under Hard speed", QuestRuleType.PRECISION, Difficulty.HARD, 120, 19, 89, OperationType.MIXED, 435, 615, "Accuracy 89%"),
+                    StageSpec("3-Min Mixed Run", "180s full Hard endurance sprint", QuestRuleType.SPEED, Difficulty.HARD, 180, 31, 85, OperationType.MIXED, 455, 645, "3-Min Stamina"),
+                    StageSpec("Horizon Emperor", "Chapter Boss · Arc III Finale", QuestRuleType.BOSS, Difficulty.HARD, 150, 27, 86, OperationType.MIXED, 610, 865, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -408,15 +440,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 13, chapterName = "Nimbus Spire", arcName = ARC_4, startStageNumber = 99,
                 specs = listOf(
-                    StageSpec("Fast 2×1 Drill", "High-speed Hard multiplication", QuestRuleType.SPEED, Difficulty.HARD, 120, 25, 88, OperationType.MUL, 410, 580, "Speed Drill"),
-                    StageSpec("First 2×2 Products", "Step up to Expert 2×2", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 16, 86, OperationType.MUL, 440, 625, "Round & Adjust", tipKind = QuestTipKind.SHORTCUT, tip = "Round one number to the nearest ten, multiply, then add or subtract the gap.", example = "28 × 17  →  30×17 (510) − 2×17 (34) = 476", assistEligible = true),
-                    StageSpec("Exam % Eighths", "Memorize 12.5%, 37.5%, 62.5%", QuestRuleType.SPEED, Difficulty.HARD, 120, 20, 88, OperationType.PERCENT, 465, 660, "Eighths Recall", tipKind = QuestTipKind.RECALL, tip = "Classic CAT/SSC exam fractions — spot them instantly:", example = "12.5% = ⅛ · 37.5% = ⅜ · 62.5% = ⅝ · 87.5% = ⅞", drillFocus = QuestDrillFocus.PERCENT_EIGHTHS),
-                    StageSpec("Big Divisions", "91%+ on larger Hard divisions", QuestRuleType.PRECISION, Difficulty.HARD, 120, 21, 91, OperationType.DIV, 490, 695, "Accuracy 91%"),
-                    StageSpec("Nimbus Duelist", "Mid-Boss · Expert Products", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 18, 87, OperationType.MUL, 595, 845, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Expert % Streak", "10× streak on Expert %", QuestRuleType.COMBO, Difficulty.EXPERT, 120, 18, 88, OperationType.PERCENT, 515, 730, "10× Streak", targetCombo = 10),
-                    StageSpec("Expert ÷ Sniper", "91%+ accuracy on Expert ÷", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 18, 91, OperationType.DIV, 540, 765, "Accuracy 91%"),
-                    StageSpec("3-Min Quant Pace", "180s high-volume Hard sprint", QuestRuleType.SPEED, Difficulty.HARD, 180, 40, 89, OperationType.MIXED, 565, 800, "3-Min Stamina"),
-                    StageSpec("Nimbus Emperor", "Chapter Boss · Exam Speed", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 30, 89, OperationType.MIXED, 735, 1045, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Fast 2×1 Drill", "High-speed Hard multiplication", QuestRuleType.SPEED, Difficulty.HARD, 120, 20, 85, OperationType.MUL, 410, 580, "Speed Drill"),
+                    StageSpec("First 2×2 Products", "Step up to Expert 2×2", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 13, 84, OperationType.MUL, 440, 625, "Round & Adjust", tipKind = QuestTipKind.SHORTCUT, tip = "Round one number to the nearest ten, multiply, then add or subtract the gap.", example = "28 × 17  →  30×17 (510) − 2×17 (34) = 476"),
+                    StageSpec("Exam % Eighths", "Memorize 12.5%, 37.5%, 62.5%", QuestRuleType.SPEED, Difficulty.HARD, 120, 16, 85, OperationType.PERCENT, 465, 660, "Eighths Recall", tipKind = QuestTipKind.RECALL, tip = "Classic CAT/SSC exam fractions — spot them instantly:", example = "12.5% = ⅛ · 37.5% = ⅜ · 62.5% = ⅝ · 87.5% = ⅞", drillFocus = QuestDrillFocus.PERCENT_EIGHTHS),
+                    StageSpec("Big Divisions", "88%+ on larger Hard divisions", QuestRuleType.PRECISION, Difficulty.HARD, 120, 17, 88, OperationType.DIV, 490, 695, "Accuracy 88%"),
+                    StageSpec("Nimbus Duelist", "Mid-Boss · Expert Products", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 14, 85, OperationType.MUL, 595, 845, "Mid-Boss", isBoss = true),
+                    StageSpec("Expert % Streak", "8× streak on Expert %", QuestRuleType.COMBO, Difficulty.EXPERT, 120, 14, 85, OperationType.PERCENT, 515, 730, "8× Streak", targetCombo = 8),
+                    StageSpec("Expert ÷ Sniper", "88%+ accuracy on Expert ÷", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 14, 88, OperationType.DIV, 540, 765, "Accuracy 88%"),
+                    StageSpec("3-Min Quant Pace", "180s high-volume Hard sprint", QuestRuleType.SPEED, Difficulty.HARD, 180, 31, 86, OperationType.MIXED, 565, 800, "3-Min Stamina"),
+                    StageSpec("Nimbus Emperor", "Chapter Boss · Exam Speed", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 23, 86, OperationType.MIXED, 735, 1045, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -426,15 +458,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 14, chapterName = "Emerald Vault", arcName = ARC_4, startStageNumber = 108,
                 specs = listOf(
-                    StageSpec("Squares 31²–40²", "Pure recall on 31² through 40²", QuestRuleType.SQUARES, Difficulty.EXPERT, 120, 20, 86, OperationType.SQUARES, 470, 665, "Memorize 31²–40²", tipKind = QuestTipKind.RECALL, tip = "Complete the 31²–40² band:", example = "31²=961 · 32²=1024 · 33²=1089 · 34²=1156 · 35²=1225 · 36²=1296 · 37²=1369 · 38²=1444 · 39²=1521 · 40²=1600", squareRange = 31..40),
-                    StageSpec("Full 50² Sprint", "Fast recall across 1²–50²", QuestRuleType.SQUARES, Difficulty.EXPERT, 120, 21, 88, OperationType.SQUARES, 495, 700, "Squares Recall"),
-                    StageSpec("Cubes 13³–16³", "Pure recall drill on 13³ through 16³", QuestRuleType.SPEED, Difficulty.HARD, 90, 16, 86, OperationType.ROOTS_CUBES, 520, 735, "Memorize 13³–16³", tipKind = QuestTipKind.RECALL, tip = "Lock these 4 upper cubes into reflex memory:", example = "13³=2197 · 14³=2744 · 15³=3375 · 16³=4096", cubeRange = 13..16),
-                    StageSpec("Cubes 17³–20³", "Pure recall drill on 17³ through 20³", QuestRuleType.SPEED, Difficulty.EXPERT, 90, 16, 86, OperationType.ROOTS_CUBES, 545, 775, "Memorize 17³–20³", tipKind = QuestTipKind.RECALL, tip = "Finish the 1³–20³ cube bank — commit these final 4 anchors:", example = "17³=4913 · 18³=5832 · 19³=6859 · 20³=8000", cubeRange = 17..20),
-                    StageSpec("Vault Guardian", "Mid-Boss · Squares 1²–50²", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 22, 89, OperationType.SQUARES, 655, 930, "Mid-Boss", isBoss = true),
-                    StageSpec("Cubes 1³–20³ Blitz", "Full 1³–20³ pure cube recall sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 22, 88, OperationType.ROOTS_CUBES, 575, 815, "Cubes 1³–20³", cubeRange = 1..20),
-                    StageSpec("Root Sniper 92%", "92%+ accuracy on Expert roots", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 19, 92, OperationType.ROOTS_CUBES, 600, 850, "Accuracy 92%"),
-                    StageSpec("Square Streak 12×", "12× unbroken Expert squares", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 24, 89, OperationType.SQUARES, 630, 895, "12× Streak", targetCombo = 12),
-                    StageSpec("Emerald Monarch", "Chapter Boss · Recall Mastery", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 31, 89, OperationType.MIXED, 810, 1150, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Squares 31²–40²", "Pure recall on 31² through 40²", QuestRuleType.SQUARES, Difficulty.EXPERT, 120, 16, 84, OperationType.SQUARES, 470, 665, "Memorize 31²–40²", tipKind = QuestTipKind.RECALL, tip = "Complete the 31²–40² band:", example = "31²=961 · 32²=1024 · 33²=1089 · 34²=1156 · 35²=1225 · 36²=1296 · 37²=1369 · 38²=1444 · 39²=1521 · 40²=1600", squareRange = 31..40),
+                    StageSpec("Full 50² Sprint", "Fast recall across 1²–50²", QuestRuleType.SQUARES, Difficulty.EXPERT, 120, 17, 85, OperationType.SQUARES, 495, 700, "Squares Recall"),
+                    StageSpec("Cubes 13³–16³", "Pure recall drill on 13³ through 16³", QuestRuleType.SPEED, Difficulty.HARD, 90, 13, 84, OperationType.ROOTS_CUBES, 520, 735, "Memorize 13³–16³", tipKind = QuestTipKind.RECALL, tip = "Lock these 4 upper cubes into reflex memory:", example = "13³=2197 · 14³=2744 · 15³=3375 · 16³=4096", cubeRange = 13..16),
+                    StageSpec("Cubes 17³–20³", "Pure recall drill on 17³ through 20³", QuestRuleType.SPEED, Difficulty.EXPERT, 90, 13, 84, OperationType.ROOTS_CUBES, 545, 775, "Memorize 17³–20³", tipKind = QuestTipKind.RECALL, tip = "Finish the 1³–20³ cube bank — commit these final 4 anchors:", example = "17³=4913 · 18³=5832 · 19³=6859 · 20³=8000", cubeRange = 17..20),
+                    StageSpec("Vault Guardian", "Mid-Boss · Squares 1²–50²", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 18, 86, OperationType.SQUARES, 655, 930, "Mid-Boss", isBoss = true),
+                    StageSpec("Cubes 1³–20³ Blitz", "Full 1³–20³ pure cube recall sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 17, 85, OperationType.ROOTS_CUBES, 575, 815, "Cubes 1³–20³", cubeRange = 1..20),
+                    StageSpec("Root Sniper 89%", "89%+ accuracy on Expert roots", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 89, OperationType.ROOTS_CUBES, 600, 850, "Accuracy 89%"),
+                    StageSpec("Square Streak 10×", "10× unbroken Expert squares", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 19, 86, OperationType.SQUARES, 630, 895, "10× Streak", targetCombo = 10),
+                    StageSpec("Emerald Monarch", "Chapter Boss · Recall Mastery", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 24, 86, OperationType.MIXED, 810, 1150, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -444,15 +476,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 15, chapterName = "Titan Quarry", arcName = ARC_4, startStageNumber = 117,
                 specs = listOf(
-                    StageSpec("Hard Blanks Sprint", "Fast Hard missing ?= drill", QuestRuleType.SPEED, Difficulty.HARD, 120, 23, 88, OperationType.MISSING, 520, 735, "Speed Drill"),
-                    StageSpec("Expert Blanks 91%", "91%+ on Expert missing ?=", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 19, 91, OperationType.MISSING, 550, 780, "Accuracy 91%"),
-                    StageSpec("Chain Streak 10×", "10× streak on Hard chains", QuestRuleType.COMBO, Difficulty.HARD, 120, 20, 89, OperationType.CHAINS, 575, 815, "10× Streak", targetCombo = 10),
-                    StageSpec("Expert Chains", "Fast Expert 2-step expressions", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 18, 88, OperationType.CHAINS, 605, 860, "Speed Drill"),
-                    StageSpec("Quarry Golem", "Mid-Boss · Expert Chains", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 20, 89, OperationType.CHAINS, 715, 1015, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Expert % Sniper", "91%+ accuracy on Expert %", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 18, 91, OperationType.PERCENT, 635, 900, "Accuracy 91%"),
-                    StageSpec("Big Sums Sprint", "Fast Expert addition drill", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 22, 89, OperationType.ADD, 665, 945, "Speed Drill"),
-                    StageSpec("3-Min All-Ops", "180s Expert mixed endurance", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 35, 89, OperationType.MIXED, 700, 995, "3-Min Stamina"),
-                    StageSpec("Titan Sovereign", "Chapter Boss · All-9-Ops", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 37, 90, OperationType.MIXED, 885, 1255, "Chapter Boss", isBoss = true)
+                    StageSpec("Hard Blanks Sprint", "Fast Hard missing ?= drill", QuestRuleType.SPEED, Difficulty.HARD, 120, 18, 85, OperationType.MISSING, 520, 735, "Speed Drill"),
+                    StageSpec("Expert Blanks 88%", "88%+ on Expert missing ?=", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 88, OperationType.MISSING, 550, 780, "Accuracy 88%"),
+                    StageSpec("Chain Streak 8×", "8× streak on Hard chains", QuestRuleType.COMBO, Difficulty.HARD, 120, 16, 86, OperationType.CHAINS, 575, 815, "8× Streak", targetCombo = 8),
+                    StageSpec("Expert Chains", "Fast Expert 2-step expressions", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 14, 85, OperationType.CHAINS, 605, 860, "Speed Drill"),
+                    StageSpec("Quarry Golem", "Mid-Boss · Expert Chains", QuestRuleType.BOSS, Difficulty.EXPERT, 120, 15, 86, OperationType.CHAINS, 715, 1015, "Mid-Boss", isBoss = true),
+                    StageSpec("Expert % Sniper", "88%+ accuracy on Expert %", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 14, 88, OperationType.PERCENT, 635, 900, "Accuracy 88%"),
+                    StageSpec("Big Sums Sprint", "Fast Expert addition drill", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 18, 86, OperationType.ADD, 665, 945, "Speed Drill"),
+                    StageSpec("3-Min All-Ops", "180s Expert mixed endurance", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 27, 86, OperationType.MIXED, 700, 995, "3-Min Stamina"),
+                    StageSpec("Titan Sovereign", "Chapter Boss · All-9-Ops", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 29, 87, OperationType.MIXED, 885, 1255, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -462,15 +494,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 16, chapterName = "Nova Summit", arcName = ARC_4, startStageNumber = 126,
                 specs = listOf(
-                    StageSpec("Nova Sums", "High-tempo Expert addition", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 22, 89, OperationType.ADD, 575, 815, "Speed Drill"),
-                    StageSpec("5-Min Marathon", "Full 5-minute Hard endurance", QuestRuleType.SPEED, Difficulty.HARD, 300, 60, 88, OperationType.MIXED, 635, 900, "5-Min Stamina", assistEligible = true),
-                    StageSpec("Unbroken 10×", "10× streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 120, 20, 88, OperationType.MIXED, 655, 930, "10× Streak", targetCombo = 10),
-                    StageSpec("Nova Subtracts", "91%+ on Expert subtraction", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 20, 91, OperationType.SUB, 680, 965, "Accuracy 91%"),
-                    StageSpec("Apex Singularity", "Mid-Boss · 3-Min Expert Mix", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 36, 90, OperationType.MIXED, 815, 1155, "Mid-Boss", isBoss = true),
-                    StageSpec("Nova Products", "Rapid Expert 2×2 sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 18, 88, OperationType.MUL, 705, 1000, "Speed Drill"),
-                    StageSpec("Nova Quotients", "91%+ on Expert division", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 19, 91, OperationType.DIV, 735, 1045, "Accuracy 91%"),
-                    StageSpec("Fever Push 12×", "12× Expert mixed streak", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 26, 89, OperationType.MIXED, 770, 1095, "12× Streak", targetCombo = 12),
-                    StageSpec("Nova Warden", "Chapter Boss · Arc IV Finale", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 38, 90, OperationType.MIXED, 955, 1355, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Nova Sums", "High-tempo Expert addition", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 18, 86, OperationType.ADD, 575, 815, "Speed Drill"),
+                    StageSpec("5-Min Marathon", "Full 5-minute Hard endurance", QuestRuleType.SPEED, Difficulty.HARD, 300, 48, 85, OperationType.MIXED, 635, 900, "5-Min Stamina"),
+                    StageSpec("Unbroken 8×", "8× streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 120, 16, 86, OperationType.MIXED, 655, 930, "8× Streak", targetCombo = 8),
+                    StageSpec("Nova Subtracts", "88%+ on Expert subtraction", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 16, 88, OperationType.SUB, 680, 965, "Accuracy 88%"),
+                    StageSpec("Apex Singularity", "Mid-Boss · 3-Min Expert Mix", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 28, 87, OperationType.MIXED, 815, 1155, "Mid-Boss", isBoss = true),
+                    StageSpec("Nova Products", "Rapid Expert 2×2 sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 14, 85, OperationType.MUL, 705, 1000, "Speed Drill"),
+                    StageSpec("Nova Quotients", "88%+ on Expert division", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 88, OperationType.DIV, 735, 1045, "Accuracy 88%"),
+                    StageSpec("Fever Push 10×", "10× Expert mixed streak", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 21, 86, OperationType.MIXED, 770, 1095, "10× Streak", targetCombo = 10),
+                    StageSpec("Nova Warden", "Chapter Boss · Arc IV Finale", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 30, 87, OperationType.MIXED, 955, 1355, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -484,15 +516,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 17, chapterName = "Eclipse Keep", arcName = ARC_5, startStageNumber = 135,
                 specs = listOf(
-                    StageSpec("3-Min Sums", "180s Expert addition pace", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 34, 89, OperationType.ADD, 640, 910, "3-Min Stamina"),
-                    StageSpec("3-Min Subtracts", "91%+ across 180s Expert −", QuestRuleType.PRECISION, Difficulty.EXPERT, 180, 32, 91, OperationType.SUB, 675, 960, "Accuracy 91%"),
-                    StageSpec("Streak 10× · ×", "10× streak on Expert ×", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 21, 89, OperationType.MUL, 705, 1005, "10× Streak", targetCombo = 10, assistEligible = true),
-                    StageSpec("3-Min Chains", "180s Expert 2-step focus", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 28, 89, OperationType.CHAINS, 740, 1050, "3-Min Stamina"),
-                    StageSpec("Eclipse Sentinel", "Mid-Boss · 3-Min Expert", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 37, 90, OperationType.MIXED, 890, 1265, "Mid-Boss", isBoss = true),
-                    StageSpec("Hyper-Fever 12×", "12× streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 27, 90, OperationType.MIXED, 775, 1100, "12× Streak", targetCombo = 12),
-                    StageSpec("3-Min Precision", "91%+ over 180s Expert Mix", QuestRuleType.PRECISION, Difficulty.EXPERT, 180, 35, 91, OperationType.MIXED, 810, 1150, "Accuracy 91%"),
-                    StageSpec("4-Min Crucible", "240s nonstop Expert sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 240, 47, 90, OperationType.MIXED, 850, 1210, "4-Min Stamina"),
-                    StageSpec("Eclipse Lord", "Chapter Boss · Stamina Peak", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 39, 90, OperationType.MIXED, 1040, 1480, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("3-Min Sums", "180s Expert addition pace", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 27, 86, OperationType.ADD, 640, 910, "3-Min Stamina"),
+                    StageSpec("3-Min Subtracts", "89%+ across 180s Expert −", QuestRuleType.PRECISION, Difficulty.EXPERT, 180, 25, 89, OperationType.SUB, 675, 960, "Accuracy 89%"),
+                    StageSpec("Streak 8× · ×", "8× streak on Expert ×", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 17, 86, OperationType.MUL, 705, 1005, "8× Streak", targetCombo = 8),
+                    StageSpec("3-Min Chains", "180s Expert 2-step focus", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 22, 86, OperationType.CHAINS, 740, 1050, "3-Min Stamina"),
+                    StageSpec("Eclipse Sentinel", "Mid-Boss · 3-Min Expert", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 29, 87, OperationType.MIXED, 890, 1265, "Mid-Boss", isBoss = true),
+                    StageSpec("Hyper-Fever 10×", "10× streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 22, 87, OperationType.MIXED, 775, 1100, "10× Streak", targetCombo = 10),
+                    StageSpec("3-Min Precision", "89%+ over 180s Expert Mix", QuestRuleType.PRECISION, Difficulty.EXPERT, 180, 27, 89, OperationType.MIXED, 810, 1150, "Accuracy 89%"),
+                    StageSpec("4-Min Crucible", "240s nonstop Expert sprint", QuestRuleType.SPEED, Difficulty.EXPERT, 240, 37, 87, OperationType.MIXED, 850, 1210, "4-Min Stamina"),
+                    StageSpec("Eclipse Lord", "Chapter Boss · Stamina Peak", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 31, 87, OperationType.MIXED, 1040, 1480, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -502,33 +534,33 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 18, chapterName = "Mirage Observatory", arcName = ARC_5, startStageNumber = 144,
                 specs = listOf(
-                    StageSpec("Expert Blanks", "Fast Expert missing +/−/×/÷", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 21, 90, OperationType.MISSING, 700, 995, "Speed Drill"),
-                    StageSpec("Blanks 92%", "92%+ on Expert missing ?=", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 20, 92, OperationType.MISSING, 735, 1045, "Accuracy 92%"),
-                    StageSpec("Blanks Streak 11×", "11× streak on Expert ?=", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 24, 90, OperationType.MISSING, 770, 1095, "11× Streak", targetCombo = 11),
-                    StageSpec("Rapid Chains", "Fast Expert 2-step drill", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 19, 90, OperationType.CHAINS, 805, 1145, "Speed Drill"),
-                    StageSpec("Observatory Seer", "Mid-Boss · Expert Algebra", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 26, 90, OperationType.MISSING, 950, 1350, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Chains 92%", "92%+ on Expert 2-step chains", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 18, 92, OperationType.CHAINS, 840, 1195, "Accuracy 92%"),
-                    StageSpec("Blanks Fever 12×", "12× streak on Expert ?=", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 25, 90, OperationType.MISSING, 880, 1250, "12× Streak", targetCombo = 12),
-                    StageSpec("3-Min Chains", "180s Expert chain endurance", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 29, 90, OperationType.CHAINS, 920, 1310, "3-Min Stamina"),
-                    StageSpec("Mirage Astronomer", "Chapter Boss · Expert Flow", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 40, 90, OperationType.MIXED, 1120, 1590, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("Expert Blanks", "Fast Expert missing +/−/×/÷", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 16, 87, OperationType.MISSING, 700, 995, "Speed Drill"),
+                    StageSpec("Blanks 90%", "90%+ on Expert missing ?=", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 90, OperationType.MISSING, 735, 1045, "Accuracy 90%"),
+                    StageSpec("Blanks Streak 9×", "9× streak on Expert ?=", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 19, 87, OperationType.MISSING, 770, 1095, "9× Streak", targetCombo = 9),
+                    StageSpec("Rapid Chains", "Fast Expert 2-step drill", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 15, 87, OperationType.CHAINS, 805, 1145, "Speed Drill"),
+                    StageSpec("Observatory Seer", "Mid-Boss · Expert Algebra", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 20, 87, OperationType.MISSING, 950, 1350, "Mid-Boss", isBoss = true),
+                    StageSpec("Chains 90%", "90%+ on Expert 2-step chains", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 14, 90, OperationType.CHAINS, 840, 1195, "Accuracy 90%"),
+                    StageSpec("Blanks Fever 10×", "10× streak on Expert ?=", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 20, 87, OperationType.MISSING, 880, 1250, "10× Streak", targetCombo = 10),
+                    StageSpec("3-Min Chains", "180s Expert chain endurance", QuestRuleType.SPEED, Difficulty.EXPERT, 180, 23, 87, OperationType.CHAINS, 920, 1310, "3-Min Stamina"),
+                    StageSpec("Mirage Astronomer", "Chapter Boss · Expert Flow", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 31, 88, OperationType.MIXED, 1120, 1590, "Chapter Boss", isBoss = true)
                 )
             )
         )
 
-        // Chapter 19: Singularity Gate (9 Stages · Pro Precision & 14× Streak)
+        // Chapter 19: Singularity Gate (9 Stages · Pro Precision & 11× Streak)
         addAll(
             ch(
                 chapter = 19, chapterName = "Singularity Gate", arcName = ARC_5, startStageNumber = 153,
                 specs = listOf(
-                    StageSpec("92% Addition", "Expert addition at 92%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 22, 92, OperationType.ADD, 770, 1095, "Accuracy 92%"),
-                    StageSpec("92% Subtraction", "Expert subtraction at 92%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 21, 92, OperationType.SUB, 805, 1145, "Accuracy 92%"),
-                    StageSpec("2×2 Speed Run", "High-tempo Expert 2×2", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 19, 89, OperationType.MUL, 845, 1200, "Speed Drill"),
-                    StageSpec("92% Division", "Expert exact division at 92%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 19, 92, OperationType.DIV, 880, 1250, "Accuracy 92%"),
-                    StageSpec("Gate Herald", "Mid-Boss · 91% Gate", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 32, 91, OperationType.MIXED, 1040, 1480, "Mid-Boss", isBoss = true),
-                    StageSpec("92% Percentages", "Expert % precision at 92%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 19, 92, OperationType.PERCENT, 920, 1310, "Accuracy 92%"),
-                    StageSpec("Unbroken 14×", "14× clean streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 28, 90, OperationType.MIXED, 965, 1370, "14× Streak", targetCombo = 14, assistEligible = true),
-                    StageSpec("4-Min Pro Push", "240s high-volume Expert run", QuestRuleType.SPEED, Difficulty.EXPERT, 240, 49, 90, OperationType.MIXED, 1020, 1450, "4-Min Stamina"),
-                    StageSpec("Singularity Arbiter", "Chapter Boss · Final Gate", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 41, 91, OperationType.MIXED, 1240, 1765, "Chapter Boss", isBoss = true, assistEligible = true)
+                    StageSpec("90% Addition", "Expert addition at 90%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 18, 90, OperationType.ADD, 770, 1095, "Accuracy 90%"),
+                    StageSpec("90% Subtraction", "Expert subtraction at 90%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 17, 90, OperationType.SUB, 805, 1145, "Accuracy 90%"),
+                    StageSpec("2×2 Speed Run", "High-tempo Expert 2×2", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 15, 86, OperationType.MUL, 845, 1200, "Speed Drill"),
+                    StageSpec("90% Division", "Expert exact division at 90%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 90, OperationType.DIV, 880, 1250, "Accuracy 90%"),
+                    StageSpec("Gate Herald", "Mid-Boss · 89% Gate", QuestRuleType.BOSS, Difficulty.EXPERT, 150, 25, 89, OperationType.MIXED, 1040, 1480, "Mid-Boss", isBoss = true),
+                    StageSpec("90% Percentages", "Expert % precision at 90%+", QuestRuleType.PRECISION, Difficulty.EXPERT, 120, 15, 90, OperationType.PERCENT, 920, 1310, "Accuracy 90%"),
+                    StageSpec("Unbroken 11×", "11× clean streak on Expert Mix", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 22, 88, OperationType.MIXED, 965, 1370, "11× Streak", targetCombo = 11),
+                    StageSpec("4-Min Pro Push", "240s high-volume Expert run", QuestRuleType.SPEED, Difficulty.EXPERT, 240, 39, 88, OperationType.MIXED, 1020, 1450, "4-Min Stamina"),
+                    StageSpec("Singularity Arbiter", "Chapter Boss · Final Gate", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 32, 89, OperationType.MIXED, 1240, 1765, "Chapter Boss", isBoss = true)
                 )
             )
         )
@@ -538,15 +570,15 @@ object QuestCampaignCatalog {
             ch(
                 chapter = 20, chapterName = "Astral Crown", arcName = ARC_5, startStageNumber = 162,
                 specs = listOf(
-                    StageSpec("Crown Sums", "Top-speed Expert addition", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 23, 90, OperationType.ADD, 850, 1210, "Pro Speed"),
-                    StageSpec("Crown Gaps 12×", "12× streak on Expert −", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 26, 90, OperationType.SUB, 895, 1270, "12× Streak", targetCombo = 12),
-                    StageSpec("Crown Products", "92%+ Expert 2×2 trial", QuestRuleType.PRECISION, Difficulty.EXPERT, 150, 22, 92, OperationType.MUL, 940, 1335, "Accuracy 92%"),
-                    StageSpec("Crown Quotients", "Top-speed Expert division", QuestRuleType.SPEED, Difficulty.EXPERT, 150, 23, 90, OperationType.DIV, 985, 1400, "Pro Speed"),
-                    StageSpec("Crown Herald", "Mid-Boss · Pro Gauntlet", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 40, 91, OperationType.MIXED, 1160, 1650, "Mid-Boss", isBoss = true, assistEligible = true),
-                    StageSpec("Crown Squares 12×", "12× streak across 1²–50²", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 25, 90, OperationType.SQUARES, 1030, 1465, "12× Streak", targetCombo = 12),
-                    StageSpec("Crown Roots 92%", "92%+ on Expert √ & ³√", QuestRuleType.PRECISION, Difficulty.EXPERT, 150, 24, 92, OperationType.ROOTS_CUBES, 1085, 1540, "Accuracy 92%"),
-                    StageSpec("5-Min Olympiad", "Full 5-minute Expert marathon", QuestRuleType.SPEED, Difficulty.EXPERT, 300, 60, 90, OperationType.MIXED, 1180, 1680, "5-Min Stamina"),
-                    StageSpec("Omega Potato", "Final Boss · All 9 Operations", QuestRuleType.BOSS, Difficulty.EXPERT, 240, 52, 91, OperationType.MIXED, 1600, 2300, "Final Boss", isBoss = true)
+                    StageSpec("Crown Sums", "Top-speed Expert addition", QuestRuleType.SPEED, Difficulty.EXPERT, 120, 19, 88, OperationType.ADD, 850, 1210, "Pro Speed"),
+                    StageSpec("Crown Gaps 10×", "10× streak on Expert −", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 21, 88, OperationType.SUB, 895, 1270, "10× Streak", targetCombo = 10),
+                    StageSpec("Crown Products", "90%+ Expert 2×2 trial", QuestRuleType.PRECISION, Difficulty.EXPERT, 150, 18, 90, OperationType.MUL, 940, 1335, "Accuracy 90%"),
+                    StageSpec("Crown Quotients", "Top-speed Expert division", QuestRuleType.SPEED, Difficulty.EXPERT, 150, 19, 88, OperationType.DIV, 985, 1400, "Pro Speed"),
+                    StageSpec("Crown Herald", "Mid-Boss · Pro Gauntlet", QuestRuleType.BOSS, Difficulty.EXPERT, 180, 32, 89, OperationType.MIXED, 1160, 1650, "Mid-Boss", isBoss = true),
+                    StageSpec("Crown Squares 10×", "10× streak across 1²–50²", QuestRuleType.COMBO, Difficulty.EXPERT, 150, 20, 88, OperationType.SQUARES, 1030, 1465, "10× Streak", targetCombo = 10),
+                    StageSpec("Crown Roots 90%", "90%+ on Expert √ & ³√", QuestRuleType.PRECISION, Difficulty.EXPERT, 150, 19, 90, OperationType.ROOTS_CUBES, 1085, 1540, "Accuracy 90%"),
+                    StageSpec("5-Min Olympiad", "Full 5-minute Expert marathon", QuestRuleType.SPEED, Difficulty.EXPERT, 300, 48, 88, OperationType.MIXED, 1180, 1680, "5-Min Stamina"),
+                    StageSpec("Omega Potato", "Final Boss · All 9 Operations", QuestRuleType.BOSS, Difficulty.EXPERT, 240, 40, 89, OperationType.MIXED, 1600, 2300, "Final Boss", isBoss = true)
                 )
             )
         )

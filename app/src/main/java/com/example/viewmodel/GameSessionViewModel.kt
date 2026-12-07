@@ -326,18 +326,30 @@ class GameSessionViewModel(
             }
             val speedBonus = if (isFirstTry && responseMs < 1900L) 6 else if (isFirstTry && responseMs < 3300L) 3 else 0
             val pointsGained = (((10 + speedBonus) * state.difficulty.scoreMultiplier) * multiplier).roundToInt()
-            // Never regress an unlocked Speed Tier mid-sprint (avoids jarring tier drops & duplicate banners)
-            val maxAllowedTier = if (state.mode == GameMode.QUEST && state.questNode?.assistActive == true) 2 else 4
+            // Never regress an unlocked Speed Tier mid-sprint (avoids jarring tier drops & duplicate banners).
+            // Keep beginning Quest stages (Ch 1-2) and Adaptive Assist runs in small-number tiers.
+            val qNode = state.questNode
+            val maxAllowedTier = when {
+                state.mode == GameMode.QUEST && qNode?.assistActive == true ->
+                    if (state.difficulty == Difficulty.EASY) 1 else 2
+                state.mode == GameMode.QUEST && qNode != null && qNode.stageNumber <= 2 -> 1
+                state.mode == GameMode.QUEST && qNode != null && (qNode.chapter == 1 || (qNode.chapter == 2 && !qNode.isBoss)) -> 2
+                else -> 4
+            }
             val newTier = maxOf(
                 state.currentTier,
                 generator.computeDynamicTier(newCorrect, newCombo, state.totalDurationSeconds)
             ).coerceAtMost(maxAllowedTier)
-            val newTierProgress = generator.computeTierProgress(
-                correctCount = newCorrect,
-                currentCombo = newCombo,
-                currentTier = newTier,
-                durationSeconds = state.totalDurationSeconds
-            )
+            val newTierProgress = if (newTier >= maxAllowedTier) {
+                1f
+            } else {
+                generator.computeTierProgress(
+                    correctCount = newCorrect,
+                    currentCombo = newCombo,
+                    currentTier = newTier,
+                    durationSeconds = state.totalDurationSeconds
+                )
+            }
             val leveledUpTier = newTier > state.currentTier
             val newPeakTier = maxOf(state.peakTier, newTier)
 

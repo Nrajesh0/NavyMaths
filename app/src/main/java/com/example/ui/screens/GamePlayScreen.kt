@@ -1088,7 +1088,7 @@ private fun SessionSummaryView(
     val bannerText = when {
         summary.leveledUp -> "Level Up · Welcome to Level ${summary.newLevel} (+50c)"
         summary.mode == GameMode.QUEST && !summary.questCleared && summary.questAssistNextRun ->
-            "Adaptive Assist Ready · Next try eases targets & pace slightly"
+            "Adaptive Assist Ready · Next try uses easier numbers & targets"
         summary.mode == GameMode.QUEST && baseQuestNode != null && summary.questCleared && summary.questStarsEarned < 3 -> {
             if (summary.questStarsEarned == 1) {
                 "Next: 2★ at ${baseQuestNode.twoStarTarget} solved · ${baseQuestNode.twoStarAccuracy}% acc"
