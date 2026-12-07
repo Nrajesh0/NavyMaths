@@ -182,7 +182,7 @@ fun GamePauseOverlay(
                     // Quick SFX & Haptics Toggles
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Surface(
                             onClick = {
@@ -190,11 +190,10 @@ fun GamePauseOverlay(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                                 .testTag("pause_toggle_sound"),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (soundEnabled) palette.skySoft else palette.subtleSurface,
-                            border = BorderStroke(1.dp, if (soundEnabled) palette.sky.copy(alpha = 0.45f) else palette.border)
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (soundEnabled) palette.emeraldSoft else palette.subtleSurface
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -203,14 +202,14 @@ fun GamePauseOverlay(
                                 Icon(
                                     imageVector = if (soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
                                     contentDescription = "Toggle sound",
-                                    tint = if (soundEnabled) palette.sky else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp)
+                                    tint = if (soundEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (soundEnabled) "SFX" else "Muted",
-                                    color = if (soundEnabled) palette.skyDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    text = if (soundEnabled) "Sound On" else "Muted",
+                                    color = if (soundEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
                                 )
                             }
@@ -220,11 +219,10 @@ fun GamePauseOverlay(
                             onClick = onToggleHaptics,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                                 .testTag("pause_toggle_haptics"),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (hapticsEnabled) palette.indigoSoft else palette.subtleSurface,
-                            border = BorderStroke(1.dp, if (hapticsEnabled) palette.indigo.copy(alpha = 0.45f) else palette.border)
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (hapticsEnabled) palette.emeraldSoft else palette.subtleSurface
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -233,14 +231,14 @@ fun GamePauseOverlay(
                                 Icon(
                                     imageVector = Icons.Rounded.Vibration,
                                     contentDescription = "Toggle haptics",
-                                    tint = if (hapticsEnabled) palette.indigo else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(17.dp)
+                                    tint = if (hapticsEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (hapticsEnabled) "Haptics" else "Off",
-                                    color = if (hapticsEnabled) palette.indigoDeep else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    text = if (hapticsEnabled) "Haptics On" else "Haptics Off",
+                                    color = if (hapticsEnabled) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
                                 )
                             }
@@ -376,7 +374,7 @@ fun HighScorePill(
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.5.sp
+                    fontSize = 11.5.sp
                 ),
                 maxLines = 1,
                 textAlign = TextAlign.Center

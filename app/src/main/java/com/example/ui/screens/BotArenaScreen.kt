@@ -255,7 +255,7 @@ fun BotArenaScreen(
                                             color = if (palette.isDark) Color.White else textAccent,
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 10.5.sp
+                                                fontSize = 11.5.sp
                                             ),
                                             maxLines = 1,
                                             softWrap = false,
@@ -272,7 +272,7 @@ fun BotArenaScreen(
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = JetBrainsMonoFontFamily,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 10.5.sp
+                                                fontSize = 11.5.sp
                                             ),
                                             maxLines = 1,
                                             softWrap = false,

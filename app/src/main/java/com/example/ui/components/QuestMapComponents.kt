@@ -222,10 +222,10 @@ fun StickyChapterNavigatorBar(
     val hasNext = meta.chapter < totalChapters
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-        border = BorderStroke(1.2.dp, chapterFill.copy(alpha = 0.55f)),
-        shadowElevation = 6.dp,
+        shape = RoundedCornerShape(50),
+        color = palette.dockSurface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        shadowElevation = 10.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("quest_sticky_chapter_bar")
@@ -233,7 +233,7 @@ fun StickyChapterNavigatorBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -246,83 +246,84 @@ fun StickyChapterNavigatorBar(
                 },
                 enabled = hasPrev,
                 shape = CircleShape,
-                color = if (hasPrev) palette.subtleSurface else Color.Transparent,
+                color = if (hasPrev) palette.heroSurfaceElevated else Color.Transparent,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(42.dp)
                     .testTag("quest_sticky_prev_ch")
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronLeft,
                         contentDescription = "Previous chapter",
-                        tint = if (hasPrev) MaterialTheme.colorScheme.onSurface else palette.border,
+                        tint = if (hasPrev) palette.heroInk else palette.heroMutedInk.copy(alpha = 0.35f),
                         modifier = Modifier.size(22.dp)
                     )
                 }
             }
 
-            Surface(
-                onClick = {
-                    SoundEffectEngine.playTap()
-                    onOpenAtlas()
-                },
-                shape = RoundedCornerShape(12.dp),
-                color = chapterFill.copy(alpha = 0.12f),
+            Row(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp)
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("quest_sticky_open_atlas")
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        SoundEffectEngine.playTap()
+                        onOpenAtlas()
+                    }
+                    .defaultMinSize(minHeight = 42.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .testTag("quest_sticky_open_atlas"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(chapterFill)
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "CH ${meta.chapter}/$totalChapters · ${meta.arcName.uppercase()}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.sp,
+                                fontFamily = JetBrainsMonoFontFamily,
                                 letterSpacing = 0.5.sp
                             ),
-                            color = chapterDeep,
+                            color = palette.heroMutedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = meta.name,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.heroInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "${meta.earnedStars}/${meta.maxStars}★",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.amberDeep
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Open Chapter Atlas",
-                            tint = chapterDeep,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${meta.earnedStars}/${meta.maxStars}★",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.amber
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Open Chapter Atlas",
+                        tint = palette.heroMutedInk,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
@@ -335,16 +336,16 @@ fun StickyChapterNavigatorBar(
                 },
                 enabled = hasNext,
                 shape = CircleShape,
-                color = if (hasNext) palette.subtleSurface else Color.Transparent,
+                color = if (hasNext) palette.heroSurfaceElevated else Color.Transparent,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(42.dp)
                     .testTag("quest_sticky_next_ch")
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = "Next chapter",
-                        tint = if (hasNext) MaterialTheme.colorScheme.onSurface else palette.border,
+                        tint = if (hasNext) palette.heroInk else palette.heroMutedInk.copy(alpha = 0.35f),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -409,7 +410,7 @@ fun QuestPathConnector(
 }
 
 /**
- * Rich, sculpted chapter header banner with diagonal tint, geometric rings, and mastery meter.
+ * Calm, editorial chapter header card with clean accent rail, crisp ink hierarchy, and star meter.
  */
 @Composable
 fun QuestChapterHeaderBanner(
@@ -420,147 +421,219 @@ fun QuestChapterHeaderBanner(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
-    val fg = palette.contentColorFor(fillColor)
     val masteryFraction by animateFloatAsState(
         targetValue = (meta.earnedStars.toFloat() / meta.maxStars.coerceAtLeast(1)).coerceIn(0f, 1f),
         animationSpec = tween(420),
         label = "ch_mastery_${meta.chapter}"
     )
+    val chapterNumLabel = meta.chapter.toString().padStart(2, '0')
+    val clickHandler = if (onClick != null) {
+        {
+            SoundEffectEngine.playTap()
+            onClick()
+        }
+    } else null
 
-    val cardModifier = if (onClick != null) {
-        modifier
-            .fillMaxWidth()
-            .clickable {
-                SoundEffectEngine.playTap()
-                onClick()
-            }
-    } else {
-        modifier.fillMaxWidth()
-    }
-
-    Surface(
-        modifier = cardModifier,
-        shape = RoundedCornerShape(22.dp),
-        color = fillColor,
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.14f))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            fillColor,
-                            deepColor.copy(alpha = 0.85f)
-                        )
-                    )
-                )
+    if (meta.unlocked) {
+        ObsidianHeroCard(
+            modifier = modifier,
+            glowColor = fillColor,
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            onClick = clickHandler
         ) {
-            // Subtle architectural watermark rings
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val rCenter = Offset(size.width * 0.90f, size.height * 0.42f)
-                drawCircle(
-                    color = fg.copy(alpha = 0.08f),
-                    radius = size.height * 0.56f,
-                    center = rCenter
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = chapterNumLabel,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 54.sp,
+                        letterSpacing = (-2).sp
+                    ),
+                    color = Color.White.copy(alpha = 0.08f),
+                    modifier = Modifier.align(Alignment.TopEnd)
                 )
-                drawCircle(
-                    color = fg.copy(alpha = 0.06f),
-                    radius = size.height * 0.84f,
-                    center = rCenter,
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(fillColor)
+                                )
+                                Text(
+                                    text = "CH $chapterNumLabel · ${meta.arcName.uppercase()} · ${meta.difficultyLabel.uppercase()}",
+                                    color = palette.heroMutedInk,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        letterSpacing = 0.6.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = meta.name,
+                                color = palette.heroInk,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = palette.heroSurfaceElevated,
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = palette.amber,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "${meta.earnedStars}/${meta.maxStars}",
+                                    color = palette.heroInk,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.14f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(masteryFraction)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(fillColor)
+                            )
+                        }
+                        Text(
+                            text = "${meta.clearedStages}/${meta.stageCount} stages",
+                            color = palette.heroMutedInk,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        CleanCard(
+            modifier = modifier.fillMaxWidth(),
+            cornerRadius = 24.dp,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+            onClick = clickHandler
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.subtleSurface),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "CHAPTER ${meta.chapter}  ·  ${meta.difficultyLabel.uppercase()}",
-                            color = fg.copy(alpha = 0.84f),
+                            text = chapterNumLabel,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${meta.arcName.uppercase()} · ${meta.difficultyLabel.uppercase()}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.7.sp
+                                fontFamily = JetBrainsMonoFontFamily,
+                                letterSpacing = 0.5.sp
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = meta.name,
-                            color = fg,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            )
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = fg.copy(alpha = 0.18f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = fg,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "${meta.earnedStars}/${meta.maxStars}",
-                                color = fg,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
                     }
                 }
-
-                // Integrated Chapter Completion Bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = palette.subtleSurface
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(fg.copy(alpha = 0.20f))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(masteryFraction)
-                                .clip(RoundedCornerShape(50))
-                                .background(fg.copy(alpha = 0.92f))
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Locked chapter",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "${meta.stageCount} stages",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily
+                            )
                         )
                     }
-                    Text(
-                        text = "${meta.clearedStages}/${meta.stageCount} stages",
-                        color = fg.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
                 }
             }
         }
@@ -634,18 +707,16 @@ fun QuestStageNodeRow(
             if (isCurrentFrontier) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (node.isBoss) palette.amber else chapterFill,
-                    shadowElevation = 2.dp
+                    color = if (node.isBoss) palette.amber else chapterFill
                 ) {
                     Text(
                         text = if (node.isBoss) "BOSS NEXT" else "UP NEXT",
                         color = palette.contentColorFor(if (node.isBoss) palette.amber else chapterFill),
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.7.sp,
-                            fontSize = 10.sp
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
                         ),
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -658,11 +729,10 @@ fun QuestStageNodeRow(
                         text = "BOSS",
                         color = palette.amberDeep,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.7.sp,
-                            fontSize = 9.sp
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
                         ),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -782,7 +852,7 @@ fun QuestStageNodeRow(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             ),
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
@@ -808,39 +878,26 @@ fun QuestStageNodeRow(
             Text(
                 text = node.title,
                 color = if (unlocked) MaterialTheme.colorScheme.onBackground
-                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+                style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(3.dp))
-            val ruleBg = when (node.ruleType) {
-                QuestRuleType.PRECISION -> palette.skySoft
-                QuestRuleType.SQUARES -> palette.indigoSoft
-                QuestRuleType.COMBO -> palette.amberSoft
-                QuestRuleType.BOSS -> palette.coralSoft
-                QuestRuleType.SPEED -> palette.subtleSurface
-            }
-            val ruleFg = when (node.ruleType) {
-                QuestRuleType.PRECISION -> palette.skyDeep
-                QuestRuleType.SQUARES -> palette.indigoDeep
-                QuestRuleType.COMBO -> palette.amberDeep
-                QuestRuleType.BOSS -> palette.coralDeep
-                QuestRuleType.SPEED -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Surface(shape = RoundedCornerShape(8.dp), color = ruleBg) {
-                val topicBit = node.conceptTag.ifBlank { node.ruleType.badge }
+            Spacer(Modifier.height(4.dp))
+            val topicBit = node.conceptTag.ifBlank { node.ruleType.badge }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = palette.subtleSurface
+            ) {
                 Text(
                     text = "$topicBit · ${node.operation.symbol}",
-                    color = ruleFg,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp
-                    ),
+                    color = if (unlocked) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                 )
             }
         }
@@ -959,7 +1016,7 @@ fun ChapterAtlasModalSheet(
                             text = "UP NEXT · CHAPTER ${frontierNode.chapter}",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 10.sp
+                                fontSize = 11.sp
                             ),
                             color = fDeep
                         )
@@ -1124,7 +1181,7 @@ fun ChapterAtlasModalSheet(
                                                     color = chDeep,
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 9.sp
+                                                        fontSize = 11.sp
                                                     ),
                                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                 )
@@ -1418,12 +1475,12 @@ private fun StarTierChip(label: String, spec: String, highlight: Boolean = false
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 11.sp),
                 color = if (highlight) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = spec,
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

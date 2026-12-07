@@ -70,6 +70,7 @@ import com.example.data.model.GameCatalog
 import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
 import com.example.ui.components.AnimatedQuestChest
+import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.ChapterAtlasModalSheet
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
@@ -250,98 +251,40 @@ fun QuestMapScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    AtmosphericScreenCanvas(modifier = modifier) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Minimal, airy Quests Header (Rank + Chapters Atlas trigger + Settings)
+            // Unified 2026 Quests Header
             item {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(top = 4.dp, bottom = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    SoundEffectEngine.playTap()
-                                    showAtlasSheet = true
-                                }
-                        ) {
-                            Text(
-                                text = "Quests",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = NunitoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = currentRank.title,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "·",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = palette.amber,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = "$totalStars/$maxStars",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = palette.amberDeep
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.example.ui.components.AppTabHeader(
+                        title = "Quests",
+                        subtitle = "${currentRank.title} · ★ $totalStars/$maxStars",
+                        onTitleClick = {
+                            SoundEffectEngine.playTap()
+                            showAtlasSheet = true
+                        },
+                        trailing = {
                             Surface(
                                 onClick = {
                                     SoundEffectEngine.playTap()
                                     showAtlasSheet = true
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                color = palette.subtleSurface,
-                                border = BorderStroke(1.dp, palette.border),
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surface,
+                                shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
+                                    .defaultMinSize(minHeight = 38.dp)
                                     .testTag("quest_open_atlas_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
@@ -349,11 +292,11 @@ fun QuestMapScreen(
                                         imageVector = Icons.Rounded.Map,
                                         contentDescription = "Open 20-Chapter Campaign Atlas",
                                         tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "Ch $visibleChapter/20",
-                                        style = MaterialTheme.typography.labelLarge.copy(
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -363,7 +306,7 @@ fun QuestMapScreen(
                                         imageVector = Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -374,7 +317,7 @@ fun QuestMapScreen(
                                 }
                             )
                         }
-                    }
+                    )
 
                     // Only shown when a milestone chest is actually unlocked & ready to claim
                     val firstReady = readyChests.firstOrNull()
@@ -725,7 +668,7 @@ fun QuestMapScreen(
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 18.dp)
+                .padding(end = 18.dp, bottom = 102.dp)
         ) {
             val (fFill, _) = chapterThemes[(frontierNode.chapter - 1) % chapterThemes.size]
             Surface(

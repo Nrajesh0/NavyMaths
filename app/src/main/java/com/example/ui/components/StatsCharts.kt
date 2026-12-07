@@ -157,7 +157,7 @@ fun SpeedIndexGauge(
                     fontFamily = NunitoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.8.sp,
-                    fontSize = 10.sp
+                    fontSize = 11.sp
                 ),
                 color = if (score > 0) palette.skyDeep else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -360,7 +360,7 @@ private fun RadarLabelBadge(
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp
+                fontSize = 11.sp
             ),
             color = if (axis.isTested) axis.textAccent else palette.border
         )
@@ -580,18 +580,18 @@ fun PerformanceTrendChart(
                 text = formatMetric(paddedMax),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 9.sp
+                    fontSize = 11.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp)
             )
             Text(
                 text = formatMetric(paddedMin),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 9.sp
+                    fontSize = 11.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp)
             )
         }

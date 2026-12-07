@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Curated Light & Dark paper-inspired surface themes for NavyMaths.
- * Warm Paper is the preserved signature default.
+ * Curated 2026 Light & Dark spatial surface themes.
+ * All existing preset IDs are preserved verbatim for seamless user settings migration.
  */
 enum class SurfaceThemePreset(
     val id: String,
@@ -28,108 +28,132 @@ enum class SurfaceThemePreset(
     val onBackground: Color,
     val onSurface: Color,
     val onSurfaceVariant: Color,
-    val keyShadow: Color
+    val keyShadow: Color,
+    val heroSurface: Color,
+    val heroSurfaceElevated: Color,
+    val dockSurface: Color
 ) {
-    // --- Light Study Palettes ---
+    // --- Light Spatial Palettes ---
     LIGHT_PAPER(
         id = "light_paper",
-        label = "Warm Paper",
-        subtitle = "Soft study cream",
+        label = "Mineral Porcelain",
+        subtitle = "Crisp 2026 studio light",
         isDark = false,
-        background = Color(0xFFF3EEE3),
-        surface = Color(0xFFFFFDF9),
-        subtleSurface = Color(0xFFE8E0D0),
-        border = Color(0xFFD2C7B4),
-        onBackground = Color(0xFF1F1C17),
-        onSurface = Color(0xFF1F1C17),
-        onSurfaceVariant = Color(0xFF574F44),
-        keyShadow = Color(0xFFCDC2AE)
+        background = Color(0xFFF2F2F5),
+        surface = Color(0xFFFFFFFF),
+        subtleSurface = Color(0xFFE7E8EE),
+        border = Color(0xFFD9DCE5),
+        onBackground = Color(0xFF0E1117),
+        onSurface = Color(0xFF0E1117),
+        onSurfaceVariant = Color(0xFF5A6270),
+        keyShadow = Color(0xFFCFD4DF),
+        heroSurface = Color(0xFF11141C),
+        heroSurfaceElevated = Color(0xFF1D2230),
+        dockSurface = Color(0xFF12151E)
     ),
     LIGHT_SNOW(
         id = "light_snow",
         label = "Pure Snow",
-        subtitle = "Crisp gallery white",
+        subtitle = "High-key glacier white",
         isDark = false,
-        background = Color(0xFFF5F7FA),
+        background = Color(0xFFF4F6FA),
         surface = Color(0xFFFFFFFF),
-        subtleSurface = Color(0xFFEBEEF4),
-        border = Color(0xFFD4DCE7),
-        onBackground = Color(0xFF111827),
-        onSurface = Color(0xFF111827),
-        onSurfaceVariant = Color(0xFF4B5565),
-        keyShadow = Color(0xFFCBD4E1)
+        subtleSurface = Color(0xFFE9EDF5),
+        border = Color(0xFFD6DDE9),
+        onBackground = Color(0xFF0B1220),
+        onSurface = Color(0xFF0B1220),
+        onSurfaceVariant = Color(0xFF4C5A70),
+        keyShadow = Color(0xFFCBD4E3),
+        heroSurface = Color(0xFF0D1526),
+        heroSurfaceElevated = Color(0xFF18243D),
+        dockSurface = Color(0xFF0E1729)
     ),
     LIGHT_MIST(
         id = "light_mist",
         label = "Sage Mist",
-        subtitle = "Calm botanical tint",
+        subtitle = "Soft botanical mineral",
         isDark = false,
-        background = Color(0xFFEBF0EC),
-        surface = Color(0xFFF9FCF9),
-        subtleSurface = Color(0xFFDDE7E0),
-        border = Color(0xFFC1D0C5),
-        onBackground = Color(0xFF14231B),
-        onSurface = Color(0xFF14231B),
-        onSurfaceVariant = Color(0xFF455A4E),
-        keyShadow = Color(0xFFB9C9BE)
+        background = Color(0xFFEDF2EE),
+        surface = Color(0xFFFAFDFB),
+        subtleSurface = Color(0xFFDFE9E2),
+        border = Color(0xFFC8D7CC),
+        onBackground = Color(0xFF0F1F17),
+        onSurface = Color(0xFF0F1F17),
+        onSurfaceVariant = Color(0xFF465C50),
+        keyShadow = Color(0xFFBCD0C2),
+        heroSurface = Color(0xFF101D17),
+        heroSurfaceElevated = Color(0xFF1B2E25),
+        dockSurface = Color(0xFF111F18)
     ),
 
-    // --- Dark Focus Palettes ---
+    // --- Dark Spatial Palettes ---
     DARK_NAVY(
         id = "dark_navy",
         label = "Midnight Navy",
-        subtitle = "Signature deep navy",
+        subtitle = "Deep spatial cobalt",
         isDark = true,
-        background = Color(0xFF081226),
-        surface = Color(0xFF101E38),
-        subtleSurface = Color(0xFF182C4F),
-        border = Color(0xFF263F6B),
-        onBackground = Color(0xFFF4F8FF),
-        onSurface = Color(0xFFF2F6FF),
-        onSurfaceVariant = Color(0xFFAEBFDC),
-        keyShadow = Color(0xFF050B18)
+        background = Color(0xFF080C15),
+        surface = Color(0xFF111827),
+        subtleSurface = Color(0xFF1B2437),
+        border = Color(0xFF28344D),
+        onBackground = Color(0xFFF8FAFC),
+        onSurface = Color(0xFFF8FAFC),
+        onSurfaceVariant = Color(0xFF9EABC2),
+        keyShadow = Color(0xFF050810),
+        heroSurface = Color(0xFF162036),
+        heroSurfaceElevated = Color(0xFF22304D),
+        dockSurface = Color(0xFF182236)
     ),
     DARK_CARBON(
         id = "dark_carbon",
         label = "Warm Espresso",
-        subtitle = "Cozy dark parchment",
+        subtitle = "Nocturne warm ink",
         isDark = true,
-        background = Color(0xFF161411),
-        surface = Color(0xFF211E19),
-        subtleSurface = Color(0xFF2D2822),
-        border = Color(0xFF403930),
-        onBackground = Color(0xFFF5F0E6),
-        onSurface = Color(0xFFF3EDE2),
-        onSurfaceVariant = Color(0xFFB7AEA1),
-        keyShadow = Color(0xFF0D0B09)
+        background = Color(0xFF11100E),
+        surface = Color(0xFF1C1A17),
+        subtleSurface = Color(0xFF282520),
+        border = Color(0xFF3A352E),
+        onBackground = Color(0xFFF7F4EE),
+        onSurface = Color(0xFFF7F4EE),
+        onSurfaceVariant = Color(0xFFB5ADA0),
+        keyShadow = Color(0xFF090807),
+        heroSurface = Color(0xFF23201B),
+        heroSurfaceElevated = Color(0xFF312D26),
+        dockSurface = Color(0xFF24211C)
     ),
     DARK_OBSIDIAN(
         id = "dark_obsidian",
         label = "Graphite",
-        subtitle = "Neutral studio slate",
+        subtitle = "Neutral studio dark",
         isDark = true,
-        background = Color(0xFF111318),
-        surface = Color(0xFF1A1D24),
-        subtleSurface = Color(0xFF252A34),
-        border = Color(0xFF363D4C),
-        onBackground = Color(0xFFF5F7FB),
-        onSurface = Color(0xFFF2F5FA),
-        onSurfaceVariant = Color(0xFFB0B8C7),
-        keyShadow = Color(0xFF090B0E)
+        background = Color(0xFF0C0E13),
+        surface = Color(0xFF151821),
+        subtleSurface = Color(0xFF202532),
+        border = Color(0xFF30374A),
+        onBackground = Color(0xFFF8FAFC),
+        onSurface = Color(0xFFF8FAFC),
+        onSurfaceVariant = Color(0xFFA2ABB9),
+        keyShadow = Color(0xFF06070A),
+        heroSurface = Color(0xFF1B202D),
+        heroSurfaceElevated = Color(0xFF282F40),
+        dockSurface = Color(0xFF1C212E)
     ),
     DARK_AMOLED(
         id = "dark_amoled",
         label = "AMOLED Pitch",
-        subtitle = "True #000000 black",
+        subtitle = "True #000000 OLED",
         isDark = true,
         background = Color(0xFF000000),
-        surface = Color(0xFF0E1015),
-        subtleSurface = Color(0xFF1A1E27),
-        border = Color(0xFF2B3140),
+        surface = Color(0xFF0E1016),
+        subtleSurface = Color(0xFF191D26),
+        border = Color(0xFF29303E),
         onBackground = Color(0xFFFFFFFF),
-        onSurface = Color(0xFFFAFAFC),
-        onSurfaceVariant = Color(0xFFB5BECF),
-        keyShadow = Color(0xFF000000)
+        onSurface = Color(0xFFFFFFFF),
+        onSurfaceVariant = Color(0xFFA8B3C7),
+        keyShadow = Color(0xFF000000),
+        heroSurface = Color(0xFF141822),
+        heroSurfaceElevated = Color(0xFF202636),
+        dockSurface = Color(0xFF151923)
     );
 
     companion object {
@@ -141,9 +165,7 @@ enum class SurfaceThemePreset(
 }
 
 /**
- * Curated Accent Color presets tuned for Warm Paper & Dark Mode with WCAG-safe foreground colors.
- * Accent choices style navigation, primary buttons, and active states without overriding
- * semantic gameplay feedback (Success Green, Error Red, Reward Gold).
+ * Curated 2026 Luminous Accent Presets (crisp electric chroma with WCAG-safe contrast).
  */
 enum class AccentColorPreset(
     val id: String,
@@ -161,87 +183,87 @@ enum class AccentColorPreset(
 ) {
     INDIGO(
         id = "accent_indigo",
-        label = "Navy Cobalt",
-        lightPrimary = Color(0xFF264FD6),
+        label = "Electric Cobalt",
+        lightPrimary = Color(0xFF2E5BFF),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF1E3FA8),
-        lightSoft = Color(0xFFE6ECFF),
-        lightLip = Color(0xFF1A399E),
-        darkPrimary = Color(0xFF6C92FF),
-        onDarkPrimary = Color(0xFF071126),
-        darkTextOnSoft = Color(0xFFA8C0FF),
-        darkSoft = Color(0xFF1A264D),
-        darkLip = Color(0xFF4266CC)
+        lightTextOnSoft = Color(0xFF1D40C4),
+        lightSoft = Color(0xFFE9EEFF),
+        lightLip = Color(0xFF1F42CC),
+        darkPrimary = Color(0xFF6B8EFF),
+        onDarkPrimary = Color(0xFF06102B),
+        darkTextOnSoft = Color(0xFFB5C8FF),
+        darkSoft = Color(0xFF19274D),
+        darkLip = Color(0xFF4769D6)
     ),
     EMERALD(
         id = "accent_emerald",
-        label = "Forest Emerald",
-        lightPrimary = Color(0xFF0E9460),
+        label = "Mint Volt",
+        lightPrimary = Color(0xFF0D9488),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF096B44),
-        lightSoft = Color(0xFFDFF5EA),
-        lightLip = Color(0xFF096B44),
-        darkPrimary = Color(0xFF2ED18A),
-        onDarkPrimary = Color(0xFF052115),
-        darkTextOnSoft = Color(0xFF7AEAB8),
-        darkSoft = Color(0xFF113124),
-        darkLip = Color(0xFF16965E)
+        lightTextOnSoft = Color(0xFF0F766E),
+        lightSoft = Color(0xFFE5F7F5),
+        lightLip = Color(0xFF0B736A),
+        darkPrimary = Color(0xFF2DD4BF),
+        onDarkPrimary = Color(0xFF03221F),
+        darkTextOnSoft = Color(0xFF81EFE0),
+        darkSoft = Color(0xFF0E322E),
+        darkLip = Color(0xFF17A090)
     ),
     CYAN(
         id = "accent_cyan",
-        label = "Ocean Teal",
-        lightPrimary = Color(0xFF0D8A9E),
+        label = "Hyper Sky",
+        lightPrimary = Color(0xFF0284C7),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF0A6473),
-        lightSoft = Color(0xFFDEF3F7),
-        lightLip = Color(0xFF086575),
-        darkPrimary = Color(0xFF38C6DB),
-        onDarkPrimary = Color(0xFF051E24),
-        darkTextOnSoft = Color(0xFF7EE4F2),
-        darkSoft = Color(0xFF102E38),
-        darkLip = Color(0xFF148CA0)
+        lightTextOnSoft = Color(0xFF0369A1),
+        lightSoft = Color(0xFFE5F4FD),
+        lightLip = Color(0xFF036499),
+        darkPrimary = Color(0xFF38BDF8),
+        onDarkPrimary = Color(0xFF041C2B),
+        darkTextOnSoft = Color(0xFF8ADCFC),
+        darkSoft = Color(0xFF0E2C42),
+        darkLip = Color(0xFF178CC2)
     ),
     AMBER(
         id = "accent_amber",
-        label = "Honey Amber",
-        lightPrimary = Color(0xFFC97A08),
+        label = "Solar Amber",
+        lightPrimary = Color(0xFFD97706),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF965704),
-        lightSoft = Color(0xFFFCEFD4),
-        lightLip = Color(0xFF995A04),
-        darkPrimary = Color(0xFFF5B82E),
-        onDarkPrimary = Color(0xFF211603),
-        darkTextOnSoft = Color(0xFFFDE08B),
-        darkSoft = Color(0xFF36280E),
-        darkLip = Color(0xFFB38010)
+        lightTextOnSoft = Color(0xFF92400E),
+        lightSoft = Color(0xFFFEF3DC),
+        lightLip = Color(0xFFA65803),
+        darkPrimary = Color(0xFFFBBF24),
+        onDarkPrimary = Color(0xFF211602),
+        darkTextOnSoft = Color(0xFFFDE28A),
+        darkSoft = Color(0xFF38290D),
+        darkLip = Color(0xFFC28C0E)
     ),
     ROSE(
         id = "accent_rose",
-        label = "Crimson Rose",
-        lightPrimary = Color(0xFFD13853),
+        label = "Neon Coral",
+        lightPrimary = Color(0xFFE11D48),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF9E2239),
-        lightSoft = Color(0xFFFDE5EA),
-        lightLip = Color(0xFFA3223A),
-        darkPrimary = Color(0xFFFB7189),
-        onDarkPrimary = Color(0xFF26080E),
-        darkTextOnSoft = Color(0xFFFDA4B5),
-        darkSoft = Color(0xFF3B1822),
-        darkLip = Color(0xFFC23E58)
+        lightTextOnSoft = Color(0xFF9F1239),
+        lightSoft = Color(0xFFFDE8ED),
+        lightLip = Color(0xFFB31438),
+        darkPrimary = Color(0xFFFB7185),
+        onDarkPrimary = Color(0xFF26070D),
+        darkTextOnSoft = Color(0xFFFDA4B4),
+        darkSoft = Color(0xFF3C1722),
+        darkLip = Color(0xFFC93E56)
     ),
     VIOLET(
         id = "accent_violet",
-        label = "Plum Violet",
-        lightPrimary = Color(0xFF7145D6),
+        label = "Ultraviolet",
+        lightPrimary = Color(0xFF7C3AED),
         onLightPrimary = Color.White,
-        lightTextOnSoft = Color(0xFF542EA8),
-        lightSoft = Color(0xFFEFE8FF),
-        lightLip = Color(0xFF522DA6),
+        lightTextOnSoft = Color(0xFF5B21B6),
+        lightSoft = Color(0xFFF1EBFE),
+        lightLip = Color(0xFF5C28BD),
         darkPrimary = Color(0xFFA78BFA),
-        onDarkPrimary = Color(0xFF160B2E),
-        darkTextOnSoft = Color(0xFFD8C7FF),
-        darkSoft = Color(0xFF291E4A),
-        darkLip = Color(0xFF7454C9)
+        onDarkPrimary = Color(0xFF160A2E),
+        darkTextOnSoft = Color(0xFFD9CAFF),
+        darkSoft = Color(0xFF281D4D),
+        darkLip = Color(0xFF7756CC)
     );
 
     companion object {
@@ -253,43 +275,52 @@ enum class AccentColorPreset(
 
 @Immutable
 data class NumSparkPalette(
-    // Active User Accent Tokens (Buttons, active tabs, selected chips, highlights)
+    // Active User Accent Tokens
     val emerald: Color,
-    val emeraldDeep: Color, // High-contrast label text on emeraldSoft / card surfaces
+    val emeraldDeep: Color,
     val emeraldSoft: Color,
-    val accentLip: Color,   // Rich 3D underside lip for primary ChunkyButtons
-    val onAccent: Color,    // Guaranteed readable foreground on top of emerald fill
+    val accentLip: Color,
+    val onAccent: Color,
 
-    // Fixed Semantic Success Tokens (ALWAYS true green for correct answers & completed checks)
+    // Fixed Semantic Success Tokens
     val success: Color,
     val successDeep: Color,
     val successSoft: Color,
     val successLip: Color,
     val onSuccess: Color,
 
-    // Fixed Semantic Info / Cool Secondary Tokens
+    // Fixed Semantic Info Tokens
     val sky: Color,
     val skyDeep: Color,
     val skySoft: Color,
 
-    // Fixed Semantic Reward / Streak / Retry / Fever Gold Tokens
+    // Fixed Semantic Reward / Streak / Gold Tokens
     val amber: Color,
     val amberDeep: Color,
     val amberSoft: Color,
     val amberLip: Color,
     val onAmber: Color,
 
-    // Fixed Semantic Error / Danger / Lives Coral Tokens
+    // Fixed Semantic Error / Danger Tokens
     val coral: Color,
     val coralDeep: Color,
     val coralSoft: Color,
     val coralLip: Color,
     val onCoral: Color,
 
-    // Fixed Semantic Study / Dojo / ELO Indigo Tokens
+    // Fixed Semantic Study / Indigo Tokens
     val indigo: Color,
     val indigoDeep: Color,
     val indigoSoft: Color,
+
+    // 2026 Spatial Hero & Floating Dock Tokens
+    val heroSurface: Color,
+    val heroSurfaceElevated: Color,
+    val heroInk: Color,
+    val heroMutedInk: Color,
+    val heroAccent: Color,
+    val onHeroAccent: Color,
+    val dockSurface: Color,
 
     // Neutral Structural Tokens
     val border: Color,
@@ -297,21 +328,15 @@ data class NumSparkPalette(
     val keyShadow: Color,
     val isDark: Boolean
 ) {
-    /**
-     * Returns high-contrast ink or white for any filled button, pill, or banner background.
-     */
     fun contentColorFor(fill: Color): Color {
         val luma = 0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue
-        return if (luma > 0.56f) Color(0xFF0A1220) else Color.White
+        return if (luma > 0.56f) Color(0xFF0B111C) else Color.White
     }
 
-    /**
-     * Returns a rich darkened 3D lip shade for any filled button or disc face.
-     */
     fun lipColorFor(fill: Color): Color = Color(
-        red = (fill.red * 0.72f).coerceIn(0f, 1f),
-        green = (fill.green * 0.72f).coerceIn(0f, 1f),
-        blue = (fill.blue * 0.72f).coerceIn(0f, 1f),
+        red = (fill.red * 0.74f).coerceIn(0f, 1f),
+        green = (fill.green * 0.74f).coerceIn(0f, 1f),
+        blue = (fill.blue * 0.74f).coerceIn(0f, 1f),
         alpha = fill.alpha
     )
 }
@@ -335,18 +360,25 @@ val LocalNumSparkPalette = staticCompositionLocalOf {
         amberDeep = BrandAmberDeep,
         amberSoft = BrandAmberSoft,
         amberLip = BrandAmberLip,
-        onAmber = Color.White,
+        onAmber = Color(0xFF1F1503),
         coral = BrandCoral,
         coralDeep = BrandCoralDeep,
         coralSoft = BrandCoralSoft,
         coralLip = BrandCoralLip,
         onCoral = Color.White,
-        indigo = Color(0xFF4F5CE6),
-        indigoDeep = Color(0xFF3740B0),
-        indigoSoft = Color(0xFFE8EBFF),
+        indigo = BrandIndigo,
+        indigoDeep = BrandIndigoDeep,
+        indigoSoft = BrandIndigoSoft,
+        heroSurface = HeroObsidian,
+        heroSurfaceElevated = HeroObsidianElevated,
+        heroInk = HeroObsidianInk,
+        heroMutedInk = HeroObsidianMuted,
+        heroAccent = AccentColorPreset.INDIGO.darkPrimary,
+        onHeroAccent = AccentColorPreset.INDIGO.onDarkPrimary,
+        dockSurface = Color(0xFF12151E),
         border = HairlineBorder,
         subtleSurface = SoftGrayContainer,
-        keyShadow = Color(0xFFCDC2AE),
+        keyShadow = Color(0xFFCFD4DF),
         isDark = false
     )
 }
@@ -354,8 +386,8 @@ val LocalNumSparkPalette = staticCompositionLocalOf {
 val NumSparkShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
@@ -374,9 +406,7 @@ fun NumSparkTheme(
     val primaryText = if (isDark) accentPreset.darkTextOnSoft else accentPreset.lightTextOnSoft
     val primaryLip = if (isDark) accentPreset.darkLip else accentPreset.lightLip
 
-    // Blend soft tints directly onto the active theme surface so pills naturally inherit
-    // Warm Paper's cream warmth, Sage Mist's botanical calm, or Warm Espresso's dark richness.
-    fun softTint(accent: Color, lightAlpha: Float = 0.11f, darkAlpha: Float = 0.17f): Color {
+    fun softTint(accent: Color, lightAlpha: Float = 0.10f, darkAlpha: Float = 0.18f): Color {
         val alpha = if (isDark) darkAlpha else lightAlpha
         val r = accent.red * alpha + surfacePreset.surface.red * (1f - alpha)
         val g = accent.green * alpha + surfacePreset.surface.green * (1f - alpha)
@@ -384,16 +414,16 @@ fun NumSparkTheme(
         return Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f), 1f)
     }
 
-    val primarySoft = softTint(primaryMain, lightAlpha = 0.11f, darkAlpha = 0.18f)
-    val successMain = if (isDark) Color(0xFF2ED182) else BrandSuccess
+    val primarySoft = softTint(primaryMain, lightAlpha = 0.11f, darkAlpha = 0.20f)
+    val successMain = if (isDark) Color(0xFF34D399) else BrandSuccess
     val skyMain = if (isDark) Color(0xFF38BDF8) else BrandSky
     val amberMain = if (isDark) Color(0xFFFBBF24) else BrandAmber
     val coralMain = if (isDark) Color(0xFFF87171) else BrandCoral
-    val indigoMain = if (isDark) Color(0xFF8BA0FF) else Color(0xFF4F5CE6)
+    val indigoMain = if (isDark) Color(0xFF8BA0FF) else BrandIndigo
 
-    val successSoftHarmonized = softTint(successMain, lightAlpha = 0.12f, darkAlpha = 0.17f)
-    val skySoftHarmonized = softTint(skyMain, lightAlpha = 0.10f, darkAlpha = 0.17f)
-    val amberSoftHarmonized = softTint(amberMain, lightAlpha = 0.13f, darkAlpha = 0.18f)
+    val successSoftHarmonized = softTint(successMain, lightAlpha = 0.11f, darkAlpha = 0.18f)
+    val skySoftHarmonized = softTint(skyMain, lightAlpha = 0.10f, darkAlpha = 0.18f)
+    val amberSoftHarmonized = softTint(amberMain, lightAlpha = 0.14f, darkAlpha = 0.19f)
     val coralSoftHarmonized = softTint(coralMain, lightAlpha = 0.10f, darkAlpha = 0.18f)
     val indigoSoftHarmonized = softTint(indigoMain, lightAlpha = 0.10f, darkAlpha = 0.18f)
 
@@ -432,7 +462,7 @@ fun NumSparkTheme(
             secondaryContainer = skySoftHarmonized,
             onSecondaryContainer = BrandSkyDeep,
             tertiary = amberMain,
-            onTertiary = Color.White,
+            onTertiary = Color(0xFF1F1503),
             tertiaryContainer = amberSoftHarmonized,
             onTertiaryContainer = BrandAmberDeep,
             error = coralMain,
@@ -475,6 +505,13 @@ fun NumSparkTheme(
             indigo = indigoMain,
             indigoDeep = Color(0xFFC7D2FE),
             indigoSoft = indigoSoftHarmonized,
+            heroSurface = surfacePreset.heroSurface,
+            heroSurfaceElevated = surfacePreset.heroSurfaceElevated,
+            heroInk = HeroObsidianInk,
+            heroMutedInk = HeroObsidianMuted,
+            heroAccent = accentPreset.darkPrimary,
+            onHeroAccent = accentPreset.onDarkPrimary,
+            dockSurface = surfacePreset.dockSurface,
             border = surfacePreset.border,
             subtleSurface = surfacePreset.subtleSurface,
             keyShadow = surfacePreset.keyShadow,
@@ -499,15 +536,22 @@ fun NumSparkTheme(
             amberDeep = BrandAmberDeep,
             amberSoft = amberSoftHarmonized,
             amberLip = BrandAmberLip,
-            onAmber = Color.White,
+            onAmber = Color(0xFF1F1503),
             coral = coralMain,
             coralDeep = BrandCoralDeep,
             coralSoft = coralSoftHarmonized,
             coralLip = BrandCoralLip,
             onCoral = Color.White,
             indigo = indigoMain,
-            indigoDeep = Color(0xFF3740B0),
+            indigoDeep = BrandIndigoDeep,
             indigoSoft = indigoSoftHarmonized,
+            heroSurface = surfacePreset.heroSurface,
+            heroSurfaceElevated = surfacePreset.heroSurfaceElevated,
+            heroInk = HeroObsidianInk,
+            heroMutedInk = HeroObsidianMuted,
+            heroAccent = accentPreset.darkPrimary,
+            onHeroAccent = accentPreset.onDarkPrimary,
+            dockSurface = surfacePreset.dockSurface,
             border = surfacePreset.border,
             subtleSurface = surfacePreset.subtleSurface,
             keyShadow = surfacePreset.keyShadow,

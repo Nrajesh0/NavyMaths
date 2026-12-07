@@ -1,18 +1,36 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Explore
@@ -24,26 +42,28 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -223,71 +243,60 @@ fun NumSparkApp(
             val useRail = maxWidth >= 700.dp && !isFullScreenRoute
             val palette = LocalNumSparkPalette.current
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                bottomBar = {
-                    if (!isFullScreenRoute && !useRail) {
-                        Column {
-                            HorizontalDivider(color = palette.border.copy(alpha = 0.65f))
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 0.dp,
-                                windowInsets = WindowInsets.navigationBars
-                            ) {
-                                primaryTabs.forEach { tab ->
-                                    val selected = currentRoute == tab.route
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateTab(tab.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = tab.label,
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = palette.emeraldDeep,
-                                            selectedTextColor = palette.emeraldDeep,
-                                            indicatorColor = palette.emeraldSoft,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        modifier = Modifier.testTag("nav_${tab.route}")
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
                     if (useRail) {
-                        NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-                            primaryTabs.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigateTab(tab.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .padding(start = 12.dp, top = 16.dp, bottom = 16.dp)
+                                .navigationBarsPadding()
+                        ) {
+                            androidx.compose.material3.Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
+                                color = palette.dockSurface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
+                                ),
+                                shadowElevation = 10.dp
+                            ) {
+                                NavigationRail(
+                                    containerColor = androidx.compose.ui.graphics.Color.Transparent
+                                ) {
+                                    primaryTabs.forEach { tab ->
+                                        val selected = currentRoute == tab.route
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { navigateTab(tab.route) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                    contentDescription = tab.label
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = tab.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold
+                                                        else androidx.compose.ui.text.font.FontWeight.Medium
+                                                    )
+                                                )
+                                            },
+                                            colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
+                                                selectedIconColor = palette.onHeroAccent,
+                                                selectedTextColor = palette.heroInk,
+                                                indicatorColor = palette.heroAccent,
+                                                unselectedIconColor = palette.heroMutedInk,
+                                                unselectedTextColor = palette.heroMutedInk
+                                            )
                                         )
-                                    },
-                                    label = { Text(tab.label) }
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -709,6 +718,46 @@ fun NumSparkApp(
                         }
                     }
                 }
+
+                // 2026 Floating Translucent Capsule Dock (hovering over full-bleed scrolling canvas)
+                if (!isFullScreenRoute && !useRail) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
+                                        MaterialTheme.colorScheme.background
+                                    )
+                                )
+                            )
+                            .navigationBarsPadding()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FloatingCapsuleDock(
+                            tabs = primaryTabs,
+                            currentRoute = currentRoute,
+                            onSelectTab = ::navigateTab
+                        )
+                    }
+                }
+
+                // Floating Snackbar Host positioned cleanly above the dock
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(
+                            bottom = if (!isFullScreenRoute && !useRail) 88.dp else 16.dp,
+                            start = 16.dp,
+                            end = 16.dp
+                        )
+                )
             }
 
             // Full-Screen Modern Mascot-Guided Onboarding Tour (shown only after Room emits profile)
@@ -737,3 +786,94 @@ fun NumSparkApp(
         }
     }
 }
+
+@Composable
+private fun FloatingCapsuleDock(
+    tabs: List<BottomTab>,
+    currentRoute: String?,
+    onSelectTab: (String) -> Unit
+) {
+    val palette = LocalNumSparkPalette.current
+    Surface(
+        shape = RoundedCornerShape(34.dp),
+        color = palette.dockSurface,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f)),
+        shadowElevation = 14.dp,
+        modifier = Modifier
+            .widthIn(max = 430.dp)
+            .fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) palette.heroAccent else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "dock_pill_bg"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) palette.onHeroAccent else palette.heroMutedInk,
+                    animationSpec = tween(220),
+                    label = "dock_icon_tint"
+                )
+                val interactionSource = remember { MutableInteractionSource() }
+
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(pillBg)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { onSelectTab(tab.route) }
+                        )
+                        .padding(
+                            horizontal = if (selected) 15.dp else 11.dp,
+                            vertical = 10.dp
+                        )
+                        .testTag("nav_${tab.route}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                        contentDescription = tab.label,
+                        tint = iconTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = expandHorizontally(
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                        ) + fadeIn(tween(150)),
+                        exit = shrinkHorizontally(
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
+                        ) + fadeOut(tween(100))
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = tab.label,
+                                color = palette.onHeroAccent,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

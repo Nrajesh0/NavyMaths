@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,10 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -63,14 +60,19 @@ import com.example.data.local.ModeRecordSummary
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.Difficulty
 import com.example.data.model.GameMode
+import com.example.ui.components.AppTabHeader
+import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.BotAvatar2D
+import com.example.ui.components.CleanCard
 import com.example.ui.components.CoinsChip
+import com.example.ui.components.ObsidianHeroCard
+import com.example.ui.components.SectionHeader
 import com.example.ui.components.SegmentedControl
 import com.example.ui.components.SettingsGearButton
 import com.example.ui.components.rememberIsLifecycleStarted
+import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
-import com.example.ui.theme.NunitoFontFamily
 
 @Composable
 fun GamesHubScreen(
@@ -93,37 +95,21 @@ fun GamesHubScreen(
     val bestMatrix = modeRecords[GameMode.ARCADE_MATRIX.name]?.bestScore ?: 0
     val bestOp = modeRecords[GameMode.ARCADE_OPERATOR.name]?.bestScore ?: 0
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    AtmosphericScreenCanvas(modifier = modifier, auraColor = palette.sky) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
                 .testTag("games_hub_screen"),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Integrated Games Header
+            // 2026 Editorial Header
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Games",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                AppTabHeader(
+                    title = "Games",
+                    subtitle = "Arcade & Head-to-Head",
+                    trailing = {
                         CoinsChip(coins = profile.sparkCoins)
                         SettingsGearButton(
                             onClick = {
@@ -132,130 +118,15 @@ fun GamesHubScreen(
                             }
                         )
                     }
-                }
+                )
             }
 
-            // FEATURED LIVE-ANIMATED BANNER: MATH DROP
-            item {
-                Surface(
-                    onClick = {
-                        SoundEffectEngine.playTap()
-                        onLaunchMathDrop(selectedDifficulty)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("game_card_math_drop"),
-                    shape = RoundedCornerShape(26.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.2.dp, palette.emerald.copy(alpha = if (palette.isDark) 0.42f else 0.34f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        palette.emerald.copy(alpha = if (palette.isDark) 0.18f else 0.09f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            LiveAnimatedDropThumbnail(
-                                emerald = palette.emerald,
-                                amber = palette.amber,
-                                sky = palette.sky,
-                                modifier = Modifier.size(84.dp)
-                            )
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Surface(shape = RoundedCornerShape(8.dp), color = palette.emerald) {
-                                        Text(
-                                            text = "FEATURED",
-                                            color = palette.onAccent,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 9.5.sp
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "3 Lives · Freeze Bonus",
-                                        color = palette.emeraldDeep,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Math Drop",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = NunitoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Tap falling blocks fast.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                                Spacer(Modifier.height(9.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.EmojiEvents, null, tint = palette.amber, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = if (bestDrop > 0) "HI $bestDrop" else "New Record",
-                                            color = palette.amberDeep,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        )
-                                    }
-                                    Surface(shape = RoundedCornerShape(12.dp), color = palette.emerald) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.Rounded.PlayArrow, null, tint = palette.onAccent, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(3.dp))
-                                            Text(
-                                                text = "Play",
-                                                color = palette.onAccent,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Arcade Difficulty Selector
+            // Capsule Difficulty Selector
             item {
                 SegmentedControl(
                     options = listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD),
                     selected = selectedDifficulty,
-                    labelFor = { "${it.label} Mode" },
+                    labelFor = { it.label },
                     tagFor = { "arcade_diff_${it.name.lowercase()}" },
                     onSelect = {
                         SoundEffectEngine.playTap()
@@ -264,205 +135,397 @@ fun GamesHubScreen(
                 )
             }
 
-            // 2×2 VIBRANT ARCADE GRID (Balanced, High-Contrast in Light & Dark)
+            // 1. CINEMATIC OBSIDIAN FEATURED POSTER: MATH DROP
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Bot Duel Arena Tile
-                    ArcadeGridTile(
-                        title = "Bot Arena",
-                        subtitle = "6 ranked AI rivals",
-                        tag = "${profile.botElo} ELO",
-                        highScoreText = "1v1 Duels",
-                        accent = palette.indigo,
-                        textAccent = palette.indigoDeep,
-                        soft = palette.indigoSoft,
-                        testTag = "game_card_bot_arena",
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            onOpenBotArena()
-                        },
-                        iconSlot = {
-                            BotAvatar2D(accentColor = palette.indigo, variantIndex = 1, size = 44.dp)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // True / False Blitz Tile
-                    ArcadeGridTile(
-                        title = "True / False",
-                        subtitle = "Spot sneaky decoys",
-                        tag = "3 LIVES",
-                        highScoreText = if (bestTf > 0) "HI $bestTf" else "Reflex",
-                        accent = palette.sky,
-                        textAccent = palette.skyDeep,
-                        soft = palette.skySoft,
-                        testTag = "game_card_true_false",
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            onLaunchTrueFalse(selectedDifficulty)
-                        },
-                        iconSlot = {
-                            IconTileBadge(Icons.Rounded.CheckCircle, palette.skyDeep, palette.skySoft, palette.sky)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Target Matrix Tile
-                    ArcadeGridTile(
-                        title = "Target Matrix",
-                        subtitle = "3×3 pair scanner",
-                        tag = "60S GRID",
-                        highScoreText = if (bestMatrix > 0) "HI $bestMatrix" else "Visual",
-                        accent = palette.amber,
-                        textAccent = palette.amberDeep,
-                        soft = palette.amberSoft,
-                        testTag = "game_card_target_matrix",
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            onLaunchTargetMatrix(selectedDifficulty)
-                        },
-                        iconSlot = {
-                            IconTileBadge(Icons.Rounded.GridView, palette.amberDeep, palette.amberSoft, palette.amber)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    // Operator Rush Tile
-                    ArcadeGridTile(
-                        title = "Operator Rush",
-                        subtitle = "Pick +, −, ×, ÷ fast",
-                        tag = "60S RUSH",
-                        highScoreText = if (bestOp > 0) "HI $bestOp" else "Speed",
-                        accent = palette.coral,
-                        textAccent = palette.coralDeep,
-                        soft = palette.coralSoft,
-                        testTag = "game_card_operator_rush",
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            onLaunchOperatorRush(selectedDifficulty)
-                        },
-                        iconSlot = {
-                            IconTileBadge(Icons.Rounded.Calculate, palette.coralDeep, palette.coralSoft, palette.coral)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // 2-PLAYER SPLIT DUEL PARTY BANNER (1v1 Face-to-Face on One Device!)
-            item {
-                Surface(
+                ObsidianHeroCard(
+                    glowColor = palette.sky,
                     onClick = {
                         SoundEffectEngine.playTap()
-                        onLaunchSplitDuel()
+                        onLaunchMathDrop(selectedDifficulty)
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("game_card_split_duel"),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, palette.border)
+                    contentPadding = PaddingValues(20.dp),
+                    modifier = Modifier.testTag("game_card_math_drop")
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        palette.sky.copy(alpha = if (palette.isDark) 0.12f else 0.06f),
-                                        palette.coral.copy(alpha = if (palette.isDark) 0.10f else 0.05f)
-                                    )
-                                )
-                            )
-                            .padding(16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = palette.skySoft,
-                                border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.28f)),
-                                modifier = Modifier.size(52.dp)
+                                shape = RoundedCornerShape(50),
+                                color = palette.heroSurfaceElevated,
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "FEATURED · 3 LIVES",
+                                    color = palette.heroAccent,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        letterSpacing = 0.7.sp
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text(
+                                text = "Math Drop",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = BricolageFontFamily
+                                ),
+                                color = palette.heroInk
+                            )
+                            Text(
+                                text = "Clear falling equations before they hit the laser line.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.heroMutedInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = palette.heroAccent
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            tint = palette.onHeroAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = "Play",
+                                            color = palette.onHeroAccent,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFamily = BricolageFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Groups,
-                                        contentDescription = "2-Player Split Duel",
-                                        tint = palette.skyDeep,
-                                        modifier = Modifier.size(28.dp)
+                                        Icons.Rounded.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = palette.amber,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (bestDrop > 0) "$bestDrop" else "New",
+                                        color = palette.heroMutedInk,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     )
                                 }
                             }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Surface(shape = RoundedCornerShape(7.dp), color = palette.coral) {
-                                        Text(
-                                            text = "2P PARTY",
-                                            color = palette.onCoral,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 9.5.sp
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "Same Device · 180° Split",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = palette.skyDeep
-                                    )
-                                }
+                        }
+
+                        Spacer(Modifier.width(14.dp))
+
+                        LiveAnimatedDropThumbnail(
+                            emerald = palette.heroAccent,
+                            amber = palette.amber,
+                            sky = palette.sky,
+                            modifier = Modifier.size(width = 92.dp, height = 122.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. BOT ARENA RANKED SPOTLIGHT BENTO
+            item {
+                CleanCard(
+                    onClick = {
+                        SoundEffectEngine.playTap()
+                        onOpenBotArena()
+                    },
+                    containerColor = palette.emeraldSoft,
+                    contentPadding = PaddingValues(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("game_card_bot_arena")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(MaterialTheme.colorScheme.surface),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BotAvatar2D(accentColor = palette.emerald, variantIndex = 1, size = 46.dp)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Split-Screen Duel",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = NunitoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
+                                    text = "RANKED ARENA",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        letterSpacing = 0.6.sp
+                                    ),
+                                    color = palette.emeraldDeep
+                                )
+                                Text(
+                                    text = "Bot Arena",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "6 adaptive AI rivals",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "${profile.botElo}",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "1v1 on one screen.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
+                                    text = "ELO",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.emeraldDeep
                                 )
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = palette.sky,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = "Play Split Duel",
-                                        tint = palette.contentColorFor(palette.sky),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
                             }
                         }
                     }
                 }
             }
 
-            // COMPACT ARCADE PROGRESS FOOTER (Balances the bottom of the screen cleanly)
+            // 3. ASYMMETRIC ARCADE BENTO (2 Square Tiles + 1 Wide Tile)
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionHeader(title = "Quick Arcade")
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ArcadeBentoTile(
+                            title = "True / False",
+                            subtitle = "Spot sneaky decoys",
+                            metaText = if (bestTf > 0) "BEST $bestTf" else "3 LIVES",
+                            icon = Icons.Rounded.CheckCircle,
+                            iconTint = palette.successDeep,
+                            iconBg = palette.successSoft,
+                            motifGlyph = "✓×",
+                            testTag = "game_card_true_false",
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onLaunchTrueFalse(selectedDifficulty)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ArcadeBentoTile(
+                            title = "Target Matrix",
+                            subtitle = "3×3 pair scanner",
+                            metaText = if (bestMatrix > 0) "BEST $bestMatrix" else "60S GRID",
+                            icon = Icons.Rounded.GridView,
+                            iconTint = palette.amberDeep,
+                            iconBg = palette.amberSoft,
+                            motifGlyph = "3×3",
+                            testTag = "game_card_target_matrix",
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onLaunchTargetMatrix(selectedDifficulty)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Wide Horizontal Bento: Operator Rush
+                    CleanCard(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onLaunchOperatorRush(selectedDifficulty)
+                        },
+                        contentPadding = PaddingValues(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("game_card_operator_rush")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(palette.subtleSurface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Calculate,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Operator Rush",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = BricolageFontFamily,
+                                            fontSize = 17.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Pick +, −, ×, ÷ at top speed · ${if (bestOp > 0) "Best $bestOp" else "60s rush"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "+−×÷",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.emeraldDeep
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. TWO-TONE SPLIT-SCREEN 2P PARTY CARD
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeader(title = "Local 2-Player")
+                    CleanCard(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onLaunchSplitDuel()
+                        },
+                        contentPadding = PaddingValues(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("game_card_split_duel")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                // Visual P1 / P2 split badge
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .height(46.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(26.dp)
+                                            .fillMaxSize()
+                                            .background(palette.emerald),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "1",
+                                            color = palette.onAccent,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(26.dp)
+                                            .fillMaxSize()
+                                            .background(palette.amber),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "2",
+                                            color = palette.onAmber,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Split-Screen Duel",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = BricolageFontFamily,
+                                            fontSize = 17.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "1v1 face-to-face on one screen",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. TELEMETRY SUMMARY STRIP
             item {
                 val totalArcadeRuns = remember(modeRecords) {
                     modeRecords.entries
@@ -470,34 +533,27 @@ fun GamesHubScreen(
                         .sumOf { it.value.runCount }
                 }
                 val topArcadeScore = maxOf(bestDrop, bestTf, bestMatrix, bestOp)
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, palette.border),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                CleanCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ArcadeFooterStat("Arcade Runs", "$totalArcadeRuns", palette.emeraldDeep, Modifier.weight(1f))
+                        ArcadeFooterStat("RUNS", "$totalArcadeRuns", Modifier.weight(1f))
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
-                                .height(28.dp)
-                                .background(palette.border)
+                                .height(30.dp)
+                                .background(palette.border.copy(alpha = 0.55f))
                         )
-                        ArcadeFooterStat("Top Arcade", if (topArcadeScore > 0) "$topArcadeScore" else "—", palette.amberDeep, Modifier.weight(1f))
+                        ArcadeFooterStat("TOP SCORE", if (topArcadeScore > 0) "$topArcadeScore" else "—", Modifier.weight(1f))
                         Box(
                             modifier = Modifier
                                 .width(1.dp)
-                                .height(28.dp)
-                                .background(palette.border)
+                                .height(30.dp)
+                                .background(palette.border.copy(alpha = 0.55f))
                         )
-                        ArcadeFooterStat("Arena ELO", "${profile.botElo}", palette.indigoDeep, Modifier.weight(1f))
+                        ArcadeFooterStat("ARENA ELO", "${profile.botElo}", Modifier.weight(1f))
                     }
                 }
             }
@@ -509,25 +565,28 @@ fun GamesHubScreen(
 private fun ArcadeFooterStat(
     label: String,
     value: String,
-    accent: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.copy(
+            style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             ),
-            color = accent,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                letterSpacing = 0.5.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
@@ -535,74 +594,50 @@ private fun ArcadeFooterStat(
 }
 
 @Composable
-private fun ArcadeGridTile(
+private fun ArcadeBentoTile(
     title: String,
     subtitle: String,
-    tag: String,
-    highScoreText: String,
-    accent: Color,
-    textAccent: Color,
-    soft: Color,
+    metaText: String,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    motifGlyph: String,
     testTag: String,
     onClick: () -> Unit,
-    iconSlot: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalNumSparkPalette.current
-    Surface(
+    CleanCard(
         onClick = onClick,
-        modifier = modifier.testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, palette.border),
-        shadowElevation = 0.dp
+        contentPadding = PaddingValues(16.dp),
+        modifier = modifier.testTag(testTag)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            accent.copy(alpha = if (palette.isDark) 0.11f else 0.05f),
-                            Color.Transparent
-                        )
-                    )
-                )
-                .padding(14.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = motifGlyph,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 28.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                modifier = Modifier.align(Alignment.TopEnd)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center
                 ) {
-                    iconSlot()
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = soft,
-                        border = BorderStroke(1.dp, accent.copy(alpha = if (palette.isDark) 0.30f else 0.26f))
-                    ) {
-                        Text(
-                            text = tag,
-                            color = textAccent,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
+                    Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(21.dp))
                 }
-
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
+                            fontFamily = BricolageFontFamily,
+                            fontSize = 16.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -610,57 +645,23 @@ private fun ArcadeGridTile(
                     )
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = highScoreText,
-                        color = textAccent,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        maxLines = 1
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = soft,
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = "Play $title",
-                            tint = textAccent,
-                            modifier = Modifier
-                                .padding(5.dp)
-                                .size(14.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = metaText,
+                    color = iconTint,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    ),
+                    maxLines = 1
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun IconTileBadge(icon: ImageVector, tint: Color, bg: Color, borderAccent: Color) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = bg,
-        border = BorderStroke(1.dp, borderAccent.copy(alpha = 0.28f)),
-        modifier = Modifier.size(44.dp)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(23.dp))
         }
     }
 }
@@ -686,15 +687,14 @@ private fun LiveAnimatedDropThumbnail(
     }
 
     val palette = LocalNumSparkPalette.current
-    val boardBg = if (palette.isDark) MaterialTheme.colorScheme.background else palette.subtleSurface
-    val laneLine = if (palette.isDark) Color.White.copy(alpha = 0.09f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+    val laneLine = Color.White.copy(alpha = 0.10f)
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = boardBg,
-        border = BorderStroke(1.dp, palette.border)
+        shape = RoundedCornerShape(20.dp),
+        color = palette.heroSurfaceElevated,
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(9.dp)) {
             val fall = fallState.value
             val w = size.width
             val h = size.height
@@ -702,14 +702,14 @@ private fun LiveAnimatedDropThumbnail(
             drawLine(laneLine, Offset(colW, 0f), Offset(colW, h * 0.88f), 1.5f)
             drawLine(laneLine, Offset(colW * 2f, 0f), Offset(colW * 2f, h * 0.88f), 1.5f)
 
-            val y1 = ((fall + 0.05f) % 1f) * h * 0.66f
-            val y2 = ((fall + 0.42f) % 1f) * h * 0.66f
-            val y3 = ((fall + 0.72f) % 1f) * h * 0.66f
+            val y1 = ((fall + 0.05f) % 1f) * h * 0.68f
+            val y2 = ((fall + 0.42f) % 1f) * h * 0.68f
+            val y3 = ((fall + 0.72f) % 1f) * h * 0.68f
 
-            drawRoundRect(sky, Offset(2f, y1), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
-            drawRoundRect(emerald, Offset(colW + 2f, y2), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
-            drawRoundRect(amber, Offset(colW * 2f + 2f, y3), Size(colW - 4f, h * 0.22f), CornerRadius(5f, 5f))
-            drawLine(palette.coral, Offset(0f, h * 0.90f), Offset(w, h * 0.90f), 3f)
+            drawRoundRect(sky, Offset(2f, y1), Size(colW - 4f, h * 0.20f), CornerRadius(6f, 6f))
+            drawRoundRect(emerald, Offset(colW + 2f, y2), Size(colW - 4f, h * 0.20f), CornerRadius(6f, 6f))
+            drawRoundRect(amber, Offset(colW * 2f + 2f, y3), Size(colW - 4f, h * 0.20f), CornerRadius(6f, 6f))
+            drawLine(palette.coral, Offset(0f, h * 0.90f), Offset(w, h * 0.90f), 3.2f)
         }
     }
 }

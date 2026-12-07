@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,14 +27,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,12 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,10 +54,8 @@ import com.example.audio.SoundEffectEngine
 import com.example.data.local.DailyMissionEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
-import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
-import com.example.ui.theme.NunitoFontFamily
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -115,23 +105,21 @@ fun StreakDailyPulseCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("streak_daily_pulse_card"),
-        borderColor = if (goalMet) palette.emerald.copy(alpha = 0.45f) else palette.border,
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Animated Circular Daily Goal Progress Ring
             Box(
-                modifier = Modifier.size(64.dp),
+                modifier = Modifier.size(62.dp),
                 contentAlignment = Alignment.Center
             ) {
                 val trackColor = palette.subtleSurface
-                val ringColor = if (goalMet) palette.emerald else palette.sky
+                val ringColor = if (goalMet) palette.success else palette.emerald
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 6.5.dp.toPx()
+                    val stroke = 6.dp.toPx()
                     drawArc(
                         color = trackColor,
                         startAngle = 0f,
@@ -152,16 +140,14 @@ fun StreakDailyPulseCard(
                         text = "$todaySolved",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
+                            fontWeight = FontWeight.Bold
                         ),
-                        color = if (goalMet) palette.emeraldDeep else MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "/$goalTarget",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 9.5.sp
+                            fontFamily = JetBrainsMonoFontFamily
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -185,63 +171,52 @@ fun StreakDailyPulseCard(
                             imageVector = Icons.Rounded.LocalFireDepartment,
                             contentDescription = "Streak flame",
                             tint = palette.amber,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = if (profile.currentStreak > 0) "${profile.currentStreak}-Day Streak" else "Start a Streak",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = palette.skySoft,
-                        border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.28f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AcUnit,
-                                contentDescription = "Streak shields",
-                                tint = palette.skyDeep,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "${profile.streakFreezes}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = palette.skyDeep
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.AcUnit,
+                            contentDescription = "Streak shields",
+                            tint = palette.skyDeep,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "${profile.streakFreezes}",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.skyDeep
+                        )
                     }
                 }
 
                 Text(
                     text = if (goalMet) {
-                        "Daily ${profile.dailyGoalMinutes}m goal smashed! Best: ${profile.bestStreak}d"
+                        "Daily ${profile.dailyGoalMinutes}m goal met · Best ${profile.bestStreak}d"
                     } else {
-                        "${(goalTarget - todaySolved).coerceAtLeast(0)} Qs left for your ${profile.dailyGoalMinutes}m daily goal"
+                        "${(goalTarget - todaySolved).coerceAtLeast(0)} questions left for your ${profile.dailyGoalMinutes}m goal"
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (goalMet) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // 7-Day Flame Calendar Strip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -250,7 +225,7 @@ fun StreakDailyPulseCard(
                 val isToday = epochDay == todayEpochDay
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
@@ -259,14 +234,6 @@ fun StreakDailyPulseCard(
                             isToday -> palette.emeraldSoft
                             else -> palette.subtleSurface
                         },
-                        border = BorderStroke(
-                            width = if (isToday) 1.5.dp else 1.dp,
-                            color = when {
-                                isActive -> palette.amber
-                                isToday -> palette.emerald
-                                else -> palette.border
-                            }
-                        ),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -275,13 +242,13 @@ fun StreakDailyPulseCard(
                                     imageVector = Icons.Rounded.LocalFireDepartment,
                                     contentDescription = "Active day",
                                     tint = palette.amber,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
-                            } else {
+                            } else if (isToday) {
                                 Text(
-                                    text = if (isToday) "•" else "",
+                                    text = "•",
                                     color = palette.emeraldDeep,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                                    style = MaterialTheme.typography.titleMedium
                                 )
                             }
                         }
@@ -289,8 +256,7 @@ fun StreakDailyPulseCard(
                     Text(
                         text = dayLetter,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
-                            fontSize = 10.5.sp
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium
                         ),
                         color = if (isToday) palette.emeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -333,7 +299,7 @@ fun UnifiedDailyGoalsCard(
         val pulseInf = rememberInfiniteTransition(label = "chest_pulse")
         pulseInf.animateFloat(
             initialValue = 1f,
-            targetValue = 1.05f,
+            targetValue = 1.04f,
             animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "ready_chest_scale"
         )
@@ -343,8 +309,7 @@ fun UnifiedDailyGoalsCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("daily_workout_chests_card"),
-        borderColor = palette.emerald.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -353,23 +318,17 @@ fun UnifiedDailyGoalsCard(
         ) {
             Text(
                 text = "Daily Chests",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = NunitoFontFamily,
-                    fontWeight = FontWeight.ExtraBold
-                ),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Surface(shape = RoundedCornerShape(9.dp), color = palette.emeraldSoft) {
-                Text(
-                    text = "$totalMilestones/3",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.ExtraBold
-                    ),
-                    color = palette.emeraldDeep,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                )
-            }
+            Text(
+                text = "$totalMilestones / 3",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -382,14 +341,16 @@ fun UnifiedDailyGoalsCard(
                 .clip(RoundedCornerShape(50)),
             color = palette.amber,
             trackColor = palette.subtleSurface,
-            strokeCap = StrokeCap.Round
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             dailyMilestoneChests.forEach { chest ->
                 val chestKey = "daily_milestone_${todayEpochDay}_${chest.tier}"
@@ -405,20 +366,13 @@ fun UnifiedDailyGoalsCard(
                             SoundEffectEngine.playTap()
                         }
                     },
-                    shape = RoundedCornerShape(15.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = when {
                         isReady -> palette.amberSoft
-                        isClaimed -> palette.emeraldSoft
+                        isClaimed -> palette.successSoft
                         else -> palette.subtleSurface
                     },
-                    border = BorderStroke(
-                        width = if (isReady) 1.6.dp else 1.dp,
-                        color = when {
-                            isReady -> palette.amber
-                            isClaimed -> palette.emerald.copy(alpha = 0.45f)
-                            else -> palette.border
-                        }
-                    ),
+                    border = if (isReady) BorderStroke(1.2.dp, palette.amber) else null,
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
@@ -429,9 +383,9 @@ fun UnifiedDailyGoalsCard(
                         .testTag("daily_chest_${chest.tier}")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = when {
@@ -441,27 +395,26 @@ fun UnifiedDailyGoalsCard(
                             },
                             contentDescription = chest.title,
                             tint = when {
-                                isReady -> palette.amber
-                                isClaimed -> palette.emeraldDeep
+                                isReady -> palette.amberDeep
+                                isClaimed -> palette.successDeep
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = if (isReady) "OPEN!" else chest.shortLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            text = if (isReady) "Open" else chest.shortLabel,
+                            style = MaterialTheme.typography.labelMedium,
                             color = when {
                                 isReady -> palette.amberDeep
-                                isClaimed -> palette.emeraldDeep
+                                isClaimed -> palette.successDeep
                                 else -> MaterialTheme.colorScheme.onSurface
                             },
                             maxLines = 1
                         )
                         Text(
-                            text = if (isClaimed) "Opened" else "+${chest.coins}",
+                            text = if (isClaimed) "Done" else "+${chest.coins}",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 10.sp
+                                fontFamily = JetBrainsMonoFontFamily
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
@@ -472,11 +425,11 @@ fun UnifiedDailyGoalsCard(
         }
 
         if (dailyMissions.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = palette.border)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
+            Spacer(Modifier.height(12.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 dailyMissions.forEachIndexed { idx, mission ->
                     val completed = mission.currentCount >= mission.targetCount
                     val progress = (mission.currentCount.toFloat() / mission.targetCount.toFloat()).coerceIn(0f, 1f)
@@ -489,12 +442,12 @@ fun UnifiedDailyGoalsCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = mission.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(
                                 progress = { progress },
                                 modifier = Modifier
@@ -503,12 +456,14 @@ fun UnifiedDailyGoalsCard(
                                     .clip(RoundedCornerShape(50)),
                                 color = if (completed) palette.amber else palette.emerald,
                                 trackColor = palette.subtleSurface,
-                                strokeCap = StrokeCap.Round
+                                strokeCap = StrokeCap.Round,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {}
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(5.dp))
                             Text(
-                                text = "${mission.currentCount}/${mission.targetCount} · +${mission.rewardCoins} coins · +${mission.rewardXp} XP",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "${mission.currentCount}/${mission.targetCount} · +${mission.rewardCoins}c · +${mission.rewardXp} XP",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -525,15 +480,14 @@ fun UnifiedDailyGoalsCard(
                             completed -> ChunkyButton(
                                 text = "Claim",
                                 containerColor = palette.amber,
-                                lipColor = palette.amberLip,
                                 contentColor = palette.onAmber,
-                                height = 36.dp,
+                                height = 38.dp,
                                 onClick = {
                                     SoundEffectEngine.playVictory()
                                     onClaimMission(mission)
                                 },
                                 testTag = "claim_${mission.missionType}",
-                                modifier = Modifier.width(80.dp)
+                                modifier = Modifier.width(82.dp)
                             )
                             else -> Surface(
                                 onClick = {
@@ -544,22 +498,21 @@ fun UnifiedDailyGoalsCard(
                                         onStartSprint()
                                     }
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(50),
                                 color = palette.subtleSurface,
-                                border = BorderStroke(1.dp, palette.border),
                                 modifier = Modifier.testTag("go_${mission.missionType}")
                             ) {
                                 Text(
                                     text = "Go",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
                                 )
                             }
                         }
                     }
                     if (idx < dailyMissions.lastIndex) {
-                        HorizontalDivider(color = palette.border.copy(alpha = 0.6f))
+                        HorizontalDivider(color = palette.border.copy(alpha = 0.45f))
                     }
                 }
             }

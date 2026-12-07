@@ -267,21 +267,21 @@ fun GamePlayScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // 3. Modern 2026 Elevated Focus Stage Card
+            // 3. Clean Elevated Focus Stage Card
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .graphicsLayer { translationX = shakeX.value * density },
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(if (state.isFeverMode) 1.6.dp else 1.2.dp, stageBorder),
-                shadowElevation = if (palette.isDark) 0.dp else 2.dp
+                border = BorderStroke(if (state.isFeverMode) 1.5.dp else 1.dp, stageBorder),
+                shadowElevation = if (palette.isDark) 0.dp else 1.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -300,14 +300,10 @@ fun GamePlayScreen(
                                 color = palette.subtleSurface
                             ) {
                                 Text(
-                                    text = state.currentQuestion.tag.uppercase(Locale.US),
+                                    text = state.currentQuestion.tag,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.7.sp,
-                                        fontSize = 10.sp
-                                    ),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                             if (state.currentQuestion.isReview) {
@@ -316,14 +312,10 @@ fun GamePlayScreen(
                                     color = palette.amberSoft
                                 ) {
                                     Text(
-                                        text = "REVIEW",
+                                        text = "Review",
                                         color = palette.amberDeep,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.7.sp,
-                                            fontSize = 10.sp
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
                             }
