@@ -66,7 +66,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 "hat_none",
                 "color_default",
                 "color_sky",
-                "fx_none"
+                "fx_none",
+                GameCatalog.DEFAULT_THEME_ID
             )
         }
     val claimedChestIds: Flow<Set<String>> =
@@ -93,30 +94,122 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val today = currentEpochDay()
         val existing = dao.getProfileOnce()
         if (existing == null) {
-            dao.upsertProfile(UserProfileEntity(frostEventFirstSeenEpochDay = today))
+            dao.upsertProfile(
+                UserProfileEntity(
+                    frostEventFirstSeenEpochDay = today,
+                    frostThemeUpgradeChecked = true,
+                    frostThemeTourEligible = false
+                )
+            )
         } else {
-            val removedMascots = setOf("mascot_nyx", "mascot_shen", "mascot_kuro")
-            val removedHats = setOf("hat_nyx_eclipse", "hat_shen_celestial", "hat_kuro_kitsune")
+            val removedMascots = buildSet {
+                add("mascot_nyx")
+                add("mascot_shen")
+                add("mascot_kuro")
+                add("mascot_solenne")
+                add("mascot_lyra")
+                add("mascot_seraphina")
+                if (!GameCatalog.SHOW_AURELIA_EVENT) add(GameCatalog.AURELIA_MASCOT_ID)
+            }
+            val removedHats = buildSet {
+                add("hat_nyx_eclipse")
+                add("hat_shen_celestial")
+                add("hat_kuro_kitsune")
+                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                    add("hat_sun_diadem")
+                    add("hat_floral_braid_crown")
+                    add("hat_pascal_pal")
+                }
+            }
+            val removedThemes = buildSet {
+                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                    add("fx_sky_lanterns")
+                    add("fx_sundrop_bloom")
+                }
+            }
+            val removedColors = buildSet {
+                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                    add("color_sundrop_silk")
+                    add("color_twilight_lagoon")
+                }
+            }
             val cleanMascot = if (existing.equippedMascotId in removedMascots) "mascot_pip" else existing.equippedMascotId
             val cleanHat = if (existing.equippedHatId in removedHats) "hat_none" else existing.equippedHatId
+            val cleanColor = if (existing.equippedColorId in removedColors) "color_default" else existing.equippedColorId
+            val rawMigratedTheme = if (existing.equippedFxId in GameCatalog.fullAppThemeRewardIds) {
+                existing.equippedFxId
+            } else {
+                existing.equippedThemeId.ifBlank { GameCatalog.DEFAULT_THEME_ID }
+            }
+            val cleanTheme = if (rawMigratedTheme in removedThemes) GameCatalog.DEFAULT_THEME_ID else rawMigratedTheme
+            val cleanFx = when {
+                existing.equippedFxId in GameCatalog.fullAppThemeRewardIds -> "fx_none"
+                existing.equippedFxId in removedThemes -> "fx_none"
+                else -> existing.equippedFxId
+            }
             val firstSeenFrost = if (existing.frostEventFirstSeenEpochDay <= 0L) today else existing.frostEventFirstSeenEpochDay
+
+            val ownsFreya = dao.isRewardUnlocked(GameCatalog.FROST_QUEEN_MASCOT_ID)
+            val boughtSkinsBefore = dao.isRewardUnlocked(GameCatalog.FROST_THEME_BOREALIS_ID) ||
+                dao.isRewardUnlocked(GameCatalog.FROST_THEME_GLACIER_ID) ||
+                cleanTheme in GameCatalog.frostGiftThemeIds
+
+            val shouldGiftFrostThemes = ownsFreya || boughtSkinsBefore
+            if (shouldGiftFrostThemes) {
+                GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
+            }
+
+            val nextUpgradeChecked = true
+            val nextTourEligible = if (!existing.frostThemeUpgradeChecked) {
+                shouldGiftFrostThemes
+            } else {
+                existing.frostThemeTourEligible || ownsFreya
+            }
+
             if (cleanMascot != existing.equippedMascotId ||
                 cleanHat != existing.equippedHatId ||
-                firstSeenFrost != existing.frostEventFirstSeenEpochDay
+                cleanColor != existing.equippedColorId ||
+                cleanFx != existing.equippedFxId ||
+                cleanTheme != existing.equippedThemeId ||
+                firstSeenFrost != existing.frostEventFirstSeenEpochDay ||
+                nextUpgradeChecked != existing.frostThemeUpgradeChecked ||
+                nextTourEligible != existing.frostThemeTourEligible
             ) {
                 dao.upsertProfile(
                     existing.copy(
                         equippedMascotId = cleanMascot,
                         equippedHatId = cleanHat,
-                        frostEventFirstSeenEpochDay = firstSeenFrost
+                        equippedColorId = cleanColor,
+                        equippedFxId = cleanFx,
+                        equippedThemeId = cleanTheme,
+                        frostEventFirstSeenEpochDay = firstSeenFrost,
+                        frostThemeUpgradeChecked = nextUpgradeChecked,
+                        frostThemeTourEligible = nextTourEligible
                     )
                 )
             }
         }
-        listOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none").forEach {
+        listOf(
+            "mascot_pip",
+            "title_spark",
+            "hat_none",
+            "color_default",
+            "color_sky",
+            "fx_none",
+            GameCatalog.DEFAULT_THEME_ID
+        ).forEach {
             dao.insertUnlockedReward(UnlockedRewardEntity(it))
         }
         ensureMissions()
+    }
+
+    suspend fun markFrostThemeTourCompleted() {
+        val p = dao.getProfileOnce() ?: return
+        if (!p.frostThemeTourCompleted) {
+            dao.upsertProfile(p.copy(frostThemeTourCompleted = true))
+        }
     }
 
     /**
@@ -296,6 +389,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             GameCatalog.FROST_QUEEN_MASCOT_ID -> {
                 xpEarned = (xpEarned * 1.25).roundToInt()
                 coinsEarned = (coinsEarned * 1.25).roundToInt()
+            }
+            GameCatalog.AURELIA_MASCOT_ID -> {
+                xpEarned = (xpEarned * 1.20).roundToInt()
+                coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
         }
 
@@ -643,6 +740,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun buyOrEquipMascot(mascot: MascotDefinition, alreadyUnlocked: Boolean): Boolean {
+        if (!GameCatalog.SHOW_AURELIA_EVENT && mascot.id == GameCatalog.AURELIA_MASCOT_ID) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(mascot.id)
         if (!isOwnedInDb) {
@@ -656,22 +754,41 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             }
             if (mascot.costCoins > 0 && profile.sparkCoins < mascot.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
+            val isFreya = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
+            if (isFreya) {
+                GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
+            }
             if (inserted == -1L) {
-                dao.upsertProfile(profile.copy(equippedMascotId = mascot.id))
+                dao.upsertProfile(
+                    profile.copy(
+                        equippedMascotId = mascot.id,
+                        frostThemeTourEligible = profile.frostThemeTourEligible || isFreya
+                    )
+                )
                 return true
             }
             dao.upsertProfile(
                 profile.copy(
                     sparkCoins = (profile.sparkCoins - mascot.costCoins).coerceAtLeast(0),
                     equippedMascotId = mascot.id,
-                    equippedColorId = "color_default"
+                    equippedColorId = "color_default",
+                    frostThemeTourEligible = profile.frostThemeTourEligible || isFreya
                 )
             )
             return true
         } else {
+            val isFreya = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
+            if (isFreya) {
+                GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
+            }
             dao.upsertProfile(
                 profile.copy(
-                    equippedMascotId = mascot.id
+                    equippedMascotId = mascot.id,
+                    frostThemeTourEligible = profile.frostThemeTourEligible || isFreya
                 )
             )
             return true
@@ -679,12 +796,14 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun purchaseOrEquipReward(item: RewardItem, alreadyUnlocked: Boolean): Boolean {
+        if (!GameCatalog.SHOW_AURELIA_EVENT && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
-        val requiredMascotId = item.exclusiveMascotId
-        if (requiredMascotId != null && requiredMascotId != "mascot_pip" && !dao.isRewardUnlocked(requiredMascotId)) {
-            return false
-        }
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(item.id)
+        val requiredMascotId = item.exclusiveMascotId
+        if (requiredMascotId != null && requiredMascotId != "mascot_pip" && !isOwnedInDb) {
+            val isUnlocked = dao.isRewardUnlocked(requiredMascotId)
+            if (!isUnlocked) return false
+        }
         if (!isOwnedInDb) {
             if (item.costCoins > 0 && profile.sparkCoins < item.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
@@ -706,6 +825,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                     sparkCoins = profile.sparkCoins - coinsToDeduct,
                     equippedFxId = item.id
                 )
+                RewardCategory.THEME -> profile.copy(
+                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    equippedThemeId = item.id
+                )
                 RewardCategory.MASCOT, RewardCategory.BOOST -> profile
             }
             dao.upsertProfile(updated)
@@ -716,6 +839,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 RewardCategory.HAT -> profile.copy(equippedHatId = item.id)
                 RewardCategory.COLOR -> profile.copy(equippedColorId = item.id)
                 RewardCategory.FX -> profile.copy(equippedFxId = item.id)
+                RewardCategory.THEME -> profile.copy(equippedThemeId = item.id)
                 RewardCategory.MASCOT, RewardCategory.BOOST -> profile
             }
             dao.upsertProfile(updated)
@@ -972,17 +1096,29 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 val freya = GameCatalog.getMascotById(GameCatalog.FROST_QUEEN_MASCOT_ID)
                 val alreadyOwned = dao.isRewardUnlocked(freya.id)
                 if (alreadyOwned) {
-                    dao.upsertProfile(p.copy(equippedMascotId = freya.id))
+                    GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                        dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                    }
+                    dao.upsertProfile(
+                        p.copy(
+                            equippedMascotId = freya.id,
+                            frostThemeTourEligible = true
+                        )
+                    )
                     return RedeemCodeResult.MascotUnlocked(mascot = freya, alreadyOwned = true)
                 }
                 if (!GameCatalog.canRedeemFrostGiveaway(p.frostEventFirstSeenEpochDay, currentEpochDay())) {
                     return RedeemCodeResult.Failed("GETFREYA has expired — Freya's 30-day event has ended.")
                 }
                 dao.insertUnlockedReward(UnlockedRewardEntity(freya.id))
+                GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
                 dao.upsertProfile(
                     p.copy(
                         equippedMascotId = freya.id,
-                        equippedColorId = "color_default"
+                        equippedColorId = "color_default",
+                        frostThemeTourEligible = true
                     )
                 )
                 RedeemCodeResult.MascotUnlocked(mascot = freya, alreadyOwned = false)

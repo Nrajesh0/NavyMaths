@@ -10,7 +10,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -29,6 +32,179 @@ private val frostScratchPathA = Path()
 private val frostScratchPathB = Path()
 private val frostScratchPathC = Path()
 
+private val FROST_HAIR_COLORS = listOf(Color(0xFFFFFFFF), Color(0xFFF1F5FB), Color(0xFFCBD9EC))
+private val FROST_SKIN_COLORS = listOf(Color(0xFFFFF4EE), Color(0xFFFFF4EE), Color(0xFFF6D9CC))
+private val FROST_IRIS_COLORS = listOf(Color(0xFF0369A1), Color(0xFF0EA5E9), Color(0xFF67E8F9))
+private val FROST_TIARA_COLORS = listOf(Color.White, Color(0xFFBAE6FD), Color(0xFF38BDF8))
+private val FROST_TIARA_HALO_COLORS = listOf(Color(0xFF67E8F9).copy(alpha = 0.55f), Color.Transparent)
+private val FROST_BLIZZARD_RIBBON_COLORS = listOf(
+    Color.Transparent,
+    Color(0xFF5EEAD4).copy(alpha = 0.42f),
+    Color(0xFF38BDF8).copy(alpha = 0.52f),
+    Color(0xFFA78BFA).copy(alpha = 0.42f),
+    Color.Transparent
+)
+private val FROST_BLIZZARD_HALO_COLORS = listOf(Color(0xFF38BDF8).copy(alpha = 0.22f), Color.Transparent)
+private val FROST_BLIZZARD_SNOW_COLORS = listOf(Color.White, Color(0xFFBAE6FD), Color(0xFF67E8F9), Color(0xFFE0F2FE))
+private val FROST_GLACIER_HALO_COLORS = listOf(
+    Color.White.copy(alpha = 0.34f),
+    Color(0xFF67E8F9).copy(alpha = 0.24f),
+    Color(0xFF0284C7).copy(alpha = 0.12f),
+    Color.Transparent
+)
+
+/**
+ * Per-mascot Draw-phase cache storing coat-derived stop Lists and canonical-origin Brushes keyed by canvas size
+ * so 60-120fps animations avoid native Skia shader recreation and per-frame List allocations.
+ */
+internal class FrostBrushCache(val coat: MascotCoatColors) {
+    private val auroraViolet = Color(0xFFA78BFA)
+    private val iceDiamond = Color(0xFFF4FCFF)
+
+    val groundColorsIdle = listOf(coat.body.copy(alpha = 0.34f), auroraViolet.copy(alpha = 0.14f), Color.Transparent)
+    val auraColorsIdle = listOf(coat.body.copy(alpha = 0.20f), coat.accent.copy(alpha = 0.10f), auroraViolet.copy(alpha = 0.06f), Color.Transparent)
+    val capeColors = listOf(
+        coat.belly.copy(alpha = 0.68f),
+        coat.body.copy(alpha = 0.38f),
+        auroraViolet.copy(alpha = 0.26f),
+        iceDiamond.copy(alpha = 0.18f)
+    )
+    val gownColors = listOf(coat.belly, coat.body, coat.shade)
+    val pleatColors = listOf(Color.White.copy(alpha = 0.45f), coat.accent.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f))
+    val orbColorsIdle = listOf(Color.White.copy(alpha = 0.85f), coat.body.copy(alpha = 0.55f * 0.35f), coat.accent.copy(alpha = 0.22f), Color.Transparent)
+    val orbColorsHappy = listOf(Color.White.copy(alpha = 0.85f), coat.body.copy(alpha = 0.55f * 0.60f), coat.accent.copy(alpha = 0.22f), Color.Transparent)
+    val orbColorsFever = listOf(Color.White.copy(alpha = 0.85f), coat.body.copy(alpha = 0.55f * 0.85f), coat.accent.copy(alpha = 0.22f), Color.Transparent)
+    val leftOrbColorsFull = listOf(coat.body.copy(alpha = 0.65f), Color.Transparent)
+    val ribbonColors = listOf(Color.White.copy(alpha = 0.85f), coat.body.copy(alpha = 0.55f), coat.accent.copy(alpha = 0.35f), Color.Transparent)
+
+    private var cachedW = -1f
+    private var cachedH = -1f
+    private var cachedHeadR = -1f
+    private var cachedTiaraW = -1f
+    private var cachedTiaraH = -1f
+
+    lateinit var groundBrushIdle: Brush
+    lateinit var auraBrushIdle: Brush
+    lateinit var orbBrushIdle: Brush
+    lateinit var orbBrushHappy: Brush
+    lateinit var orbBrushFever: Brush
+    lateinit var leftOrbBrushFull: Brush
+    lateinit var eyeIrisBrush: Brush
+    lateinit var braidBrushes: Array<Brush>
+    lateinit var blizzardRibbonBrush: Brush
+    lateinit var blizzardHaloBrush: Brush
+    lateinit var glacierHaloBrush: Brush
+
+    lateinit var backHairBrush: Brush
+    lateinit var faceBrush: Brush
+    lateinit var bangsBrush: Brush
+
+    lateinit var tiaraHaloBrush: Brush
+    lateinit var tiaraBrush: Brush
+
+    fun ensureSizeBrushes(w: Float, h: Float) {
+        if (w == cachedW && h == cachedH) return
+        cachedW = w
+        cachedH = h
+        groundBrushIdle = Brush.radialGradient(
+            colors = groundColorsIdle,
+            center = Offset.Zero,
+            radius = (w * 0.36f).coerceAtLeast(1f)
+        )
+        auraBrushIdle = Brush.radialGradient(
+            colors = auraColorsIdle,
+            center = Offset.Zero,
+            radius = (w * 0.44f).coerceAtLeast(1f)
+        )
+        orbBrushIdle = Brush.radialGradient(
+            colors = orbColorsIdle,
+            center = Offset.Zero,
+            radius = (w * 0.075f * 2.1f).coerceAtLeast(1f)
+        )
+        orbBrushHappy = Brush.radialGradient(
+            colors = orbColorsHappy,
+            center = Offset.Zero,
+            radius = (w * 0.075f * 2.1f).coerceAtLeast(1f)
+        )
+        orbBrushFever = Brush.radialGradient(
+            colors = orbColorsFever,
+            center = Offset.Zero,
+            radius = (w * (0.075f + 0.018f) * 2.1f).coerceAtLeast(1f)
+        )
+        leftOrbBrushFull = Brush.radialGradient(
+            colors = leftOrbColorsFull,
+            center = Offset.Zero,
+            radius = (w * 0.065f * 2.2f).coerceAtLeast(1f)
+        )
+        val eyeR = w * 0.048f
+        eyeIrisBrush = Brush.verticalGradient(
+            colors = FROST_IRIS_COLORS,
+            startY = -eyeR * 0.90f,
+            endY = eyeR * 0.90f
+        )
+        braidBrushes = Array(5) { seg ->
+            val t = seg / 4f
+            val segR = (w * (0.044f - t * 0.014f)).coerceAtLeast(0.5f)
+            Brush.linearGradient(
+                colors = FROST_HAIR_COLORS,
+                start = Offset(-segR, -segR),
+                end = Offset(segR, segR)
+            )
+        }
+        blizzardRibbonBrush = Brush.horizontalGradient(
+            colors = FROST_BLIZZARD_RIBBON_COLORS,
+            startX = -w * 0.46f,
+            endX = w * 0.46f
+        )
+        blizzardHaloBrush = Brush.radialGradient(
+            colors = FROST_BLIZZARD_HALO_COLORS,
+            center = Offset.Zero,
+            radius = (w * 0.46f).coerceAtLeast(1f)
+        )
+        glacierHaloBrush = Brush.radialGradient(
+            colors = FROST_GLACIER_HALO_COLORS,
+            center = Offset.Zero,
+            radius = (w * 0.48f).coerceAtLeast(1f)
+        )
+    }
+
+    fun ensureHeadBrushes(headR: Float) {
+        if (abs(headR - cachedHeadR) < 0.0005f) return
+        cachedHeadR = headR
+        backHairBrush = Brush.radialGradient(
+            colors = FROST_HAIR_COLORS,
+            center = Offset(-headR * 0.15f, -headR * 0.25f),
+            radius = (headR * 1.38f).coerceAtLeast(1f)
+        )
+        faceBrush = Brush.radialGradient(
+            colors = FROST_SKIN_COLORS,
+            center = Offset(0f, -headR * 0.08f),
+            radius = (headR * 1.15f).coerceAtLeast(1f)
+        )
+        bangsBrush = Brush.verticalGradient(
+            colors = FROST_HAIR_COLORS,
+            startY = -headR * 1.25f,
+            endY = headR * 0.16f
+        )
+    }
+
+    fun ensureTiaraBrushes(tw: Float, th: Float, h: Float) {
+        if (abs(tw - cachedTiaraW) < 0.0005f && h == cachedTiaraH) return
+        cachedTiaraW = tw
+        cachedTiaraH = h
+        tiaraHaloBrush = Brush.radialGradient(
+            colors = FROST_TIARA_HALO_COLORS,
+            center = Offset(0f, -th * 0.70f),
+            radius = (tw * 0.42f).coerceAtLeast(1f)
+        )
+        tiaraBrush = Brush.verticalGradient(
+            colors = FROST_TIARA_COLORS,
+            startY = -th * 1.18f,
+            endY = h * 0.02f
+        )
+    }
+}
+
 internal fun DrawScope.drawFrostQueenMascot(
     coat: MascotCoatColors,
     mood: PipMood,
@@ -44,8 +220,10 @@ internal fun DrawScope.drawFrostQueenMascot(
     extraPose: Float,
     isTrickExcited: Boolean,
     w: Float,
-    h: Float
+    h: Float,
+    frostCache: FrostBrushCache? = null
 ) {
+    val cache = frostCache?.also { it.ensureSizeBrushes(w, h) }
     val isHappy = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
     val isFever = mood == PipMood.FEVER
     val magicIntensity = (
@@ -58,9 +236,9 @@ internal fun DrawScope.drawFrostQueenMascot(
     // Signature glacier palette that harmonizes with Studio Coat swaps
     val gownPrimary = coat.body
     val gownDeep = coat.shade
-    val frostLight = Color(0xFFE0F7FF)
-    val iceDiamond = Color(0xFFF0FDFF)
-    val auroraMint = Color(0xFF5EEAD4)
+    val frostLight = coat.belly
+    val iceDiamond = Color(0xFFF4FCFF)
+    val auroraMint = coat.accent
     val auroraViolet = Color(0xFFA78BFA)
     val hairBase = Color(0xFFF1F5FB)
     val hairHighlight = Color(0xFFFFFFFF)
@@ -86,19 +264,31 @@ internal fun DrawScope.drawFrostQueenMascot(
     // =========================================================================
     val shScale = (1f - jumpVal * 0.22f - (-floatY / h).coerceAtLeast(0f) * 0.9f).coerceIn(0.48f, 1f)
     val groundY = h * 0.905f
-    drawOval(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                gownPrimary.copy(alpha = 0.34f + extraPose * 0.22f),
-                auroraViolet.copy(alpha = 0.14f),
-                Color.Transparent
+    if (cache != null && extraPose <= 0.001f) {
+        translate(left = cx, top = groundY) {
+            scale(scale = shScale, pivot = Offset.Zero) {
+                drawOval(
+                    brush = cache.groundBrushIdle,
+                    topLeft = Offset(-w * 0.34f, -h * 0.045f),
+                    size = Size(w * 0.68f, h * 0.090f)
+                )
+            }
+        }
+    } else {
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    gownPrimary.copy(alpha = 0.34f + extraPose * 0.22f),
+                    auroraViolet.copy(alpha = 0.14f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, groundY),
+                radius = w * 0.36f * shScale
             ),
-            center = Offset(cx, groundY),
-            radius = w * 0.36f * shScale
-        ),
-        topLeft = Offset(cx - w * 0.34f * shScale, groundY - h * 0.045f * shScale),
-        size = Size(w * 0.68f * shScale, h * 0.090f * shScale)
-    )
+            topLeft = Offset(cx - w * 0.34f * shScale, groundY - h * 0.045f * shScale),
+            size = Size(w * 0.68f * shScale, h * 0.090f * shScale)
+        )
+    }
     drawOval(
         color = frostLight.copy(alpha = 0.35f + extraPose * 0.30f),
         topLeft = Offset(cx - w * 0.24f * shScale, groundY - h * 0.024f * shScale),
@@ -109,20 +299,33 @@ internal fun DrawScope.drawFrostQueenMascot(
     // Back aurora mist halo + blooming sacred-geometry snowflake mandala
     val auraCenter = Offset(cx, h * 0.48f + dy)
     val auraR = w * (0.44f + extraPose * 0.08f + sin(fxPhase) * 0.015f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                gownPrimary.copy(alpha = 0.20f + extraPose * 0.22f),
-                auroraMint.copy(alpha = 0.10f + extraPose * 0.10f),
-                auroraViolet.copy(alpha = 0.06f + extraPose * 0.08f),
-                Color.Transparent
+    if (cache != null && extraPose <= 0.001f) {
+        val auraScale = auraR / (w * 0.44f)
+        translate(left = auraCenter.x, top = auraCenter.y) {
+            scale(scale = auraScale, pivot = Offset.Zero) {
+                drawCircle(
+                    brush = cache.auraBrushIdle,
+                    radius = w * 0.44f,
+                    center = Offset.Zero
+                )
+            }
+        }
+    } else {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    gownPrimary.copy(alpha = 0.20f + extraPose * 0.22f),
+                    auroraMint.copy(alpha = 0.10f + extraPose * 0.10f),
+                    auroraViolet.copy(alpha = 0.06f + extraPose * 0.08f),
+                    Color.Transparent
+                ),
+                center = auraCenter,
+                radius = auraR
             ),
-            center = auraCenter,
-            radius = auraR
-        ),
-        radius = auraR,
-        center = auraCenter
-    )
+            radius = auraR,
+            center = auraCenter
+        )
+    }
     if (extraPose > 0.06f || isHappy) {
         val mandalaAlpha = (0.20f + extraPose * 0.42f + if (isFever) 0.18f else 0f).coerceIn(0f, 0.72f)
         val mandalaR = w * (0.34f + extraPose * 0.08f)
@@ -138,6 +341,7 @@ internal fun DrawScope.drawFrostQueenMascot(
 
     rotate(degrees = tiltDeg + poiseTilt, pivot = Offset(cx, h * 0.54f + dy)) {
         val headR = w * 0.205f * ((squashX + squashY) * 0.5f)
+        cache?.ensureHeadBrushes(headR)
         val headCenterY = h * 0.315f + dy
         val headTop = headCenterY - headR
         val neckY = headCenterY + headR * 0.92f
@@ -179,7 +383,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         drawPath(
             path = outerCape,
             brush = Brush.verticalGradient(
-                colors = listOf(
+                colors = cache?.capeColors ?: listOf(
                     frostLight.copy(alpha = 0.68f),
                     gownPrimary.copy(alpha = 0.38f),
                     auroraViolet.copy(alpha = 0.26f),
@@ -208,15 +412,25 @@ internal fun DrawScope.drawFrostQueenMascot(
         // 2. SCULPTED BACK HAIR & ICONIC PLATINUM SIDE-SWEPT WOVEN BRAID
         // =========================================================================
         // Soft voluminous platinum back-crown silhouette
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(hairHighlight, hairBase, hairShade),
-                center = Offset(cx - headR * 0.15f, headCenterY - headR * 0.25f),
-                radius = headR * 1.38f
-            ),
-            radius = headR * 1.16f,
-            center = Offset(cx, headCenterY - headR * 0.04f)
-        )
+        if (cache != null) {
+            translate(left = cx, top = headCenterY) {
+                drawCircle(
+                    brush = cache.backHairBrush,
+                    radius = headR * 1.16f,
+                    center = Offset(0f, -headR * 0.04f)
+                )
+            }
+        } else {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = FROST_HAIR_COLORS,
+                    center = Offset(cx - headR * 0.15f, headCenterY - headR * 0.25f),
+                    radius = headR * 1.38f
+                ),
+                radius = headR * 1.16f,
+                center = Offset(cx, headCenterY - headR * 0.04f)
+            )
+        }
         drawCircle(
             color = hairShade,
             radius = headR * 1.16f,
@@ -251,7 +465,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         drawPath(
             path = gownPath,
             brush = Brush.verticalGradient(
-                colors = listOf(
+                colors = cache?.gownColors ?: listOf(
                     frostLight,
                     gownPrimary,
                     gownDeep
@@ -272,7 +486,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         drawPath(
             path = pleatHighlight,
             brush = Brush.verticalGradient(
-                colors = listOf(
+                colors = cache?.pleatColors ?: listOf(
                     Color.White.copy(alpha = 0.45f),
                     auroraMint.copy(alpha = 0.18f),
                     Color.White.copy(alpha = 0.06f)
@@ -409,20 +623,35 @@ internal fun DrawScope.drawFrostQueenMascot(
         )
         val orbR = w * (0.075f + extraPose * 0.032f + if (isFever) 0.018f else 0f)
         // Soft ice-magic glow
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.85f),
-                    gownPrimary.copy(alpha = 0.55f * magicIntensity.coerceAtMost(1f)),
-                    auroraMint.copy(alpha = 0.22f),
-                    Color.Transparent
+        if (cache != null && extraPose <= 0.001f) {
+            val orbBrush = when {
+                isFever -> cache.orbBrushFever
+                isHappy -> cache.orbBrushHappy
+                else -> cache.orbBrushIdle
+            }
+            translate(left = orbCenter.x, top = orbCenter.y) {
+                drawCircle(
+                    brush = orbBrush,
+                    radius = orbR * 2.1f,
+                    center = Offset.Zero
+                )
+            }
+        } else {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        gownPrimary.copy(alpha = 0.55f * magicIntensity.coerceAtMost(1f)),
+                        auroraMint.copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    center = orbCenter,
+                    radius = orbR * 2.1f
                 ),
-                center = orbCenter,
-                radius = orbR * 2.1f
-            ),
-            radius = orbR * 2.1f,
-            center = orbCenter
-        )
+                radius = orbR * 2.1f,
+                center = orbCenter
+            )
+        }
         // Spinning crystalline fractal snowflake right above her hand!
         drawFractalSnowflake(
             center = orbCenter,
@@ -438,15 +667,25 @@ internal fun DrawScope.drawFrostQueenMascot(
         if (castLift > 0.25f) {
             val leftOrb = Offset(leftHandPos.x - w * 0.03f, leftHandPos.y - h * 0.065f)
             val lR = w * 0.065f * castLift
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(gownPrimary.copy(alpha = 0.65f * castLift), Color.Transparent),
-                    center = leftOrb,
-                    radius = lR * 2.2f
-                ),
-                radius = lR * 2.2f,
-                center = leftOrb
-            )
+            if (cache != null && castLift >= 0.999f) {
+                translate(left = leftOrb.x, top = leftOrb.y) {
+                    drawCircle(
+                        brush = cache.leftOrbBrushFull,
+                        radius = lR * 2.2f,
+                        center = Offset.Zero
+                    )
+                }
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(gownPrimary.copy(alpha = 0.65f * castLift), Color.Transparent),
+                        center = leftOrb,
+                        radius = lR * 2.2f
+                    ),
+                    radius = lR * 2.2f,
+                    center = leftOrb
+                )
+            }
             drawFractalSnowflake(
                 center = leftOrb,
                 radius = lR,
@@ -471,7 +710,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         drawPath(
             path = frostRibbon,
             brush = Brush.linearGradient(
-                colors = listOf(
+                colors = cache?.ribbonColors ?: listOf(
                     Color.White.copy(alpha = 0.85f),
                     gownPrimary.copy(alpha = 0.55f),
                     auroraMint.copy(alpha = 0.35f),
@@ -503,15 +742,25 @@ internal fun DrawScope.drawFrostQueenMascot(
                 size = Size(segR * 2.1f, segR * 1.75f)
             )
             // Woven pearl-platinum plait lobe
-            drawOval(
-                brush = Brush.linearGradient(
-                    colors = listOf(hairHighlight, hairBase, hairShade),
-                    start = Offset(bx - segR, by - segR),
-                    end = Offset(bx + segR, by + segR)
-                ),
-                topLeft = Offset(bx - segR * 0.94f, by - segR * 0.78f),
-                size = Size(segR * 1.88f, segR * 1.56f)
-            )
+            if (cache != null) {
+                translate(left = bx, top = by) {
+                    drawOval(
+                        brush = cache.braidBrushes[seg],
+                        topLeft = Offset(-segR * 0.94f, -segR * 0.78f),
+                        size = Size(segR * 1.88f, segR * 1.56f)
+                    )
+                }
+            } else {
+                drawOval(
+                    brush = Brush.linearGradient(
+                        colors = FROST_HAIR_COLORS,
+                        start = Offset(bx - segR, by - segR),
+                        end = Offset(bx + segR, by + segR)
+                    ),
+                    topLeft = Offset(bx - segR * 0.94f, by - segR * 0.78f),
+                    size = Size(segR * 1.88f, segR * 1.56f)
+                )
+            }
             // Tiny woven plait cross-crease
             drawLine(
                 color = hairShade.copy(alpha = 0.85f),
@@ -544,32 +793,56 @@ internal fun DrawScope.drawFrostQueenMascot(
         // 6. ENCHANTING SNOW-QUEEN PORTRAIT (Porcelain Face, Luminous Glacier Eyes,
         //    Winged Lashes & Sculpted Platinum Bangs)
         // =========================================================================
-        val facePath = frostScratchPathA.apply {
-            rewind()
-            val fLeft = cx - headR * 0.88f
-            val fRight = cx + headR * 0.88f
-            val fTop = headCenterY - headR * 0.86f
-            val fBot = headCenterY + headR * 0.96f
-            moveTo(cx, fTop)
-            cubicTo(cx + headR * 0.62f, fTop, fRight, headCenterY - headR * 0.25f, fRight, headCenterY + headR * 0.22f)
-            cubicTo(fRight, fBot - headR * 0.20f, cx + headR * 0.36f, fBot, cx, fBot)
-            cubicTo(cx - headR * 0.36f, fBot, fLeft, fBot - headR * 0.20f, fLeft, headCenterY + headR * 0.22f)
-            cubicTo(fLeft, headCenterY - headR * 0.25f, cx - headR * 0.62f, fTop, cx, fTop)
-            close()
-        }
-        drawPath(
-            path = facePath,
-            brush = Brush.radialGradient(
-                colors = listOf(skinLight, skinLight, skinShade),
-                center = Offset(cx, headCenterY - headR * 0.08f),
-                radius = headR * 1.15f
+        if (cache != null) {
+            translate(left = cx, top = headCenterY) {
+                val facePath = frostScratchPathA.apply {
+                    rewind()
+                    val fLeft = -headR * 0.88f
+                    val fRight = headR * 0.88f
+                    val fTop = -headR * 0.86f
+                    val fBot = headR * 0.96f
+                    moveTo(0f, fTop)
+                    cubicTo(headR * 0.62f, fTop, fRight, -headR * 0.25f, fRight, headR * 0.22f)
+                    cubicTo(fRight, fBot - headR * 0.20f, headR * 0.36f, fBot, 0f, fBot)
+                    cubicTo(-headR * 0.36f, fBot, fLeft, fBot - headR * 0.20f, fLeft, headR * 0.22f)
+                    cubicTo(fLeft, -headR * 0.25f, -headR * 0.62f, fTop, 0f, fTop)
+                    close()
+                }
+                drawPath(path = facePath, brush = cache.faceBrush)
+                drawPath(
+                    path = facePath,
+                    color = Color(0xFFD8B4A6).copy(alpha = 0.72f),
+                    style = Stroke(width = contourW * 0.85f)
+                )
+            }
+        } else {
+            val facePath = frostScratchPathA.apply {
+                rewind()
+                val fLeft = cx - headR * 0.88f
+                val fRight = cx + headR * 0.88f
+                val fTop = headCenterY - headR * 0.86f
+                val fBot = headCenterY + headR * 0.96f
+                moveTo(cx, fTop)
+                cubicTo(cx + headR * 0.62f, fTop, fRight, headCenterY - headR * 0.25f, fRight, headCenterY + headR * 0.22f)
+                cubicTo(fRight, fBot - headR * 0.20f, cx + headR * 0.36f, fBot, cx, fBot)
+                cubicTo(cx - headR * 0.36f, fBot, fLeft, fBot - headR * 0.20f, fLeft, headCenterY + headR * 0.22f)
+                cubicTo(fLeft, headCenterY - headR * 0.25f, cx - headR * 0.62f, fTop, cx, fTop)
+                close()
+            }
+            drawPath(
+                path = facePath,
+                brush = Brush.radialGradient(
+                    colors = FROST_SKIN_COLORS,
+                    center = Offset(cx, headCenterY - headR * 0.08f),
+                    radius = headR * 1.15f
+                )
             )
-        )
-        drawPath(
-            path = facePath,
-            color = Color(0xFFD8B4A6).copy(alpha = 0.72f),
-            style = Stroke(width = contourW * 0.85f)
-        )
+            drawPath(
+                path = facePath,
+                color = Color(0xFFD8B4A6).copy(alpha = 0.72f),
+                style = Stroke(width = contourW * 0.85f)
+            )
+        }
 
         // Delicate frosted rose blush cheeks
         val eyeY = headCenterY + headR * 0.14f
@@ -642,15 +915,25 @@ internal fun DrawScope.drawFrostQueenMascot(
                         size = Size(eyeR * 2.16f, eyeR * 2.12f)
                     )
                     // Luminous vertical glacier iris gradient (royal sapphire -> crystalline aqua -> diamond cyan)
-                    drawCircle(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFF0369A1), Color(0xFF0EA5E9), Color(0xFF67E8F9)),
-                            startY = center.y - eyeR * 0.90f,
-                            endY = center.y + eyeR * 0.90f
-                        ),
-                        radius = eyeR * 0.88f,
-                        center = center
-                    )
+                    if (cache != null) {
+                        translate(left = center.x, top = center.y) {
+                            drawCircle(
+                                brush = cache.eyeIrisBrush,
+                                radius = eyeR * 0.88f,
+                                center = Offset.Zero
+                            )
+                        }
+                    } else {
+                        drawCircle(
+                            brush = Brush.verticalGradient(
+                                colors = FROST_IRIS_COLORS,
+                                startY = center.y - eyeR * 0.90f,
+                                endY = center.y + eyeR * 0.90f
+                            ),
+                            radius = eyeR * 0.88f,
+                            center = center
+                        )
+                    }
                     if (isFever) {
                         // Incandescent diamond-star eyes in Fever mode!
                         drawStarSpark(center, eyeR * 0.78f, Color.White)
@@ -729,61 +1012,109 @@ internal fun DrawScope.drawFrostQueenMascot(
         }
 
         // SCULPTED SWEPT PLATINUM-SILVER FRONT HAIR & ROYAL SIDE BANGS!
-        val bangsPath = frostScratchPathA.apply {
-            rewind()
-            moveTo(cx - headR * 1.06f, headCenterY + headR * 0.14f)
-            // Sweeping up over left temple to sculpted crown crest
-            cubicTo(
-                cx - headR * 1.08f, headCenterY - headR * 0.88f,
-                cx - headR * 0.36f, headTop - headR * 0.30f,
-                cx + headR * 0.16f, headTop - headR * 0.18f
+        if (cache != null) {
+            translate(left = cx, top = headCenterY) {
+                val bangsPath = frostScratchPathA.apply {
+                    rewind()
+                    moveTo(-headR * 1.06f, headR * 0.14f)
+                    cubicTo(
+                        -headR * 1.08f, -headR * 0.88f,
+                        -headR * 0.36f, -headR * 1.30f,
+                        headR * 0.16f, -headR * 1.18f
+                    )
+                    cubicTo(
+                        headR * 0.82f, -headR * 1.14f,
+                        headR * 1.12f, -headR * 0.58f,
+                        headR * 1.04f, headR * 0.16f
+                    )
+                    quadraticTo(
+                        headR * 0.82f, -headR * 0.42f,
+                        headR * 0.32f, -headR * 0.48f
+                    )
+                    quadraticTo(
+                        -headR * 0.06f, -headR * 0.24f,
+                        -headR * 0.48f, -headR * 0.46f
+                    )
+                    quadraticTo(
+                        -headR * 0.86f, -headR * 0.34f,
+                        -headR * 1.06f, headR * 0.14f
+                    )
+                    close()
+                }
+                drawPath(path = bangsPath, brush = cache.bangsBrush)
+                val hairSheen = frostScratchPathB.apply {
+                    rewind()
+                    moveTo(-headR * 0.46f, -headR * 0.90f)
+                    quadraticTo(headR * 0.08f, -headR * 1.08f, headR * 0.56f, -headR * 0.84f)
+                }
+                drawPath(
+                    hairSheen,
+                    Color.White.copy(alpha = 0.85f),
+                    style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+                )
+                drawPath(
+                    path = bangsPath,
+                    color = Color(0xFF94A3B8).copy(alpha = 0.72f),
+                    style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
+                )
+            }
+        } else {
+            val bangsPath = frostScratchPathA.apply {
+                rewind()
+                moveTo(cx - headR * 1.06f, headCenterY + headR * 0.14f)
+                // Sweeping up over left temple to sculpted crown crest
+                cubicTo(
+                    cx - headR * 1.08f, headCenterY - headR * 0.88f,
+                    cx - headR * 0.36f, headTop - headR * 0.30f,
+                    cx + headR * 0.16f, headTop - headR * 0.18f
+                )
+                // Dramatic high swept princess swoop across right crown
+                cubicTo(
+                    cx + headR * 0.82f, headTop - headR * 0.14f,
+                    cx + headR * 1.12f, headCenterY - headR * 0.58f,
+                    cx + headR * 1.04f, headCenterY + headR * 0.16f
+                )
+                // Framing right cheek inward sweep
+                quadraticTo(
+                    cx + headR * 0.82f, headCenterY - headR * 0.42f,
+                    cx + headR * 0.32f, headCenterY - headR * 0.48f
+                )
+                // Delicate parted princess bang curve
+                quadraticTo(
+                    cx - headR * 0.06f, headCenterY - headR * 0.24f,
+                    cx - headR * 0.48f, headCenterY - headR * 0.46f
+                )
+                quadraticTo(
+                    cx - headR * 0.86f, headCenterY - headR * 0.34f,
+                    cx - headR * 1.06f, headCenterY + headR * 0.14f
+                )
+                close()
+            }
+            drawPath(
+                path = bangsPath,
+                brush = Brush.verticalGradient(
+                    colors = FROST_HAIR_COLORS,
+                    startY = headTop - headR * 0.25f,
+                    endY = headCenterY + headR * 0.16f
+                )
             )
-            // Dramatic high swept princess swoop across right crown
-            cubicTo(
-                cx + headR * 0.82f, headTop - headR * 0.14f,
-                cx + headR * 1.12f, headCenterY - headR * 0.58f,
-                cx + headR * 1.04f, headCenterY + headR * 0.16f
+            // Pearlescent hair crown specular ribbon sheen
+            val hairSheen = frostScratchPathB.apply {
+                rewind()
+                moveTo(cx - headR * 0.46f, headTop + headR * 0.10f)
+                quadraticTo(cx + headR * 0.08f, headTop - headR * 0.08f, cx + headR * 0.56f, headTop + headR * 0.16f)
+            }
+            drawPath(
+                hairSheen,
+                Color.White.copy(alpha = 0.85f),
+                style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
             )
-            // Framing right cheek inward sweep
-            quadraticTo(
-                cx + headR * 0.82f, headCenterY - headR * 0.42f,
-                cx + headR * 0.32f, headCenterY - headR * 0.48f
+            drawPath(
+                path = bangsPath,
+                color = Color(0xFF94A3B8).copy(alpha = 0.72f),
+                style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
             )
-            // Delicate parted princess bang curve
-            quadraticTo(
-                cx - headR * 0.06f, headCenterY - headR * 0.24f,
-                cx - headR * 0.48f, headCenterY - headR * 0.46f
-            )
-            quadraticTo(
-                cx - headR * 0.86f, headCenterY - headR * 0.34f,
-                cx - headR * 1.06f, headCenterY + headR * 0.14f
-            )
-            close()
         }
-        drawPath(
-            path = bangsPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(hairHighlight, hairBase, hairShade),
-                startY = headTop - headR * 0.25f,
-                endY = headCenterY + headR * 0.16f
-            )
-        )
-        // Pearlescent hair crown specular ribbon sheen
-        val hairSheen = frostScratchPathB.apply {
-            rewind()
-            moveTo(cx - headR * 0.46f, headTop + headR * 0.10f)
-            quadraticTo(cx + headR * 0.08f, headTop - headR * 0.08f, cx + headR * 0.56f, headTop + headR * 0.16f)
-        }
-        drawPath(
-            hairSheen,
-            Color.White.copy(alpha = 0.85f),
-            style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
-        )
-        drawPath(
-            path = bangsPath,
-            color = Color(0xFF94A3B8).copy(alpha = 0.72f),
-            style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
-        )
 
         // =========================================================================
         // 7. EQUIPPABLE HATS (including Freya's Exclusive "Glacier Diadem"!)
@@ -799,7 +1130,7 @@ internal fun DrawScope.drawFrostQueenMascot(
                 detailed = false
             )
         } else {
-            drawMascotHat(effectiveHat, "mascot_frost_queen", cx, headTop - headR * 0.12f, headR * 2.0f, eyeY, w, h)
+            drawMascotHat(effectiveHat, "mascot_frost_queen", cx, headTop - headR * 0.12f, headR * 2.0f, eyeY, w, h, frostCache = cache)
         }
     }
 
@@ -886,54 +1217,91 @@ internal fun DrawScope.drawFrostQueenTiara(
     headTop: Float,
     bodyW: Float,
     w: Float,
-    h: Float
+    h: Float,
+    frostCache: FrostBrushCache? = null
 ) {
     val tw = bodyW * 0.74f
     val th = h * 0.17f
     val baseY = headTop + h * 0.032f
     val strokeW = (w * 0.011f).coerceAtLeast(0.9f)
-
-    // Delicate outer icy halo behind central spire
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF67E8F9).copy(alpha = 0.55f), Color.Transparent),
-            center = Offset(cx, baseY - th * 0.70f),
-            radius = tw * 0.42f
-        ),
-        radius = tw * 0.42f,
-        center = Offset(cx, baseY - th * 0.70f)
-    )
-
-    // 5-Spire Sculpted Crystalline Ice Tiara Silhouette
-    val tiaraPath = frostScratchPathA.apply {
-        rewind()
-        moveTo(cx - tw * 0.48f, baseY)
-        lineTo(cx - tw * 0.52f, baseY - th * 0.52f)
-        lineTo(cx - tw * 0.31f, baseY - th * 0.24f)
-        lineTo(cx - tw * 0.22f, baseY - th * 0.80f)
-        lineTo(cx - tw * 0.09f, baseY - th * 0.42f)
-        lineTo(cx, baseY - th * 1.18f)
-        lineTo(cx + tw * 0.09f, baseY - th * 0.42f)
-        lineTo(cx + tw * 0.22f, baseY - th * 0.80f)
-        lineTo(cx + tw * 0.31f, baseY - th * 0.24f)
-        lineTo(cx + tw * 0.52f, baseY - th * 0.52f)
-        lineTo(cx + tw * 0.48f, baseY)
-        quadraticTo(cx, baseY + h * 0.018f, cx - tw * 0.48f, baseY)
-        close()
+    val cache = frostCache?.also {
+        it.ensureSizeBrushes(w, h)
+        it.ensureTiaraBrushes(tw, th, h)
     }
-    drawPath(
-        path = tiaraPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color.White, Color(0xFFBAE6FD), Color(0xFF38BDF8)),
-            startY = baseY - th * 1.18f,
-            endY = baseY + h * 0.02f
+
+    if (cache != null) {
+        translate(left = cx, top = baseY) {
+            drawCircle(
+                brush = cache.tiaraHaloBrush,
+                radius = tw * 0.42f,
+                center = Offset(0f, -th * 0.70f)
+            )
+            val tiaraPath = frostScratchPathA.apply {
+                rewind()
+                moveTo(-tw * 0.48f, 0f)
+                lineTo(-tw * 0.52f, -th * 0.52f)
+                lineTo(-tw * 0.31f, -th * 0.24f)
+                lineTo(-tw * 0.22f, -th * 0.80f)
+                lineTo(-tw * 0.09f, -th * 0.42f)
+                lineTo(0f, -th * 1.18f)
+                lineTo(tw * 0.09f, -th * 0.42f)
+                lineTo(tw * 0.22f, -th * 0.80f)
+                lineTo(tw * 0.31f, -th * 0.24f)
+                lineTo(tw * 0.52f, -th * 0.52f)
+                lineTo(tw * 0.48f, 0f)
+                quadraticTo(0f, h * 0.018f, -tw * 0.48f, 0f)
+                close()
+            }
+            drawPath(path = tiaraPath, brush = cache.tiaraBrush)
+            drawPath(
+                path = tiaraPath,
+                color = Color(0xFF0284C7).copy(alpha = 0.82f),
+                style = Stroke(width = strokeW, join = StrokeJoin.Round)
+            )
+        }
+    } else {
+        // Delicate outer icy halo behind central spire
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = FROST_TIARA_HALO_COLORS,
+                center = Offset(cx, baseY - th * 0.70f),
+                radius = tw * 0.42f
+            ),
+            radius = tw * 0.42f,
+            center = Offset(cx, baseY - th * 0.70f)
         )
-    )
-    drawPath(
-        path = tiaraPath,
-        color = Color(0xFF0284C7).copy(alpha = 0.82f),
-        style = Stroke(width = strokeW, join = StrokeJoin.Round)
-    )
+
+        // 5-Spire Sculpted Crystalline Ice Tiara Silhouette
+        val tiaraPath = frostScratchPathA.apply {
+            rewind()
+            moveTo(cx - tw * 0.48f, baseY)
+            lineTo(cx - tw * 0.52f, baseY - th * 0.52f)
+            lineTo(cx - tw * 0.31f, baseY - th * 0.24f)
+            lineTo(cx - tw * 0.22f, baseY - th * 0.80f)
+            lineTo(cx - tw * 0.09f, baseY - th * 0.42f)
+            lineTo(cx, baseY - th * 1.18f)
+            lineTo(cx + tw * 0.09f, baseY - th * 0.42f)
+            lineTo(cx + tw * 0.22f, baseY - th * 0.80f)
+            lineTo(cx + tw * 0.31f, baseY - th * 0.24f)
+            lineTo(cx + tw * 0.52f, baseY - th * 0.52f)
+            lineTo(cx + tw * 0.48f, baseY)
+            quadraticTo(cx, baseY + h * 0.018f, cx - tw * 0.48f, baseY)
+            close()
+        }
+        drawPath(
+            path = tiaraPath,
+            brush = Brush.verticalGradient(
+                colors = FROST_TIARA_COLORS,
+                startY = baseY - th * 1.18f,
+                endY = baseY + h * 0.02f
+            )
+        )
+        drawPath(
+            path = tiaraPath,
+            color = Color(0xFF0284C7).copy(alpha = 0.82f),
+            style = Stroke(width = strokeW, join = StrokeJoin.Round)
+        )
+    }
 
     // Central faceted glacier-sapphire diamond gem
     val gemY = baseY - th * 0.42f
@@ -963,42 +1331,62 @@ internal fun DrawScope.drawFrostBlizzardFxBehind(
     cy: Float,
     w: Float,
     h: Float,
-    phase: Float
+    phase: Float,
+    frostCache: FrostBrushCache? = null
 ) {
     val sway = sin(phase) * w * 0.06f
-    val ribbon = frostScratchPathC.apply {
-        rewind()
-        moveTo(cx - w * 0.44f, cy + h * 0.18f)
-        cubicTo(
-            cx - w * 0.26f + sway, cy - h * 0.32f,
-            cx + w * 0.22f - sway, cy - h * 0.36f,
-            cx + w * 0.46f, cy - h * 0.04f
+    val cache = frostCache?.also { it.ensureSizeBrushes(w, h) }
+    if (cache != null) {
+        translate(left = cx, top = cy) {
+            val ribbon = frostScratchPathC.apply {
+                rewind()
+                moveTo(-w * 0.44f, h * 0.18f)
+                cubicTo(
+                    -w * 0.26f + sway, -h * 0.32f,
+                    w * 0.22f - sway, -h * 0.36f,
+                    w * 0.46f, -h * 0.04f
+                )
+            }
+            drawPath(
+                path = ribbon,
+                brush = cache.blizzardRibbonBrush,
+                style = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
+            )
+            drawCircle(
+                brush = cache.blizzardHaloBrush,
+                radius = w * 0.46f,
+                center = Offset.Zero
+            )
+        }
+    } else {
+        val ribbon = frostScratchPathC.apply {
+            rewind()
+            moveTo(cx - w * 0.44f, cy + h * 0.18f)
+            cubicTo(
+                cx - w * 0.26f + sway, cy - h * 0.32f,
+                cx + w * 0.22f - sway, cy - h * 0.36f,
+                cx + w * 0.46f, cy - h * 0.04f
+            )
+        }
+        drawPath(
+            path = ribbon,
+            brush = Brush.horizontalGradient(
+                colors = FROST_BLIZZARD_RIBBON_COLORS,
+                startX = cx - w * 0.46f,
+                endX = cx + w * 0.46f
+            ),
+            style = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = FROST_BLIZZARD_HALO_COLORS,
+                center = Offset(cx, cy),
+                radius = w * 0.46f
+            ),
+            radius = w * 0.46f,
+            center = Offset(cx, cy)
         )
     }
-    drawPath(
-        path = ribbon,
-        brush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                Color(0xFF5EEAD4).copy(alpha = 0.42f),
-                Color(0xFF38BDF8).copy(alpha = 0.52f),
-                Color(0xFFA78BFA).copy(alpha = 0.42f),
-                Color.Transparent
-            ),
-            startX = cx - w * 0.46f,
-            endX = cx + w * 0.46f
-        ),
-        style = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.22f), Color.Transparent),
-            center = Offset(cx, cy),
-            radius = w * 0.46f
-        ),
-        radius = w * 0.46f,
-        center = Offset(cx, cy)
-    )
 }
 
 /**
@@ -1010,7 +1398,7 @@ internal fun DrawScope.drawFrostBlizzardFxFront(
     phase: Float
 ) {
     val twoPi = (2.0 * PI).toFloat()
-    val cols = listOf(Color.White, Color(0xFFBAE6FD), Color(0xFF67E8F9), Color(0xFFE0F2FE))
+    val cols = FROST_BLIZZARD_SNOW_COLORS
     for (i in 0 until 4) {
         val progress = ((phase / twoPi) + i * 0.25f) % 1f
         val x = w * (0.12f + i * 0.25f) + sin(phase * 1.4f + i * 1.5f) * w * 0.055f
@@ -1025,5 +1413,138 @@ internal fun DrawScope.drawFrostBlizzardFxFront(
             strokeWidth = (w * 0.010f).coerceAtLeast(0.85f),
             detailed = true
         )
+    }
+}
+
+/**
+ * Freya Exclusive Hat ("hat_frost_veil_crown"): Snowflake Coronet — woven silver-crystal
+ * arch crowned with 3 sculpted 6-point snowflake rosettes and a shimmering diamond frost halo.
+ */
+internal fun DrawScope.drawSnowflakeCoronetHat(
+    cx: Float,
+    headTop: Float,
+    bodyW: Float,
+    w: Float,
+    h: Float
+) {
+    val archW = bodyW * 0.80f
+    val baseY = headTop + h * 0.030f
+    val archPeakY = headTop - h * 0.055f
+
+    // Delicate floating frost halo behind the center snowflake crest
+    drawOval(
+        color = Color(0xFF67E8F9).copy(alpha = 0.55f),
+        topLeft = Offset(cx - archW * 0.36f, archPeakY - h * 0.068f),
+        size = Size(archW * 0.72f, h * 0.058f),
+        style = Stroke(width = (w * 0.013f).coerceAtLeast(1.0f))
+    )
+
+    // Braided platinum-silver headband filigree arc
+    val archPath = frostScratchPathA.apply {
+        rewind()
+        moveTo(cx - archW * 0.46f, baseY + h * 0.018f)
+        quadraticTo(cx, archPeakY - h * 0.01f, cx + archW * 0.46f, baseY + h * 0.018f)
+    }
+    drawPath(
+        path = archPath,
+        color = Color(0xFFE0F2FE),
+        style = Stroke(width = (w * 0.022f).coerceAtLeast(1.6f), cap = StrokeCap.Round)
+    )
+    drawPath(
+        path = archPath,
+        color = Color(0xFF0284C7).copy(alpha = 0.65f),
+        style = Stroke(width = (w * 0.008f).coerceAtLeast(0.8f), cap = StrokeCap.Round)
+    )
+
+    // Side pearl-ice snowflake rosettes + central detailed crystal crown star
+    val sideLeft = Offset(cx - archW * 0.27f, baseY - h * 0.022f)
+    val sideRight = Offset(cx + archW * 0.27f, baseY - h * 0.022f)
+    val centerApex = Offset(cx, archPeakY - h * 0.024f)
+
+    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), w * 0.044f, sideLeft)
+    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), w * 0.044f, sideRight)
+    drawCircle(Color(0xFF67E8F9).copy(alpha = 0.55f), w * 0.064f, centerApex)
+
+    drawFractalSnowflake(sideLeft, w * 0.038f, 15f, Color.White, (w * 0.010f).coerceAtLeast(0.85f), detailed = false)
+    drawFractalSnowflake(sideRight, w * 0.038f, -15f, Color.White, (w * 0.010f).coerceAtLeast(0.85f), detailed = false)
+    drawFractalSnowflake(centerApex, w * 0.056f, 0f, Color.White, (w * 0.012f).coerceAtLeast(1.0f), detailed = true)
+
+    drawCircle(Color(0xFF0EA5E9), w * 0.016f, centerApex)
+    drawCircle(Color.White, w * 0.007f, Offset(centerApex.x - w * 0.005f, centerApex.y - w * 0.005f))
+}
+
+/**
+ * Freya Exclusive Live FX ("fx_glacier_palace") — Back Sunlit Glacier Mandala & Ice Crystal Aura.
+ */
+internal fun DrawScope.drawGlacierPalaceFxBehind(
+    cx: Float,
+    cy: Float,
+    w: Float,
+    h: Float,
+    phase: Float,
+    frostCache: FrostBrushCache? = null
+) {
+    val pulse = 0.92f + 0.08f * sin(phase * 2f)
+    val cache = frostCache?.also { it.ensureSizeBrushes(w, h) }
+    if (cache != null) {
+        translate(left = cx, top = cy) {
+            drawCircle(
+                brush = cache.glacierHaloBrush,
+                radius = w * 0.48f,
+                center = Offset.Zero,
+                alpha = pulse
+            )
+        }
+    } else {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = FROST_GLACIER_HALO_COLORS,
+                center = Offset(cx, cy),
+                radius = w * 0.48f
+            ),
+            radius = w * 0.48f,
+            center = Offset(cx, cy),
+            alpha = pulse
+        )
+    }
+    drawFractalSnowflake(
+        center = Offset(cx, cy),
+        radius = w * 0.43f * pulse,
+        rotationDeg = (phase * 26f) % 360f,
+        color = Color(0xFFBAE6FD).copy(alpha = 0.42f),
+        strokeWidth = (w * 0.011f).coerceAtLeast(0.9f),
+        detailed = true
+    )
+}
+
+/**
+ * Freya Exclusive Live FX ("fx_glacier_palace") — Foreground Falling Glacier Prisms & Frost Stars.
+ */
+internal fun DrawScope.drawGlacierPalaceFxFront(
+    w: Float,
+    h: Float,
+    phase: Float
+) {
+    val twoPi = (2.0 * PI).toFloat()
+    for (i in 0 until 5) {
+        val progress = ((phase / twoPi) + i * 0.20f) % 1f
+        val x = w * (0.10f + i * 0.20f) + cos(phase * 1.2f + i * 1.4f) * w * 0.036f
+        val y = h * (0.10f + progress * 0.80f)
+        val alpha = (sin(progress * PI).toFloat() * 0.92f).coerceIn(0f, 0.95f)
+        val r = w * (0.036f + (i % 2) * 0.010f)
+        if (i % 2 == 0) {
+            val prism = frostScratchPathB.apply {
+                rewind()
+                moveTo(x, y - r * 1.25f)
+                lineTo(x + r * 0.72f, y)
+                lineTo(x, y + r * 1.25f)
+                lineTo(x - r * 0.72f, y)
+                close()
+            }
+            drawPath(prism, Color(0xFF38BDF8).copy(alpha = alpha * 0.78f))
+            drawPath(prism, Color.White.copy(alpha = alpha * 0.92f), style = Stroke((w * 0.009f).coerceAtLeast(0.8f)))
+        } else {
+            drawStarSpark(Offset(x, y), r * 0.95f, Color.White.copy(alpha = alpha))
+        }
     }
 }

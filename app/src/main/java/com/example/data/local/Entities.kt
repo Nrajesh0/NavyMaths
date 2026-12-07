@@ -54,7 +54,11 @@ data class UserProfileEntity(
     val completedLessonIds: String = "",
     val numpadCalculatorLayout: Boolean = false,
     val frostEventFirstSeenEpochDay: Long = 0L,
-    val frostPromoPopupShownCount: Int = 0
+    val frostPromoPopupShownCount: Int = 0,
+    val equippedThemeId: String = "theme_default",
+    val frostThemeUpgradeChecked: Boolean = false,
+    val frostThemeTourEligible: Boolean = false,
+    val frostThemeTourCompleted: Boolean = false
 )
 
 @Entity(tableName = "session_history")

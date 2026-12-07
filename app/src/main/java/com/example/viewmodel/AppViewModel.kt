@@ -13,6 +13,7 @@ import com.example.data.local.SessionHistoryEntity
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.ChapterChest
 import com.example.data.model.Difficulty
+import com.example.data.model.GameCatalog
 import com.example.data.model.MascotDefinition
 import com.example.data.model.OperationType
 import com.example.data.model.RewardItem
@@ -90,7 +91,15 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     val unlockedRewardIds: StateFlow<Set<String>> = repository.unlockedRewardIds.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = setOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none")
+        initialValue = setOf(
+            "mascot_pip",
+            "title_spark",
+            "hat_none",
+            "color_default",
+            "color_sky",
+            "fx_none",
+            GameCatalog.DEFAULT_THEME_ID
+        )
     )
 
     val claimedChestIds: StateFlow<Set<String>> = repository.claimedChestIds.stateIn(
@@ -157,6 +166,14 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     val showFrostPromoPopup: StateFlow<Boolean> = _showFrostPromoPopup.asStateFlow()
     private var checkedFrostPromoThisLaunch = false
 
+    private val _showFrostThemeTour = MutableStateFlow(false)
+    val showFrostThemeTour: StateFlow<Boolean> = _showFrostThemeTour.asStateFlow()
+    private var checkedFrostThemeTourThisLaunch = false
+    private var openThemeTourAfterUnlock = false
+
+    private val _requestedVaultCategory = MutableStateFlow<RewardCategory?>(null)
+    val requestedVaultCategory: StateFlow<RewardCategory?> = _requestedVaultCategory.asStateFlow()
+
     fun checkFrostPromoPopupOnLaunch() {
         if (checkedFrostPromoThisLaunch) return
         checkedFrostPromoThisLaunch = true
@@ -166,6 +183,37 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 _showFrostPromoPopup.value = true
             }
         }
+    }
+
+    fun checkFrostThemeTourOnLaunch() {
+        if (checkedFrostThemeTourThisLaunch) return
+        checkedFrostThemeTourThisLaunch = true
+        if (profile.value.frostThemeTourEligible && !profile.value.frostThemeTourCompleted) {
+            _showFrostThemeTour.value = true
+        }
+    }
+
+    fun openFrostThemeTour() {
+        val ownsFreyaOrGift = profile.value.frostThemeTourEligible ||
+            unlockedRewardIds.value.contains(GameCatalog.FROST_QUEEN_MASCOT_ID)
+        if (ownsFreyaOrGift) {
+            _showFrostThemeTour.value = true
+        }
+    }
+
+    fun dismissFrostThemeTour() {
+        _showFrostThemeTour.value = false
+        viewModelScope.launch {
+            repository.markFrostThemeTourCompleted()
+        }
+    }
+
+    fun requestVaultCategory(category: RewardCategory) {
+        _requestedVaultCategory.value = category
+    }
+
+    fun consumeRequestedVaultCategory() {
+        _requestedVaultCategory.value = null
     }
 
     fun dismissFrostPromoPopup() {
@@ -239,11 +287,14 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                     }
                 }
                 !alreadyUnlocked -> {
-                    if (mascot.id == com.example.data.model.GameCatalog.FROST_QUEEN_MASCOT_ID) {
+                    val isFreyaUnlock = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
+                    if (isFreyaUnlock) {
                         _showFrostPromoPopup.value = false
+                        openThemeTourAfterUnlock = true
                     }
                     SoundEffectEngine.playMascotUnlockFanfare(mascot.id)
                     val rarity = when {
+                        mascot.isTrial -> "FREE TRIAL PREVIEW"
                         mascot.isLimitedTime -> "LIMITED EDITION SOVEREIGN"
                         mascot.costCoins >= 1400 -> "LEGENDARY COMPANION"
                         mascot.costCoins >= 700 -> "EPIC COMPANION"
@@ -256,11 +307,14 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                         rarityLabel = rarity,
                         perkLabel = mascot.perkLabel,
                         mascotId = mascot.id,
-                        hatId = profile.value.equippedHatId,
+                        hatId = "hat_none",
                         colorId = "color_default",
                         fxId = profile.value.equippedFxId,
                         accentHex = mascot.accentHex,
-                        isMascot = true
+                        isMascot = true,
+                        customNote = if (isFreyaUnlock) {
+                            "Gift Unlocked: 2 Free Full-App UI Themes in Studio → Themes!"
+                        } else null
                     )
                 }
                 else -> {
@@ -278,37 +332,80 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
             when {
                 !ok -> _toastMessage.value = "Need ${item.costCoins} coins to unlock ${item.name}"
                 !alreadyUnlocked -> {
-                    SoundEffectEngine.playUnlockFanfare()
+                    val isFrostGear = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
+                    val isAureliaGear = GameCatalog.SHOW_AURELIA_EVENT && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
+                    when {
+                        isFrostGear -> SoundEffectEngine.playMascotUnlockFanfare(GameCatalog.FROST_QUEEN_MASCOT_ID)
+                        isAureliaGear -> SoundEffectEngine.playMascotUnlockFanfare(GameCatalog.AURELIA_MASCOT_ID)
+                        else -> SoundEffectEngine.playUnlockFanfare()
+                    }
                     val p = profile.value
                     val rarity = when {
                         item.costCoins >= 900 -> "LEGENDARY ${item.category.label.uppercase()}"
                         item.costCoins >= 400 -> "EPIC ${item.category.label.uppercase()}"
                         else -> "RARE ${item.category.label.uppercase()}"
                     }
+                    val perkText = when (item.category) {
+                        RewardCategory.TITLE -> "Profile Badge Equipped"
+                        RewardCategory.THEME -> "Full-App UI Theme Applied!"
+                        else -> "Auto-Equipped on Your Buddy"
+                    }
                     _unlockEvent.value = UnlockCelebrationEvent(
                         id = item.id,
                         title = item.name,
                         subtitle = item.description,
                         rarityLabel = rarity,
-                        perkLabel = if (item.category == RewardCategory.TITLE) "Profile Badge Equipped" else "Auto-Equipped on Your Buddy",
+                        perkLabel = perkText,
                         mascotId = item.exclusiveMascotId ?: p.equippedMascotId,
                         hatId = if (item.category == RewardCategory.HAT) item.id else p.equippedHatId,
                         colorId = if (item.category == RewardCategory.COLOR) item.id else p.equippedColorId,
-                        fxId = if (item.category == RewardCategory.FX) item.id else p.equippedFxId,
+                        fxId = if (item.category == RewardCategory.FX || item.category == RewardCategory.THEME) item.id else p.equippedFxId,
                         accentHex = item.accentHex,
                         isMascot = false
                     )
                 }
                 else -> {
-                    SoundEffectEngine.playEquip()
-                    _toastMessage.value = "Equipped ${item.name}!"
+                    val isFrostEquip = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID ||
+                        profile.value.equippedMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
+                    val isAureliaEquip = GameCatalog.SHOW_AURELIA_EVENT &&
+                        (item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID ||
+                            profile.value.equippedMascotId == GameCatalog.AURELIA_MASCOT_ID)
+                    when {
+                        isFrostEquip -> SoundEffectEngine.playMascotJoy(
+                            variant = (System.currentTimeMillis() % 12L).toInt(),
+                            mascotId = GameCatalog.FROST_QUEEN_MASCOT_ID
+                        )
+                        isAureliaEquip -> SoundEffectEngine.playMascotJoy(
+                            variant = (System.currentTimeMillis() % 12L).toInt(),
+                            mascotId = GameCatalog.AURELIA_MASCOT_ID
+                        )
+                        else -> SoundEffectEngine.playEquip()
+                    }
+                    _toastMessage.value = if (item.category == RewardCategory.THEME) {
+                        "Applied ${item.name}!"
+                    } else {
+                        "Equipped ${item.name}!"
+                    }
                 }
             }
         }
     }
 
+    fun applyThemeById(themeId: String) {
+        val item = GameCatalog.rewards.firstOrNull {
+            it.id == themeId && it.category == RewardCategory.THEME
+        } ?: return
+        buyOrEquipReward(item)
+    }
+
     fun dismissUnlockEvent() {
         _unlockEvent.value = null
+        if (openThemeTourAfterUnlock) {
+            openThemeTourAfterUnlock = false
+            if (!profile.value.frostThemeTourCompleted) {
+                _showFrostThemeTour.value = true
+            }
+        }
     }
 
     fun buyStreakFreeze() {
@@ -443,7 +540,10 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 SoundEffectEngine.playCoinSparkle()
                 _toastMessage.value = "Daily High-Five! +$coins Coins & +20 Companion Bond!"
             } else {
-                SoundEffectEngine.playMascotJoy(variant = (System.currentTimeMillis() % 3).toInt(), mascotId = profile.value.equippedMascotId)
+                SoundEffectEngine.playMascotJoy(
+                    variant = (System.currentTimeMillis() % 12L).toInt(),
+                    mascotId = profile.value.equippedMascotId
+                )
             }
         }
     }
@@ -487,6 +587,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                         SoundEffectEngine.playMascotJoy(variant = 0, mascotId = result.mascot.id)
                         _toastMessage.value = "You already own ${result.mascot.name}! Equipped as your buddy."
                     } else {
+                        openThemeTourAfterUnlock = true
                         SoundEffectEngine.playMascotUnlockFanfare(result.mascot.id)
                         val p = profile.value
                         _unlockEvent.value = UnlockCelebrationEvent(
@@ -501,7 +602,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                             fxId = p.equippedFxId,
                             accentHex = result.mascot.accentHex,
                             isMascot = true,
-                            customNote = "Unlocked via GETFREYA · Keep Freya & her exclusive Studio ice gear forever!"
+                            customNote = "Unlocked via GETFREYA · Includes 2 Free Full-App UI Themes in Studio → Themes!"
                         )
                     }
                 }

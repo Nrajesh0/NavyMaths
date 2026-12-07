@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -682,6 +683,142 @@ fun HomeScreen(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                                         contentDescription = "Preview Freya in Studio",
                                         tint = Color(0xFFE0F2FE),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1A-2. LIMITED EDITION RAPUNZEL FREE TRIAL BANNER (Shown while active & not yet tried)
+            val aureliaOwned = unlockedRewardIds.contains(GameCatalog.AURELIA_MASCOT_ID)
+            val aureliaDaysLeft = GameCatalog.limitedEventDaysRemaining(
+                firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                todayEpochDay = todayEpochDay
+            )
+            if (GameCatalog.SHOW_AURELIA_EVENT && !aureliaOwned && aureliaDaysLeft > 0) {
+                item(key = "home_limited_trial_aurelia") {
+                    Surface(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onOpenStudioTab()
+                        },
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color(0xFF1F1135),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            brush = Brush.linearGradient(
+                                listOf(Color(0xFFFDE68A).copy(alpha = 0.72f), Color(0xFFC084FC).copy(alpha = 0.65f))
+                            )
+                        ),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_limited_trial_aurelia_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawWithCache {
+                                    val bg = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFF1A0E2E),
+                                            Color(0xFF2D164D),
+                                            Color(0xFF3A1D42)
+                                        )
+                                    )
+                                    val glow = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF59E0B).copy(alpha = 0.28f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.14f, size.height * 0.5f),
+                                        radius = size.width * 0.36f
+                                    )
+                                    onDrawBehind {
+                                        drawRect(brush = bg)
+                                        drawRect(brush = glow)
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF140A24)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                MascotAvatar2D(
+                                    mascotId = GameCatalog.AURELIA_MASCOT_ID,
+                                    mood = PipMood.IDLE,
+                                    hatId = "hat_none",
+                                    colorId = "color_default",
+                                    fxId = "fx_sky_lanterns",
+                                    size = 52.dp,
+                                    animated = true
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFDE047),
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "LIMITED TRIAL · FREE FOR ${aureliaDaysLeft}D",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.5.sp
+                                        ),
+                                        color = Color(0xFFFDE68A),
+                                        maxLines = 1
+                                    )
+                                }
+                                Text(
+                                    text = "Aurelia · Sun-Lantern Princess",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = BricolageFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Free Trial · 8 lantern dances & chameleon buddy",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFE9D5FF).copy(alpha = 0.90f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF4C1D95),
+                                border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.55f)),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = "Try Aurelia free in Studio",
+                                        tint = Color(0xFFFFFBEB),
                                         modifier = Modifier.size(17.dp)
                                     )
                                 }

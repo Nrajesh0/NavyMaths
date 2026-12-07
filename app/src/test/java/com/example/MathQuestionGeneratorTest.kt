@@ -695,9 +695,63 @@ class MathQuestionGeneratorTest {
         }.toSet()
         assertEquals(8, tapReplies.size)
         val crownLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Diadem", 0)
-        val snowLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Borealis Snowfall", 0)
+        val snowLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Borealis Night UI", 0)
+        val palaceLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Palace UI", 0)
         assertTrue(crownLine.contains("crown", ignoreCase = true))
         assertTrue(snowLine.contains("snowfall", ignoreCase = true))
+        assertTrue(palaceLine.contains("Glacier Palace", ignoreCase = true))
+
+        // Verify Freya's paid gear (hats & coats) and free-gift Full-App UI themes in RewardCategory.THEME
+        val freyaPaidGearIds = listOf(
+            "hat_frost_tiara",
+            "hat_frost_veil_crown",
+            "color_aurora_emerald",
+            "color_midnight_glacier"
+        )
+        freyaPaidGearIds.forEach { id ->
+            val reward = GameCatalog.rewards.first { it.id == id }
+            assertEquals(GameCatalog.FROST_QUEEN_MASCOT_ID, reward.exclusiveMascotId)
+            assertTrue("Expected Freya item $id to cost > 0 coins", reward.costCoins > 0)
+        }
+
+        val freyaGiftThemeIds = listOf(
+            GameCatalog.FROST_THEME_BOREALIS_ID,
+            GameCatalog.FROST_THEME_GLACIER_ID
+        )
+        freyaGiftThemeIds.forEach { id ->
+            val reward = GameCatalog.rewards.first { it.id == id }
+            assertEquals(com.example.data.model.RewardCategory.THEME, reward.category)
+            assertEquals(GameCatalog.FROST_QUEEN_MASCOT_ID, reward.exclusiveMascotId)
+            assertEquals(0, reward.costCoins)
+            assertTrue("Expected Freya UI theme $id to be marked isGift", reward.isGift)
+        }
+
+        // No full-app UI theme remains under Effects (FX) category
+        assertTrue(
+            GameCatalog.rewards
+                .filter { it.category == com.example.data.model.RewardCategory.FX }
+                .none { it.id in GameCatalog.fullAppThemeRewardIds }
+        )
+        assertTrue(
+            GameCatalog.rewards.any {
+                it.id == GameCatalog.DEFAULT_THEME_ID &&
+                    it.category == com.example.data.model.RewardCategory.THEME &&
+                    it.costCoins == 0
+            }
+        )
+
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.FREYA_BOREALIS_NIGHT,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_BOREALIS_ID)
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.FREYA_GLACIER_PALACE,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_GLACIER_ID)
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.NONE,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.DEFAULT_THEME_ID)
+        )
     }
 
     @Test
@@ -747,5 +801,55 @@ class MathQuestionGeneratorTest {
             val mult = item.key.substringAfterLast('_').toInt()
             base in setOf(7, 13, 19) && mult in 2..9
         })
+    }
+
+    @Test
+    fun `aurelia stays preserved in catalog while hidden from shop and ui themes when disabled`() {
+        assertFalse(GameCatalog.SHOW_AURELIA_EVENT)
+        val trialMascots = GameCatalog.mascots.filter { it.isTrial }
+        assertEquals(1, trialMascots.size)
+        val aurelia = trialMascots.first()
+        assertEquals(GameCatalog.AURELIA_MASCOT_ID, aurelia.id)
+        assertEquals(0, aurelia.costCoins)
+        assertTrue(aurelia.isLimitedTime)
+
+        val tiara = GameCatalog.rewards.first { it.id == "hat_sun_diadem" }
+        assertEquals(0, tiara.costCoins)
+        assertEquals(GameCatalog.AURELIA_MASCOT_ID, tiara.exclusiveMascotId)
+
+        val aureliaGearIds = listOf(
+            "hat_floral_braid_crown",
+            "hat_pascal_pal",
+            "color_sundrop_silk",
+            "color_twilight_lagoon",
+            "fx_sky_lanterns",
+            "fx_sundrop_bloom"
+        )
+        aureliaGearIds.forEach { id ->
+            val reward = GameCatalog.rewards.first { it.id == id }
+            assertEquals(GameCatalog.AURELIA_MASCOT_ID, reward.exclusiveMascotId)
+            assertTrue("Expected $id to cost > 0 coins", reward.costCoins > 0)
+            assertFalse(
+                "Expected Aurelia item $id to be hidden while SHOW_AURELIA_EVENT is false",
+                GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID, id), 20_000L, 20_000L)
+            )
+        }
+
+        assertFalse(
+            "Expected Aurelia to be hidden from shop while SHOW_AURELIA_EVENT is false",
+            GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.NONE,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.NONE,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
+        )
+        assertEquals(
+            com.example.ui.theme.AppThemeAtmosphere.NONE,
+            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_aurora")
+        )
     }
 }

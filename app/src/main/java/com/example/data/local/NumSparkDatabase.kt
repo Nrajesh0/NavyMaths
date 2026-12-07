@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MemoryFactEntity::class,
         MistakeRecordEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class NumSparkDatabase : RoomDatabase() {
@@ -101,13 +101,32 @@ abstract class NumSparkDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN equippedThemeId TEXT NOT NULL DEFAULT 'theme_default'")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN frostThemeUpgradeChecked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN frostThemeTourEligible INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN frostThemeTourCompleted INTEGER NOT NULL DEFAULT 0")
+                // Move any previously equipped full-app UI skin from equippedFxId into equippedThemeId
+                db.execSQL(
+                    """
+                    UPDATE user_profile
+                    SET equippedThemeId = equippedFxId,
+                        equippedFxId = 'fx_none'
+                    WHERE equippedFxId IN ('fx_frost_blizzard', 'fx_glacier_palace', 'fx_sky_lanterns', 'fx_sundrop_bloom')
+                    """.trimIndent()
+                )
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_7_8,
             MIGRATION_8_9,
             MIGRATION_9_10,
             MIGRATION_10_11,
             MIGRATION_11_12,
-            MIGRATION_12_13
+            MIGRATION_12_13,
+            MIGRATION_13_14
         )
 
         fun getInstance(context: Context): NumSparkDatabase {

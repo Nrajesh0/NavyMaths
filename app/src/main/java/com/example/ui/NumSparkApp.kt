@@ -82,7 +82,9 @@ import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.MemoryCatalog
 import com.example.data.model.OperationType
+import com.example.data.model.RewardCategory
 import com.example.data.repository.NumSparkRepository
+import com.example.ui.components.FrostThemeTourOverlay
 import com.example.ui.components.GuidedAppTourOverlay
 import com.example.ui.components.LimitedFrostPromoDialog
 import com.example.ui.components.LocalCalculatorNumpadLayout
@@ -108,6 +110,7 @@ import com.example.ui.screens.TargetMatrixScreen
 import com.example.ui.screens.TrueFalseBlitzScreen
 import com.example.ui.screens.VaultProfileScreen
 import com.example.ui.screens.WorkingMemoryScreen
+import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NumSparkTheme
 import com.example.ui.theme.SurfaceThemePreset
@@ -178,10 +181,22 @@ fun NumSparkApp(
     val showAppTour by appViewModel.showAppTour.collectAsStateWithLifecycle()
     val recentQuestClearId by appViewModel.recentQuestClearId.collectAsStateWithLifecycle()
     val showFrostPromoPopup by appViewModel.showFrostPromoPopup.collectAsStateWithLifecycle()
+    val showFrostThemeTour by appViewModel.showFrostThemeTour.collectAsStateWithLifecycle()
+    val requestedVaultCategory by appViewModel.requestedVaultCategory.collectAsStateWithLifecycle()
 
-    LaunchedEffect(loadedProfile?.onboardingCompleted, showAppTour) {
+    LaunchedEffect(
+        loadedProfile?.onboardingCompleted,
+        loadedProfile?.frostThemeTourEligible,
+        loadedProfile?.frostThemeTourCompleted,
+        showAppTour,
+        showFrostPromoPopup,
+        unlockEvent
+    ) {
         if (loadedProfile?.onboardingCompleted == true && !showAppTour) {
             appViewModel.checkFrostPromoPopupOnLaunch()
+            if (!showFrostPromoPopup && unlockEvent == null) {
+                appViewModel.checkFrostThemeTourOnLaunch()
+            }
         }
     }
 
@@ -189,9 +204,17 @@ fun NumSparkApp(
         id = profile.surfaceThemeId,
         fallbackDark = profile.darkThemeEnabled
     )
+    val activeAtmosphere = AppThemeAtmosphere.fromThemeId(profile.equippedThemeId)
+    val effectiveIsDark = when (activeAtmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> true
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> false
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> true
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> false
+        AppThemeAtmosphere.NONE -> activeSurfacePreset.isDark
+    }
 
-    LaunchedEffect(activeSurfacePreset.isDark) {
-        onDarkThemeChanged(activeSurfacePreset.isDark)
+    LaunchedEffect(effectiveIsDark) {
+        onDarkThemeChanged(effectiveIsDark)
     }
 
     LaunchedEffect(
@@ -222,6 +245,7 @@ fun NumSparkApp(
     NumSparkTheme(
         surfaceThemeId = profile.surfaceThemeId,
         accentColorId = profile.accentColorId,
+        equippedThemeId = profile.equippedThemeId,
         darkThemeFallback = profile.darkThemeEnabled
     ) {
         CompositionLocalProvider(LocalCalculatorNumpadLayout provides profile.numpadCalculatorLayout) {
@@ -695,6 +719,9 @@ fun NumSparkApp(
                                 operationStats = operationStats,
                                 heatmapActivity = heatmapActivity,
                                 todayEpochDay = appViewModel.todayEpochDay,
+                                questProgress = questProgress,
+                                memoryFacts = memoryFacts,
+                                mistakes = mistakes,
                                 onTrainOperation = { targetOp ->
                                     launchGame(
                                         mode = GameMode.SPEED_DRILL,
@@ -703,15 +730,25 @@ fun NumSparkApp(
                                         operation = targetOp
                                     )
                                 },
+                                onOpenQuests = { navigateTab(ROUTE_QUESTS) },
+                                onOpenMemoryVault = { navController.navigate(ROUTE_MEMORY_VAULT) },
+                                onOpenMistakeNotebook = { navController.navigate(ROUTE_MISTAKE_NOTEBOOK) },
+                                onOpenExamDojo = { navController.navigate(ROUTE_EXAM_DOJO) },
                                 onOpenSettings = openSettings
                             )
                         }
 
                         composable(ROUTE_VAULT) {
+                            val canLaunchThemeGuide = profile.frostThemeTourEligible ||
+                                unlockedRewards.contains(GameCatalog.FROST_QUEEN_MASCOT_ID)
                             VaultProfileScreen(
                                 profile = profile,
                                 unlockedRewardIds = unlockedRewards,
                                 todayEpochDay = appViewModel.todayEpochDay,
+                                requestedCategory = requestedVaultCategory,
+                                onConsumeRequestedCategory = appViewModel::consumeRequestedVaultCategory,
+                                canLaunchThemeGuide = canLaunchThemeGuide,
+                                onOpenThemeGuide = appViewModel::openFrostThemeTour,
                                 onBuyOrEquipMascot = appViewModel::buyOrEquipMascot,
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
                                 onBuyStreakFreeze = appViewModel::buyStreakFreeze,
@@ -902,13 +939,14 @@ fun NumSparkApp(
                 firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
                 todayEpochDay = appViewModel.todayEpochDay
             )
+            val frostPromoVisible = showFrostPromoPopup &&
+                !unlockedRewards.contains(GameCatalog.FROST_QUEEN_MASCOT_ID) &&
+                frostDaysLeft > 0 &&
+                !showAppTour &&
+                (loadedProfile?.onboardingCompleted == true) &&
+                unlockEvent == null
             LimitedFrostPromoDialog(
-                visible = showFrostPromoPopup &&
-                    !unlockedRewards.contains(GameCatalog.FROST_QUEEN_MASCOT_ID) &&
-                    frostDaysLeft > 0 &&
-                    !showAppTour &&
-                    (loadedProfile?.onboardingCompleted == true) &&
-                    unlockEvent == null,
+                visible = frostPromoVisible,
                 daysLeft = frostDaysLeft,
                 hapticsEnabled = profile.hapticsEnabled,
                 onOpenStudio = {
@@ -916,6 +954,22 @@ fun NumSparkApp(
                     navigateTab(ROUTE_VAULT)
                 },
                 onDismiss = appViewModel::dismissFrostPromoPopup
+            )
+
+            // Themes Guided Tour Overlay (prompts on update if skins/Freya owned, otherwise only after buying Freya)
+            FrostThemeTourOverlay(
+                visible = showFrostThemeTour &&
+                    !showAppTour &&
+                    !frostPromoVisible &&
+                    (loadedProfile?.onboardingCompleted == true) &&
+                    unlockEvent == null,
+                profile = profile,
+                onOpenThemesTab = {
+                    appViewModel.requestVaultCategory(RewardCategory.THEME)
+                    navigateTab(ROUTE_VAULT)
+                },
+                onApplyTheme = appViewModel::applyThemeById,
+                onFinish = appViewModel::dismissFrostThemeTour
             )
 
             // Full-Screen Celebratory Unlock Showcase Overlay (Sunburst + Confetti + Fanfare)
@@ -936,10 +990,17 @@ private fun FloatingCapsuleDock(
     onSelectTab: (String) -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val dockBorderColor = when (palette.atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT,
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF67E8F9).copy(alpha = 0.34f)
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT,
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFFFBBF24).copy(alpha = 0.28f)
+        AppThemeAtmosphere.NONE -> Color.White.copy(alpha = 0.13f)
+    }
     Surface(
         shape = RoundedCornerShape(34.dp),
         color = palette.dockSurface,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.13f)),
+        border = BorderStroke(1.dp, dockBorderColor),
         shadowElevation = 14.dp,
         modifier = Modifier
             .widthIn(max = 430.dp)

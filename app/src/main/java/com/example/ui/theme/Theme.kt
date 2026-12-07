@@ -12,6 +12,32 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
+import com.example.data.model.GameCatalog
+
+/**
+ * Collectible Full-App UI Atmospheres unlocked in Studio -> Themes.
+ * When active, transforms surface palettes, accents, borders, hero stages, and subtle animated backdrops app-wide.
+ */
+enum class AppThemeAtmosphere(val label: String) {
+    NONE("Standard"),
+    FREYA_BOREALIS_NIGHT("Borealis Night UI"),
+    FREYA_GLACIER_PALACE("Glacier Palace UI"),
+    AURELIA_LANTERN_NIGHT("Lantern Night UI"),
+    AURELIA_SUNDROP_BLOOM("Sundrop Bloom UI");
+
+    companion object {
+        fun fromThemeId(themeId: String): AppThemeAtmosphere = when (themeId) {
+            GameCatalog.FROST_THEME_BOREALIS_ID -> FREYA_BOREALIS_NIGHT
+            GameCatalog.FROST_THEME_GLACIER_ID -> FREYA_GLACIER_PALACE
+            "fx_sky_lanterns" -> if (GameCatalog.SHOW_AURELIA_EVENT) AURELIA_LANTERN_NIGHT else NONE
+            "fx_sundrop_bloom" -> if (GameCatalog.SHOW_AURELIA_EVENT) AURELIA_SUNDROP_BLOOM else NONE
+            else -> NONE
+        }
+
+        fun fromFxId(fxId: String): AppThemeAtmosphere = fromThemeId(fxId)
+    }
+}
+
 /**
  * Curated 2026 Light & Dark spatial surface themes.
  * All existing preset IDs are preserved verbatim for seamless user settings migration.
@@ -326,7 +352,9 @@ data class NumSparkPalette(
     val border: Color,
     val subtleSurface: Color,
     val keyShadow: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    val atmosphere: AppThemeAtmosphere = AppThemeAtmosphere.NONE,
+    val cardAccentBorder: Color? = null
 ) {
     fun contentColorFor(fill: Color): Color {
         val luma = 0.299f * fill.red + 0.587f * fill.green + 0.114f * fill.blue
@@ -394,32 +422,164 @@ val NumSparkShapes = Shapes(
 fun NumSparkTheme(
     surfaceThemeId: String = SurfaceThemePreset.LIGHT_PAPER.id,
     accentColorId: String = AccentColorPreset.INDIGO.id,
+    equippedThemeId: String = GameCatalog.DEFAULT_THEME_ID,
     darkThemeFallback: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val atmosphere = AppThemeAtmosphere.fromThemeId(equippedThemeId)
     val surfacePreset = SurfaceThemePreset.fromId(surfaceThemeId, fallbackDark = darkThemeFallback)
     val accentPreset = AccentColorPreset.fromId(accentColorId)
-    val isDark = surfacePreset.isDark
 
-    val primaryMain = if (isDark) accentPreset.darkPrimary else accentPreset.lightPrimary
-    val onPrimaryMain = if (isDark) accentPreset.onDarkPrimary else accentPreset.onLightPrimary
-    val primaryText = if (isDark) accentPreset.darkTextOnSoft else accentPreset.lightTextOnSoft
-    val primaryLip = if (isDark) accentPreset.darkLip else accentPreset.lightLip
+    val isDark = when (atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> true
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> false
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> true
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> false
+        AppThemeAtmosphere.NONE -> surfacePreset.isDark
+    }
+
+    val resolvedBg: Color
+    val resolvedSurface: Color
+    val resolvedSubtleSurface: Color
+    val resolvedBorder: Color
+    val resolvedOnBg: Color
+    val resolvedOnSurface: Color
+    val resolvedOnSurfaceVariant: Color
+    val resolvedKeyShadow: Color
+    val resolvedHeroSurface: Color
+    val resolvedHeroSurfaceElevated: Color
+    val resolvedDockSurface: Color
+    val primaryMain: Color
+    val onPrimaryMain: Color
+    val primaryText: Color
+    val primaryLip: Color
+    val resolvedHeroAccent: Color
+    val resolvedOnHeroAccent: Color
+    val resolvedCardBorder: Color?
+
+    when (atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> {
+            resolvedBg = Color(0xFF051122)
+            resolvedSurface = Color(0xFF0B1C34)
+            resolvedSubtleSurface = Color(0xFF132948)
+            resolvedBorder = Color(0xFF214A78)
+            resolvedOnBg = Color(0xFFF0FAFF)
+            resolvedOnSurface = Color(0xFFF0FAFF)
+            resolvedOnSurfaceVariant = Color(0xFFAAD8F5)
+            resolvedKeyShadow = Color(0xFF020812)
+            resolvedHeroSurface = Color(0xFF091E38)
+            resolvedHeroSurfaceElevated = Color(0xFF123257)
+            resolvedDockSurface = Color(0xFF0A1B33)
+            primaryMain = Color(0xFF38BDF8)
+            onPrimaryMain = Color(0xFF03192B)
+            primaryText = Color(0xFFBAE6FD)
+            primaryLip = Color(0xFF0284C7)
+            resolvedHeroAccent = Color(0xFF5EEAD4)
+            resolvedOnHeroAccent = Color(0xFF042320)
+            resolvedCardBorder = Color(0xFF67E8F9).copy(alpha = 0.24f)
+        }
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
+            resolvedBg = Color(0xFFEEF7FF)
+            resolvedSurface = Color(0xFFFFFFFF)
+            resolvedSubtleSurface = Color(0xFFE0F0FE)
+            resolvedBorder = Color(0xFFB9DCF7)
+            resolvedOnBg = Color(0xFF0A1D36)
+            resolvedOnSurface = Color(0xFF0A1D36)
+            resolvedOnSurfaceVariant = Color(0xFF426286)
+            resolvedKeyShadow = Color(0xFFB5D6F0)
+            resolvedHeroSurface = Color(0xFF071B34)
+            resolvedHeroSurfaceElevated = Color(0xFF102E54)
+            resolvedDockSurface = Color(0xFF081D38)
+            primaryMain = Color(0xFF0284C7)
+            onPrimaryMain = Color.White
+            primaryText = Color(0xFF075985)
+            primaryLip = Color(0xFF0369A1)
+            resolvedHeroAccent = Color(0xFF67E8F9)
+            resolvedOnHeroAccent = Color(0xFF041D2D)
+            resolvedCardBorder = Color(0xFF38BDF8).copy(alpha = 0.22f)
+        }
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> {
+            resolvedBg = Color(0xFF120822)
+            resolvedSurface = Color(0xFF1D1034)
+            resolvedSubtleSurface = Color(0xFF2B184B)
+            resolvedBorder = Color(0xFF4E3080)
+            resolvedOnBg = Color(0xFFFFFBF2)
+            resolvedOnSurface = Color(0xFFFFF9EA)
+            resolvedOnSurfaceVariant = Color(0xFFD6BEEF)
+            resolvedKeyShadow = Color(0xFF0A0415)
+            resolvedHeroSurface = Color(0xFF231140)
+            resolvedHeroSurfaceElevated = Color(0xFF341A5E)
+            resolvedDockSurface = Color(0xFF1C0E36)
+            primaryMain = Color(0xFFFBBF24)
+            onPrimaryMain = Color(0xFF251202)
+            primaryText = Color(0xFFFDE68A)
+            primaryLip = Color(0xFFD97706)
+            resolvedHeroAccent = Color(0xFFFBBF24)
+            resolvedOnHeroAccent = Color(0xFF251202)
+            resolvedCardBorder = Color(0xFFFBBF24).copy(alpha = 0.22f)
+        }
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> {
+            resolvedBg = Color(0xFFFBF5EC)
+            resolvedSurface = Color(0xFFFFFFFF)
+            resolvedSubtleSurface = Color(0xFFF3E8FB)
+            resolvedBorder = Color(0xFFE0CAF0)
+            resolvedOnBg = Color(0xFF23113A)
+            resolvedOnSurface = Color(0xFF23113A)
+            resolvedOnSurfaceVariant = Color(0xFF6A5285)
+            resolvedKeyShadow = Color(0xFFDDC8EB)
+            resolvedHeroSurface = Color(0xFF241140)
+            resolvedHeroSurfaceElevated = Color(0xFF361B5E)
+            resolvedDockSurface = Color(0xFF241140)
+            primaryMain = Color(0xFF8B35D6)
+            onPrimaryMain = Color.White
+            primaryText = Color(0xFF6B21A8)
+            primaryLip = Color(0xFF6D28D9)
+            resolvedHeroAccent = Color(0xFFFBBF24)
+            resolvedOnHeroAccent = Color(0xFF251202)
+            resolvedCardBorder = Color(0xFF9333EA).copy(alpha = 0.16f)
+        }
+        AppThemeAtmosphere.NONE -> {
+            resolvedBg = surfacePreset.background
+            resolvedSurface = surfacePreset.surface
+            resolvedSubtleSurface = surfacePreset.subtleSurface
+            resolvedBorder = surfacePreset.border
+            resolvedOnBg = surfacePreset.onBackground
+            resolvedOnSurface = surfacePreset.onSurface
+            resolvedOnSurfaceVariant = surfacePreset.onSurfaceVariant
+            resolvedKeyShadow = surfacePreset.keyShadow
+            resolvedHeroSurface = surfacePreset.heroSurface
+            resolvedHeroSurfaceElevated = surfacePreset.heroSurfaceElevated
+            resolvedDockSurface = surfacePreset.dockSurface
+            primaryMain = if (isDark) accentPreset.darkPrimary else accentPreset.lightPrimary
+            onPrimaryMain = if (isDark) accentPreset.onDarkPrimary else accentPreset.onLightPrimary
+            primaryText = if (isDark) accentPreset.darkTextOnSoft else accentPreset.lightTextOnSoft
+            primaryLip = if (isDark) accentPreset.darkLip else accentPreset.lightLip
+            resolvedHeroAccent = accentPreset.darkPrimary
+            resolvedOnHeroAccent = accentPreset.onDarkPrimary
+            resolvedCardBorder = null
+        }
+    }
 
     fun softTint(accent: Color, lightAlpha: Float = 0.10f, darkAlpha: Float = 0.18f): Color {
         val alpha = if (isDark) darkAlpha else lightAlpha
-        val r = accent.red * alpha + surfacePreset.surface.red * (1f - alpha)
-        val g = accent.green * alpha + surfacePreset.surface.green * (1f - alpha)
-        val b = accent.blue * alpha + surfacePreset.surface.blue * (1f - alpha)
+        val r = accent.red * alpha + resolvedSurface.red * (1f - alpha)
+        val g = accent.green * alpha + resolvedSurface.green * (1f - alpha)
+        val b = accent.blue * alpha + resolvedSurface.blue * (1f - alpha)
         return Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f), 1f)
     }
 
-    val primarySoft = softTint(primaryMain, lightAlpha = 0.11f, darkAlpha = 0.20f)
+    val primarySoft = softTint(primaryMain, lightAlpha = 0.12f, darkAlpha = 0.22f)
     val successMain = if (isDark) Color(0xFF34D399) else BrandSuccess
     val skyMain = if (isDark) Color(0xFF38BDF8) else BrandSky
     val amberMain = if (isDark) Color(0xFFFBBF24) else BrandAmber
     val coralMain = if (isDark) Color(0xFFF87171) else BrandCoral
-    val indigoMain = if (isDark) Color(0xFF8BA0FF) else BrandIndigo
+    val indigoMain = when (atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF5EEAD4)
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0EA5E9)
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFC084FC)
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFF9333EA)
+        AppThemeAtmosphere.NONE -> if (isDark) Color(0xFF8BA0FF) else BrandIndigo
+    }
 
     val successSoftHarmonized = softTint(successMain, lightAlpha = 0.11f, darkAlpha = 0.18f)
     val skySoftHarmonized = softTint(skyMain, lightAlpha = 0.10f, darkAlpha = 0.18f)
@@ -443,13 +603,13 @@ fun NumSparkTheme(
             onTertiaryContainer = Color(0xFFFDE068),
             error = coralMain,
             onError = Color(0xFF26070A),
-            background = surfacePreset.background,
-            onBackground = surfacePreset.onBackground,
-            surface = surfacePreset.surface,
-            onSurface = surfacePreset.onSurface,
-            surfaceVariant = surfacePreset.subtleSurface,
-            onSurfaceVariant = surfacePreset.onSurfaceVariant,
-            outline = surfacePreset.border
+            background = resolvedBg,
+            onBackground = resolvedOnBg,
+            surface = resolvedSurface,
+            onSurface = resolvedOnSurface,
+            surfaceVariant = resolvedSubtleSurface,
+            onSurfaceVariant = resolvedOnSurfaceVariant,
+            outline = resolvedBorder
         )
     } else {
         lightColorScheme(
@@ -467,13 +627,13 @@ fun NumSparkTheme(
             onTertiaryContainer = BrandAmberDeep,
             error = coralMain,
             onError = Color.White,
-            background = surfacePreset.background,
-            onBackground = surfacePreset.onBackground,
-            surface = surfacePreset.surface,
-            onSurface = surfacePreset.onSurface,
-            surfaceVariant = surfacePreset.subtleSurface,
-            onSurfaceVariant = surfacePreset.onSurfaceVariant,
-            outline = surfacePreset.border
+            background = resolvedBg,
+            onBackground = resolvedOnBg,
+            surface = resolvedSurface,
+            onSurface = resolvedOnSurface,
+            surfaceVariant = resolvedSubtleSurface,
+            onSurfaceVariant = resolvedOnSurfaceVariant,
+            outline = resolvedBorder
         )
     }
 
@@ -503,19 +663,29 @@ fun NumSparkTheme(
             coralLip = Color(0xFFB83B45),
             onCoral = Color(0xFF26070A),
             indigo = indigoMain,
-            indigoDeep = Color(0xFFC7D2FE),
+            indigoDeep = when (atmosphere) {
+                AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF99F6E4)
+                AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFE9D5FF)
+                else -> Color(0xFFC7D2FE)
+            },
             indigoSoft = indigoSoftHarmonized,
-            heroSurface = surfacePreset.heroSurface,
-            heroSurfaceElevated = surfacePreset.heroSurfaceElevated,
+            heroSurface = resolvedHeroSurface,
+            heroSurfaceElevated = resolvedHeroSurfaceElevated,
             heroInk = HeroObsidianInk,
-            heroMutedInk = HeroObsidianMuted,
-            heroAccent = accentPreset.darkPrimary,
-            onHeroAccent = accentPreset.onDarkPrimary,
-            dockSurface = surfacePreset.dockSurface,
-            border = surfacePreset.border,
-            subtleSurface = surfacePreset.subtleSurface,
-            keyShadow = surfacePreset.keyShadow,
-            isDark = true
+            heroMutedInk = when (atmosphere) {
+                AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFFAAD8F5)
+                AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFCDB4EB)
+                else -> HeroObsidianMuted
+            },
+            heroAccent = resolvedHeroAccent,
+            onHeroAccent = resolvedOnHeroAccent,
+            dockSurface = resolvedDockSurface,
+            border = resolvedBorder,
+            subtleSurface = resolvedSubtleSurface,
+            keyShadow = resolvedKeyShadow,
+            isDark = true,
+            atmosphere = atmosphere,
+            cardAccentBorder = resolvedCardBorder
         )
     } else {
         NumSparkPalette(
@@ -543,19 +713,25 @@ fun NumSparkTheme(
             coralLip = BrandCoralLip,
             onCoral = Color.White,
             indigo = indigoMain,
-            indigoDeep = BrandIndigoDeep,
+            indigoDeep = if (atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE) Color(0xFF0369A1) else BrandIndigoDeep,
             indigoSoft = indigoSoftHarmonized,
-            heroSurface = surfacePreset.heroSurface,
-            heroSurfaceElevated = surfacePreset.heroSurfaceElevated,
+            heroSurface = resolvedHeroSurface,
+            heroSurfaceElevated = resolvedHeroSurfaceElevated,
             heroInk = HeroObsidianInk,
-            heroMutedInk = HeroObsidianMuted,
-            heroAccent = accentPreset.darkPrimary,
-            onHeroAccent = accentPreset.onDarkPrimary,
-            dockSurface = surfacePreset.dockSurface,
-            border = surfacePreset.border,
-            subtleSurface = surfacePreset.subtleSurface,
-            keyShadow = surfacePreset.keyShadow,
-            isDark = false
+            heroMutedInk = when (atmosphere) {
+                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFFAAD8F5)
+                AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFFD5BCEA)
+                else -> HeroObsidianMuted
+            },
+            heroAccent = resolvedHeroAccent,
+            onHeroAccent = resolvedOnHeroAccent,
+            dockSurface = resolvedDockSurface,
+            border = resolvedBorder,
+            subtleSurface = resolvedSubtleSurface,
+            keyShadow = resolvedKeyShadow,
+            isDark = false,
+            atmosphere = atmosphere,
+            cardAccentBorder = resolvedCardBorder
         )
     }
 

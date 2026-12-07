@@ -105,6 +105,7 @@ import com.example.data.model.QuestNode
 import com.example.data.model.QuestTipKind
 import com.example.data.model.SessionSummaryResult
 import com.example.ui.components.AtmosphericScreenCanvas
+import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
@@ -121,6 +122,7 @@ import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
 import com.example.ui.components.QuestStageBriefingSheet
 import com.example.ui.components.rememberIsLifecycleStarted
+import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
@@ -255,6 +257,9 @@ fun GamePlayScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+            ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
+        }
         // Subtle 2026 radial ambient focus backdrop
         Box(
             modifier = Modifier

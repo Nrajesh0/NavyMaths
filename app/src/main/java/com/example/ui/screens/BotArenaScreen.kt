@@ -43,11 +43,13 @@ import com.example.data.local.UserProfileEntity
 import com.example.data.model.BotOpponent
 import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
+import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.components.BotAvatar2D
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -102,15 +104,18 @@ fun BotArenaScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+            ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 580.dp),
+                .widthIn(max = 580.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

@@ -93,10 +93,12 @@ import com.example.audio.SoundPackPreset
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
 import com.example.notifications.DailyReminderScheduler
+import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
 import com.example.ui.theme.AccentColorPreset
+import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -186,6 +188,9 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter
     ) {
+        if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+            ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -242,7 +247,7 @@ fun SettingsScreen(
                     SettingsValueRow(
                         icon = Icons.Rounded.Palette,
                         title = "Surface Theme",
-                        value = activeSurface.label,
+                        value = if (palette.atmosphere != AppThemeAtmosphere.NONE) palette.atmosphere.label else activeSurface.label,
                         onClick = {
                             SoundEffectEngine.playTap()
                             activeSheet = SettingsSheet.SURFACE_THEME
@@ -521,6 +526,14 @@ fun SettingsScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Studio Theme \"${palette.atmosphere.label}\" is active. Select Standard UI in Studio → Themes to use these presets.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.skyDeep
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
                             SurfaceThemePreset.entries.forEachIndexed { index, preset ->
                                 val isSelected = activeSurface == preset

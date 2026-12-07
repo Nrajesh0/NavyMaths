@@ -724,7 +724,7 @@ fun LimitedFrostPromoDialog(
                                 Spacer(Modifier.height(10.dp))
 
                                 Text(
-                                    text = "Keep Freya & her exclusive gear forever once unlocked",
+                                    text = "Includes 2 Free Full-App UI Themes · Keep Freya forever!",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF7DD3FC).copy(alpha = 0.78f),
                                     textAlign = TextAlign.Center

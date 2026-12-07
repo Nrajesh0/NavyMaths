@@ -137,6 +137,17 @@ fun UnlockCelebrationOverlay(
                     popScale.animateTo(1.12f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
                 }
+                current.isMascot && (
+                    current.mascotId == "mascot_aurelia" ||
+                        current.mascotId == "mascot_solenne" ||
+                        current.mascotId == "mascot_lyra" ||
+                        current.mascotId == "mascot_seraphina"
+                    ) -> {
+                    // Rapunzel trial mascots dreamy sunlit lantern rise entrance
+                    popScale.snapTo(0.30f)
+                    popScale.animateTo(1.11f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessLow))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
+                }
                 else -> {
                     popScale.animateTo(
                         targetValue = 1f,
@@ -197,7 +208,7 @@ fun UnlockCelebrationOverlay(
                 .testTag("unlock_celebration_overlay"),
             contentAlignment = Alignment.Center
         ) {
-            // 1. Bespoke Background Choreography (6 unique mascot reveals OR clean Studio Spotlight)
+            // 1. Bespoke Background Choreography (unique mascot reveals OR clean Studio Spotlight)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
                 val cy = size.height * 0.41f
@@ -214,6 +225,8 @@ fun UnlockCelebrationOverlay(
                         "mascot_bloop" -> drawByteCrtMatrixReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_frost_queen" -> drawFrostQueenAuroraReveal(cx, cy, wave, loopAngle, pulse)
+                        "mascot_aurelia", "mascot_solenne", "mascot_lyra", "mascot_seraphina" ->
+                            drawSunLanternFestivalReveal(cx, cy, wave, loopAngle, pulse)
                         else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
                     }
                 } else {
@@ -927,6 +940,98 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
         val r = 48.dp.toPx() + 245.dp.toPx() * wave
         drawCircle(
             color = Color(0xFFE0F7FF).copy(alpha = (1f - wave) * 0.90f),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
+        )
+    }
+}
+
+/** 8. Aurelia: Sun-Lantern Festival Reveal — Twilight lavender-gold nebula, sacred sun-crest mandala & ascending sky lantern flotilla */
+private fun DrawScope.drawSunLanternFestivalReveal(
+    cx: Float,
+    cy: Float,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    val flicker = 0.90f + 0.10f * sin(Math.toRadians((loopAngle * 4f).toDouble())).toFloat()
+
+    // Warm golden-amber & royal twilight amethyst lantern nebula
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFDE68A).copy(alpha = 0.42f * flicker),
+                Color(0xFFF59E0B).copy(alpha = 0.22f),
+                Color(0xFFA855F7).copy(alpha = 0.16f),
+                Color.Transparent
+            ),
+            center = Offset(cx, cy),
+            radius = 278.dp.toPx() * pulse
+        ),
+        radius = 278.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Rotating 8-ray golden royal sun-crest mandala behind Aurelia
+    drawSunCrestMandala(
+        center = Offset(cx, cy),
+        radius = 152.dp.toPx() * pulse,
+        rotationDeg = loopAngle * 0.35f,
+        color = Color(0xFFFCD34D).copy(alpha = 0.34f),
+        strokeWidth = 2.2.dp.toPx()
+    )
+    drawCircle(
+        color = Color(0xFFE9D5FF).copy(alpha = 0.32f),
+        radius = 118.dp.toPx() * pulse,
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+
+    // Ascending flotilla of warm glowing sky lanterns & floating lavender blossoms
+    val cycle = (loopAngle / 360f) % 1f
+    for (i in 0 until 10) {
+        val p = (cycle + i * 0.10f) % 1f
+        val laneX = cx + ((i - 4.5f) * 38.dp.toPx()) + sin(p * 2.0 * PI + i).toFloat() * 18.dp.toPx()
+        val laneY = cy + 190.dp.toPx() - p * 380.dp.toPx()
+        val alpha = sin(p * PI).toFloat().coerceIn(0f, 1f)
+        drawFloatingSkyLantern(
+            center = Offset(laneX, laneY),
+            sizeUnit = (11f + (i % 3) * 4.5f).dp.toPx(),
+            alpha = alpha * 0.86f,
+            flicker = flicker,
+            softBokeh = i % 3 == 0
+        )
+    }
+
+    // Orbiting twilight wildflowers & golden sun sparkles
+    for (i in 0 until 8) {
+        val a = Math.toRadians(loopAngle * 0.65 + i * 45.0)
+        val dist = (112.dp.toPx() + (i % 2) * 26.dp.toPx()) * (0.95f + 0.05f * pulse)
+        val sx = cx + (cos(a) * dist).toFloat()
+        val sy = cy + (sin(a) * dist * 0.88f).toFloat()
+        if (i % 2 == 0) {
+            drawMiniWildflower(
+                center = Offset(sx, sy),
+                radius = 7.dp.toPx(),
+                petalColor = if (i % 4 == 0) Color(0xFFE9D5FF) else Color(0xFFFBCFE8),
+                centerColor = Color(0xFFFCD34D),
+                alpha = 0.88f
+            )
+        } else {
+            drawStarSpark(
+                center = Offset(sx, sy),
+                r = 7.5.dp.toPx(),
+                color = Color(0xFFFFF3B0).copy(alpha = 0.90f)
+            )
+        }
+    }
+
+    // Expanding warm golden solstice shockwave
+    if (wave < 0.98f) {
+        val r = 48.dp.toPx() + 245.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFFFDE68A).copy(alpha = (1f - wave) * 0.92f),
             radius = r,
             center = Offset(cx, cy),
             style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))

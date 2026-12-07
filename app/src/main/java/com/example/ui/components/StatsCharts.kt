@@ -72,6 +72,7 @@ fun SpeedIndexGauge(
     score: Int,
     rankLabel: String,
     size: Dp = 132.dp,
+    onDark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -84,14 +85,18 @@ fun SpeedIndexGauge(
         animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
         label = "speed_gauge"
     )
-    val trackColor = if (palette.isDark) palette.subtleSurface else palette.border.copy(alpha = 0.85f)
+    val trackColor = when {
+        onDark -> Color.White.copy(alpha = 0.14f)
+        palette.isDark -> palette.subtleSurface
+        else -> palette.border.copy(alpha = 0.85f)
+    }
 
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-            val strokePx = 11.dp.toPx()
+            val strokePx = 10.dp.toPx()
             val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
             val topLeft = Offset(strokePx / 2f, strokePx / 2f)
             val startAngle = 150f
@@ -113,7 +118,11 @@ fun SpeedIndexGauge(
             if (activeSweep > 0f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(palette.indigo, palette.sky, palette.emerald, palette.sky)
+                        colors = if (onDark) {
+                            listOf(palette.heroAccent, palette.sky, palette.emerald, palette.heroAccent)
+                        } else {
+                            listOf(palette.indigo, palette.sky, palette.emerald, palette.sky)
+                        }
                     ),
                     startAngle = startAngle,
                     sweepAngle = activeSweep,
@@ -132,7 +141,7 @@ fun SpeedIndexGauge(
                 val tipY = cy + (radius * sin(endRad)).toFloat()
                 drawCircle(
                     color = Color.White,
-                    radius = strokePx * 0.32f,
+                    radius = strokePx * 0.34f,
                     center = Offset(tipX, tipY)
                 )
             }
@@ -147,19 +156,26 @@ fun SpeedIndexGauge(
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 29.sp
+                    fontSize = 28.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (onDark) palette.heroInk else MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = rankLabel.uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = NunitoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.8.sp,
-                    fontSize = 11.sp
+                    letterSpacing = 0.7.sp,
+                    fontSize = 10.sp
                 ),
-                color = if (score > 0) palette.skyDeep else MaterialTheme.colorScheme.onSurfaceVariant
+                color = when {
+                    onDark && score > 0 -> palette.heroAccent
+                    onDark -> palette.heroMutedInk
+                    score > 0 -> palette.skyDeep
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

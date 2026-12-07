@@ -201,13 +201,16 @@ data class MascotDefinition(
     val accentHex: Long,
     val isLimitedTime: Boolean = false,
     val limitedDurationDays: Int = 0,
-    val limitedTagline: String = ""
+    val limitedTagline: String = "",
+    val isTrial: Boolean = false,
+    val trialTagline: String = ""
 )
 
 enum class RewardCategory(val label: String) {
     MASCOT("Mascots"),
     HAT("Hats"),
     FX("Effects"),
+    THEME("Themes"),
     COLOR("Coats"),
     TITLE("Titles"),
     BOOST("Boosts")
@@ -221,7 +224,8 @@ data class RewardItem(
     val costCoins: Int,
     val accentHex: Long,
     val iconKey: String,
-    val exclusiveMascotId: String? = null // Non-null means exclusive signature gear for that mascot!
+    val exclusiveMascotId: String? = null, // Non-null means exclusive signature gear for that mascot!
+    val isGift: Boolean = false
 )
 
 data class MathTrick(

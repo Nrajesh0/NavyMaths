@@ -3,8 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -46,7 +50,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,6 +65,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,9 +81,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -90,7 +102,20 @@ fun AtmosphericScreenCanvas(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
-    val auraAlpha = if (palette.isDark) 0.14f else 0.08f
+    val resolvedAura = when (palette.atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF38BDF8)
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0EA5E9)
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFFBBF24)
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFF9333EA)
+        AppThemeAtmosphere.NONE -> auraColor
+    }
+    val auraAlpha = when (palette.atmosphere) {
+        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> 0.17f
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> 0.11f
+        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> 0.17f
+        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> 0.11f
+        AppThemeAtmosphere.NONE -> if (palette.isDark) 0.14f else 0.08f
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -100,7 +125,7 @@ fun AtmosphericScreenCanvas(
                 val auraRadius = (size.width * 0.85f).coerceAtLeast(1f)
                 val auraBrush = Brush.radialGradient(
                     colors = listOf(
-                        auraColor.copy(alpha = auraAlpha),
+                        resolvedAura.copy(alpha = auraAlpha),
                         Color.Transparent
                     ),
                     center = auraCenter,
@@ -114,8 +139,356 @@ fun AtmosphericScreenCanvas(
                     )
                 }
             },
-        contentAlignment = contentAlignment,
-        content = content
+        contentAlignment = contentAlignment
+    ) {
+        if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+            ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
+        }
+        content()
+    }
+}
+
+private val BACKDROP_ANCHORS_6 = floatArrayOf(0.10f, 0.88f, 0.26f, 0.74f, 0.48f, 0.92f)
+private val BACKDROP_ANCHORS_7 = floatArrayOf(0.08f, 0.90f, 0.22f, 0.78f, 0.42f, 0.64f, 0.14f)
+private val SUN_BLOSSOM_COLORS = listOf(
+    Color(0xFFC084FC),
+    Color(0xFFF472B6),
+    Color(0xFFFBBF24),
+    Color(0xFFA855F7)
+)
+private val backdropAuroraScratchPath = Path()
+private val backdropPrismScratchPath = Path()
+
+/**
+ * Subtle, battery-friendly full-screen ambient animation expressing the equipped
+ * mascot UI atmosphere (Freya's northern lights & glacier crystals, or Aurelia's lanterns & blossoms).
+ * Reads [phaseState] strictly in the draw phase and caches Brushes/Paths via [drawWithCache]
+ * so per-frame recompositions and GC allocations stay at zero.
+ */
+@Composable
+fun ThemeAtmosphereBackdrop(
+    atmosphere: AppThemeAtmosphere,
+    modifier: Modifier = Modifier
+) {
+    if (atmosphere == AppThemeAtmosphere.NONE) return
+    val isLifecycleStarted = rememberIsLifecycleStarted()
+    val phaseState: State<Float> = if (isLifecycleStarted) {
+        val infinite = rememberInfiniteTransition(label = "ui_atmosphere")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 16000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "atmosphere_phase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.25f) }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val twoPi = (2.0 * PI).toFloat()
+
+                // Precompute static geometry & Brushes once per size/atmosphere change
+                val borealisTopLeftCenter = Offset(w * 0.16f, h * 0.14f)
+                val borealisTopLeftRadius = (w * 0.72f).coerceAtLeast(1f)
+                val borealisTopLeftBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF5EEAD4).copy(alpha = 0.11f), Color.Transparent),
+                    center = borealisTopLeftCenter,
+                    radius = borealisTopLeftRadius
+                )
+                val borealisBotRightCenter = Offset(w * 0.84f, h * 0.84f)
+                val borealisBotRightRadius = (w * 0.68f).coerceAtLeast(1f)
+                val borealisBotRightBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFA78BFA).copy(alpha = 0.10f), Color.Transparent),
+                    center = borealisBotRightCenter,
+                    radius = borealisBotRightRadius
+                )
+                val borealisAuroraBrush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF5EEAD4).copy(alpha = 0.10f),
+                        Color(0xFF38BDF8).copy(alpha = 0.13f),
+                        Color(0xFFA78BFA).copy(alpha = 0.09f),
+                        Color.Transparent
+                    )
+                )
+                val borealisAuroraStroke = Stroke(width = h * 0.11f, cap = StrokeCap.Round)
+
+                val palaceTopLeftCenter = Offset(w * 0.20f, h * 0.10f)
+                val palaceTopLeftRadius = (w * 0.74f).coerceAtLeast(1f)
+                val palaceTopLeftBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.12f), Color.Transparent),
+                    center = palaceTopLeftCenter,
+                    radius = palaceTopLeftRadius
+                )
+                val palaceBotRightCenter = Offset(w * 0.84f, h * 0.84f)
+                val palaceBotRightRadius = (w * 0.68f).coerceAtLeast(1f)
+                val palaceBotRightBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF67E8F9).copy(alpha = 0.10f), Color.Transparent),
+                    center = palaceBotRightCenter,
+                    radius = palaceBotRightRadius
+                )
+
+                val lanternBotLeftCenter = Offset(w * 0.16f, h * 0.86f)
+                val lanternBotLeftRadius = (w * 0.72f).coerceAtLeast(1f)
+                val lanternBotLeftBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFA855F7).copy(alpha = 0.13f), Color.Transparent),
+                    center = lanternBotLeftCenter,
+                    radius = lanternBotLeftRadius
+                )
+
+                val sundropTopLeftCenter = Offset(w * 0.20f, h * 0.10f)
+                val sundropTopLeftRadius = (w * 0.76f).coerceAtLeast(1f)
+                val sundropTopLeftBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFBBF24).copy(alpha = 0.14f), Color.Transparent),
+                    center = sundropTopLeftCenter,
+                    radius = sundropTopLeftRadius
+                )
+                val sundropBotRightCenter = Offset(w * 0.84f, h * 0.84f)
+                val sundropBotRightRadius = (w * 0.70f).coerceAtLeast(1f)
+                val sundropBotRightBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFC084FC).copy(alpha = 0.10f), Color.Transparent),
+                    center = sundropBotRightCenter,
+                    radius = sundropBotRightRadius
+                )
+
+                val stroke10 = 1.0.dp.toPx()
+                val stroke11 = 1.1.dp.toPx()
+                val stroke14 = 1.4.dp.toPx()
+                val stroke15 = 1.5.dp.toPx()
+                val stroke16 = 1.6.dp.toPx()
+                val drift14 = 14.dp.toPx()
+                val drift15 = 15.dp.toPx()
+                val drift16 = 16.dp.toPx()
+                val prismStroke = Stroke(stroke10)
+                val crestCenterHigh = Offset(w * 0.86f, h * 0.12f)
+                val crestCenterBloom = Offset(w * 0.86f, h * 0.11f)
+                val flakeRadii6 = FloatArray(6) { i -> (8f + (i % 3) * 3f).dp.toPx() }
+                val starRadii6 = FloatArray(6) { i -> (4.5f + (i % 2) * 2.5f).dp.toPx() }
+                val prismRadii7 = FloatArray(7) { i -> (7.5f + (i % 3) * 2f).dp.toPx() }
+                val palaceFlakeRadii7 = FloatArray(7) { i -> (7f + (i % 2) * 2.5f).dp.toPx() }
+                val lanternUnits6 = FloatArray(6) { i -> (10f + (i % 3) * 3.5f).dp.toPx() }
+                val blossomRadii7 = FloatArray(7) { i -> (7.5f + (i % 3) * 2f).dp.toPx() }
+                val sunMoteRadii7 = FloatArray(7) { i -> (6f + (i % 2) * 2f).dp.toPx() }
+
+                onDrawBehind {
+                    val phase = phaseState.value
+                    val angle = phase * twoPi
+                    val flicker = 0.88f + 0.12f * sin(angle * 4f)
+
+                    when (atmosphere) {
+                        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> {
+                            drawCircle(
+                                brush = borealisTopLeftBrush,
+                                radius = borealisTopLeftRadius,
+                                center = borealisTopLeftCenter,
+                                alpha = flicker
+                            )
+                            drawCircle(
+                                brush = borealisBotRightBrush,
+                                radius = borealisBotRightRadius,
+                                center = borealisBotRightCenter
+                            )
+
+                            val auroraSway = sin(angle) * w * 0.08f
+                            backdropAuroraScratchPath.rewind()
+                            backdropAuroraScratchPath.moveTo(-w * 0.05f, h * 0.22f)
+                            backdropAuroraScratchPath.cubicTo(
+                                w * 0.28f + auroraSway, h * 0.08f,
+                                w * 0.72f - auroraSway, h * 0.26f,
+                                w * 1.05f, h * 0.14f
+                            )
+                            drawPath(
+                                path = backdropAuroraScratchPath,
+                                brush = borealisAuroraBrush,
+                                style = borealisAuroraStroke
+                            )
+
+                            drawFractalSnowflake(
+                                center = crestCenterHigh,
+                                radius = w * 0.21f,
+                                rotationDeg = phase * 360f * 0.25f,
+                                color = Color(0xFFBAE6FD).copy(alpha = 0.065f),
+                                strokeWidth = stroke14,
+                                detailed = true
+                            )
+
+                            for (i in 0 until 6) {
+                                val p = (phase + i * 0.167f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val sx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.5f) * (w * 0.036f)
+                                val sy = h * (0.06f + p * 0.90f)
+                                drawFractalSnowflake(
+                                    center = Offset(sx, sy),
+                                    radius = flakeRadii6[i],
+                                    rotationDeg = (phase * 180f * (if (i % 2 == 0) 1f else -1f) + i * 35f) % 360f,
+                                    color = Color(0xFFE0F2FE).copy(alpha = fade * 0.24f),
+                                    strokeWidth = stroke11,
+                                    detailed = i % 2 == 0
+                                )
+                            }
+
+                            for (i in 0 until 6) {
+                                val p = (phase * 1.25f + i * 0.18f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val mx = w * (0.08f + i * 0.165f) + cos(angle + i * 2.0f) * drift14
+                                val my = h * (0.88f - p * 0.74f)
+                                drawStarSpark(
+                                    center = Offset(mx, my),
+                                    r = starRadii6[i] * (0.7f + 0.3f * sin(angle * 3f + i)),
+                                    color = if (i % 2 == 0) Color(0xFF67E8F9).copy(alpha = fade * 0.24f) else Color(0xFF5EEAD4).copy(alpha = fade * 0.20f)
+                                )
+                            }
+                        }
+
+                        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
+                            drawCircle(
+                                brush = palaceTopLeftBrush,
+                                radius = palaceTopLeftRadius,
+                                center = palaceTopLeftCenter,
+                                alpha = flicker
+                            )
+                            drawCircle(
+                                brush = palaceBotRightBrush,
+                                radius = palaceBotRightRadius,
+                                center = palaceBotRightCenter
+                            )
+
+                            drawFractalSnowflake(
+                                center = crestCenterBloom,
+                                radius = w * 0.23f,
+                                rotationDeg = phase * 360f * 0.25f,
+                                color = Color(0xFF0284C7).copy(alpha = 0.08f),
+                                strokeWidth = stroke15,
+                                detailed = true
+                            )
+
+                            for (i in 0 until 7) {
+                                val p = (phase + i * 0.143f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val fx = w * BACKDROP_ANCHORS_7[i] + sin(angle * 1.4f + i * 1.3f) * drift15
+                                val fy = h * (0.06f + p * 0.88f)
+                                if (i % 2 == 0) {
+                                    val pr = prismRadii7[i]
+                                    backdropPrismScratchPath.rewind()
+                                    backdropPrismScratchPath.moveTo(fx, fy - pr * 1.25f)
+                                    backdropPrismScratchPath.lineTo(fx + pr * 0.72f, fy)
+                                    backdropPrismScratchPath.lineTo(fx, fy + pr * 1.25f)
+                                    backdropPrismScratchPath.lineTo(fx - pr * 0.72f, fy)
+                                    backdropPrismScratchPath.close()
+                                    drawPath(backdropPrismScratchPath, Color(0xFF38BDF8).copy(alpha = fade * 0.18f))
+                                    drawPath(backdropPrismScratchPath, Color(0xFF0284C7).copy(alpha = fade * 0.18f), style = prismStroke)
+                                } else {
+                                    drawFractalSnowflake(
+                                        center = Offset(fx, fy),
+                                        radius = palaceFlakeRadii7[i],
+                                        rotationDeg = (phase * 160f + i * 40f) % 360f,
+                                        color = Color(0xFF0EA5E9).copy(alpha = fade * 0.20f),
+                                        strokeWidth = stroke10,
+                                        detailed = false
+                                    )
+                                }
+                            }
+                        }
+
+                        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> {
+                            drawCircle(
+                                brush = lanternBotLeftBrush,
+                                radius = lanternBotLeftRadius,
+                                center = lanternBotLeftCenter
+                            )
+
+                            drawSunCrestMandala(
+                                center = crestCenterHigh,
+                                radius = w * 0.22f,
+                                rotationDeg = phase * 360f * 0.25f,
+                                color = Color(0xFFFDE68A).copy(alpha = 0.055f),
+                                strokeWidth = stroke14
+                            )
+
+                            for (i in 0 until 6) {
+                                val p = (phase + i * 0.167f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val lx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.4f) * (w * 0.032f)
+                                val ly = h * (0.96f - p * 0.92f)
+                                drawFloatingSkyLantern(
+                                    center = Offset(lx, ly),
+                                    sizeUnit = lanternUnits6[i],
+                                    alpha = fade * 0.26f,
+                                    flicker = flicker,
+                                    softBokeh = i % 2 == 1,
+                                    showSunCrest = false
+                                )
+                            }
+
+                            for (i in 0 until 6) {
+                                val p = (phase * 1.3f + i * 0.19f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val sx = w * (0.08f + i * 0.165f) + cos(angle + i * 2.1f) * drift14
+                                val sy = h * (0.88f - p * 0.74f)
+                                drawStarSpark(
+                                    center = Offset(sx, sy),
+                                    r = starRadii6[i] * (0.7f + 0.3f * sin(angle * 3f + i)),
+                                    color = Color(0xFFFDE68A).copy(alpha = fade * 0.22f)
+                                )
+                            }
+                        }
+
+                        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> {
+                            drawCircle(
+                                brush = sundropTopLeftBrush,
+                                radius = sundropTopLeftRadius,
+                                center = sundropTopLeftCenter,
+                                alpha = flicker
+                            )
+                            drawCircle(
+                                brush = sundropBotRightBrush,
+                                radius = sundropBotRightRadius,
+                                center = sundropBotRightCenter
+                            )
+
+                            drawSunCrestMandala(
+                                center = crestCenterBloom,
+                                radius = w * 0.24f,
+                                rotationDeg = phase * 360f * 0.25f,
+                                color = Color(0xFFD97706).copy(alpha = 0.08f),
+                                strokeWidth = stroke16
+                            )
+
+                            for (i in 0 until 7) {
+                                val p = (phase + i * 0.143f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val fx = w * BACKDROP_ANCHORS_7[i] + sin(angle * 1.5f + i * 1.3f) * drift16
+                                val fy = h * (0.06f + p * 0.88f)
+                                if (i % 2 == 0) {
+                                    drawMiniWildflower(
+                                        center = Offset(fx, fy),
+                                        radius = blossomRadii7[i],
+                                        petalColor = SUN_BLOSSOM_COLORS[i % SUN_BLOSSOM_COLORS.size],
+                                        centerColor = Color(0xFFFDE047),
+                                        alpha = fade * 0.24f
+                                    )
+                                } else {
+                                    drawStarSpark(
+                                        center = Offset(fx, fy),
+                                        r = sunMoteRadii7[i],
+                                        color = Color(0xFFF59E0B).copy(alpha = fade * 0.22f)
+                                    )
+                                }
+                            }
+                        }
+
+                        AppThemeAtmosphere.NONE -> Unit
+                    }
+                }
+            }
     )
 }
 
@@ -334,6 +707,8 @@ fun CleanCard(
     val resolvedBorder = when {
         borderColor != Color.Unspecified && borderColor != palette.border ->
             BorderStroke(1.2.dp, borderColor)
+        palette.cardAccentBorder != null ->
+            BorderStroke(0.95.dp, palette.cardAccentBorder)
         palette.isDark ->
             BorderStroke(0.9.dp, Color.White.copy(alpha = 0.08f))
         else -> null
@@ -375,6 +750,11 @@ fun ObsidianHeroCard(
 ) {
     val palette = LocalNumSparkPalette.current
     val shape = RoundedCornerShape(cornerRadius)
+    val heroBorder = if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+        BorderStroke(1.1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))
+    } else {
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -390,7 +770,7 @@ fun ObsidianHeroCard(
             ),
         shape = shape,
         color = palette.heroSurface,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        border = heroBorder,
         shadowElevation = if (palette.isDark) 0.dp else 8.dp
     ) {
         Column(

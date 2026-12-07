@@ -36,9 +36,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -101,6 +104,10 @@ fun VaultProfileScreen(
     profile: UserProfileEntity,
     unlockedRewardIds: Set<String>,
     todayEpochDay: Long = 0L,
+    requestedCategory: RewardCategory? = null,
+    onConsumeRequestedCategory: () -> Unit = {},
+    canLaunchThemeGuide: Boolean = false,
+    onOpenThemeGuide: () -> Unit = {},
     onBuyOrEquipMascot: (MascotDefinition) -> Unit,
     onBuyOrEquipReward: (RewardItem) -> Unit,
     onBuyStreakFreeze: () -> Unit,
@@ -112,6 +119,13 @@ fun VaultProfileScreen(
     val palette = LocalNumSparkPalette.current
     val haptic = LocalHapticFeedback.current
     var selectedCategory by remember { mutableStateOf(RewardCategory.MASCOT) }
+
+    LaunchedEffect(requestedCategory) {
+        if (requestedCategory != null) {
+            selectedCategory = requestedCategory
+            onConsumeRequestedCategory()
+        }
+    }
     var equipNonce by remember { mutableIntStateOf(0) }
     var trickNonce by remember { mutableIntStateOf(0) }
     var lastEquippedLabel by remember { mutableStateOf<String?>(null) }
@@ -154,8 +168,9 @@ fun VaultProfileScreen(
             todayEpochDay = todayEpochDay
         )
     }
-    val promoLimitedMascots = visibleMascots.filter { it.isLimitedTime && !unlockedRewardIds.contains(it.id) }
-    val gridMascots = visibleMascots.filterNot { it.isLimitedTime && !unlockedRewardIds.contains(it.id) }
+    val trialMascots = visibleMascots.filter { it.isTrial }
+    val promoLimitedMascots = visibleMascots.filter { it.isLimitedTime && !it.isTrial && !unlockedRewardIds.contains(it.id) }
+    val gridMascots = visibleMascots.filterNot { it.isTrial || (it.isLimitedTime && !unlockedRewardIds.contains(it.id)) }
     val filteredRewards = GameCatalog.rewards.filter { reward ->
         reward.category == selectedCategory && GameCatalog.isRewardVisibleInShop(
             item = reward,
@@ -470,8 +485,32 @@ fun VaultProfileScreen(
                 }
             }
 
-            // FEATURED LIMITED-TIME SHOWCASE + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
+            // FEATURED FREE TRIAL + LIMITED-TIME SHOWCASE + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
             if (selectedCategory == RewardCategory.MASCOT) {
+                if (GameCatalog.SHOW_AURELIA_EVENT) {
+                    items(trialMascots, key = { "trial_${it.id}" }) { mascot ->
+                        val unlocked = unlockedRewardIds.contains(mascot.id)
+                        val equipped = profile.equippedMascotId == mascot.id
+                        val daysLeft = GameCatalog.limitedEventDaysRemaining(
+                            firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                            todayEpochDay = todayEpochDay,
+                            durationDays = mascot.limitedDurationDays
+                        )
+                        TrialSunLanternShowcaseCard(
+                            mascot = mascot,
+                            unlocked = unlocked,
+                            equipped = equipped,
+                            daysLeft = daysLeft,
+                            hapticsEnabled = profile.hapticsEnabled,
+                            onTryOrEquip = {
+                                lastEquippedLabel = mascot.name
+                                equipNonce++
+                                onBuyOrEquipMascot(mascot)
+                            }
+                        )
+                    }
+                }
+
                 items(promoLimitedMascots, key = { "limited_${it.id}" }) { mascot ->
                     val unlocked = unlockedRewardIds.contains(mascot.id)
                     val equipped = profile.equippedMascotId == mascot.id
@@ -711,7 +750,102 @@ fun VaultProfileScreen(
                     }
                 }
             } else {
-                // 2-COLUMN VISUAL COLLECTIBLE GRID: HATS, LIVE EFFECTS, COATS, TITLES
+                if (selectedCategory == RewardCategory.THEME) {
+                    item(key = "theme_gift_banner") {
+                        val ownsFreya = unlockedRewardIds.contains(GameCatalog.FROST_QUEEN_MASCOT_ID)
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = Color(0xFF091E36),
+                            border = BorderStroke(1.dp, Color(0xFF67E8F9).copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("theme_gift_banner")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CardGiftcard,
+                                            contentDescription = null,
+                                            tint = Color(0xFF5EEAD4),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "FIRST LIMITED MASCOT GIFT",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = 0.5.sp
+                                            ),
+                                            color = Color(0xFF5EEAD4)
+                                        )
+                                    }
+
+                                    if (canLaunchThemeGuide) {
+                                        Surface(
+                                            onClick = {
+                                                SoundEffectEngine.playTap()
+                                                onOpenThemeGuide()
+                                            },
+                                            shape = RoundedCornerShape(50),
+                                            color = Color(0xFF133A5E),
+                                            border = BorderStroke(0.8.dp, Color(0xFF67E8F9).copy(alpha = 0.55f)),
+                                            modifier = Modifier.testTag("vault_open_theme_guide")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Palette,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFF67E8F9),
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "Theme Guide",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = Color(0xFFE0F2FE)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "Full-App UI Themes — 100% Free with Freya",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = BricolageFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = if (ownsFreya) {
+                                        "Because Freya is our very first limited-edition character, both Borealis Night UI & Glacier Palace UI are gifted completely free! Tap Apply anytime."
+                                    } else {
+                                        "Because Freya is our very first limited-edition character, we're giving away both Borealis Night UI & Glacier Palace UI free! Unlock Freya in Mascots to claim & unlock the Theme Guide."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFBAE6FD).copy(alpha = 0.9f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2-COLUMN VISUAL COLLECTIBLE GRID: HATS, EFFECTS, THEMES, COATS, TITLES
                 items(filteredRewards.chunked(2)) { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -722,10 +856,13 @@ fun VaultProfileScreen(
                             val equipped = profile.equippedHatId == item.id ||
                                 profile.equippedColorId == item.id ||
                                 profile.equippedFxId == item.id ||
+                                profile.equippedThemeId == item.id ||
                                 profile.equippedTitleId == item.id
                             val swatch = Color(item.accentHex)
                             val exclusiveMascot = item.exclusiveMascotId?.let { GameCatalog.getMascotById(it) }
-                            val lockedByMascot = exclusiveMascot != null && !unlockedRewardIds.contains(exclusiveMascot.id)
+                            val lockedByMascot = exclusiveMascot != null &&
+                                !unlockedRewardIds.contains(exclusiveMascot.id) &&
+                                !unlockedRewardIds.contains(item.id)
 
                             CleanCard(
                                 borderColor = if (equipped) palette.emerald else Color.Unspecified,
@@ -738,25 +875,41 @@ fun VaultProfileScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     val isFrostExclusive = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
+                                    val isAureliaExclusive = item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
+                                    val isThemeCategory = item.category == RewardCategory.THEME
+                                    val isFullAppTheme = isThemeCategory && item.id != GameCatalog.DEFAULT_THEME_ID
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(80.dp)
                                             .clip(RoundedCornerShape(18.dp))
                                             .background(
-                                                if (isFrostExclusive) Color(0xFF0A203A) else palette.subtleSurface
+                                                when {
+                                                    item.id == GameCatalog.FROST_THEME_GLACIER_ID -> Color(0xFFDCEEFF)
+                                                    isFrostExclusive -> Color(0xFF0A203A)
+                                                    isAureliaExclusive -> Color(0xFF1F1135)
+                                                    else -> palette.subtleSurface
+                                                }
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (item.category == RewardCategory.HAT || item.category == RewardCategory.FX || item.category == RewardCategory.COLOR) {
+                                        if (item.category == RewardCategory.HAT ||
+                                            item.category == RewardCategory.FX ||
+                                            item.category == RewardCategory.COLOR ||
+                                            isThemeCategory
+                                        ) {
                                             MascotAvatar2D(
                                                 mascotId = exclusiveMascot?.id ?: profile.equippedMascotId,
                                                 mood = PipMood.IDLE,
                                                 hatId = if (item.category == RewardCategory.HAT) item.id else "hat_none",
                                                 colorId = if (item.category == RewardCategory.COLOR) item.id else "color_default",
-                                                fxId = if (item.category == RewardCategory.FX) item.id else "fx_none",
+                                                fxId = when {
+                                                    item.category == RewardCategory.FX -> item.id
+                                                    isFullAppTheme -> item.id
+                                                    else -> "fx_none"
+                                                },
                                                 size = 64.dp,
-                                                animated = isFrostExclusive
+                                                animated = equipped || (isFullAppTheme && (isFrostExclusive || isAureliaExclusive))
                                             )
                                         } else {
                                             Box(
@@ -765,6 +918,45 @@ fun VaultProfileScreen(
                                                     .clip(CircleShape)
                                                     .background(swatch)
                                             )
+                                        }
+                                        if (item.isGift) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFF5EEAD4),
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "FREE GIFT",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 9.sp
+                                                    ),
+                                                    color = Color(0xFF042320),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        } else if (isFullAppTheme) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = if (isFrostExclusive) Color(0xFF67E8F9) else Color(0xFFFBBF24),
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "APP UI",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 9.sp
+                                                    ),
+                                                    color = if (isFrostExclusive) Color(0xFF041629) else Color(0xFF251202),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                     }
 
@@ -815,7 +1007,7 @@ fun VaultProfileScreen(
                                                     )
                                                     Spacer(Modifier.width(4.dp))
                                                     Text(
-                                                        text = "Locked",
+                                                        text = if (item.isGift) "Gift w/ Freya" else "Locked",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -824,7 +1016,7 @@ fun VaultProfileScreen(
                                         }
                                         equipped -> ActiveTag(modifier = Modifier.fillMaxWidth())
                                         unlocked -> ChunkyButton(
-                                            text = "Equip",
+                                            text = if (isThemeCategory) "Apply" else "Equip",
                                             height = 38.dp,
                                             onClick = {
                                                 lastEquippedLabel = item.name
@@ -841,7 +1033,11 @@ fun VaultProfileScreen(
                                         )
                                         else -> {
                                             val canAfford = profile.sparkCoins >= item.costCoins
-                                            val btnLabel = if (item.costCoins == 0) "Try" else "${item.costCoins}c"
+                                            val btnLabel = when {
+                                                item.isGift && item.costCoins == 0 -> "Claim Free"
+                                                item.costCoins == 0 -> "Try"
+                                                else -> "${item.costCoins}c"
+                                            }
                                             val itemBg = if (item.costCoins == 0) palette.emerald else if (canAfford) palette.amber else palette.subtleSurface
                                             ChunkyButton(
                                                 text = btnLabel,
@@ -1113,9 +1309,9 @@ private fun LimitedFrostShowcaseCard(
                         )
                         Text(
                             text = if (unlocked) {
-                                "Yours forever · Unlock Glacier Diadem & Borealis Snowfall in Hats & FX."
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + ice crowns & frost gowns."
                             } else {
-                                "30-day event · Keep forever once unlocked. Exclusive ice gear in Studio."
+                                "30-day event · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFBAE6FD).copy(alpha = 0.88f),
@@ -1173,6 +1369,246 @@ private fun LimitedFrostShowcaseCard(
                                     contentColor = if (canAfford) Color(0xFF041629) else Color(0xFFBAE6FD),
                                     height = 40.dp,
                                     onClick = onBuyOrEquip,
+                                    testTag = "buy_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrialSunLanternShowcaseCard(
+    mascot: MascotDefinition,
+    unlocked: Boolean,
+    equipped: Boolean,
+    daysLeft: Int,
+    hapticsEnabled: Boolean,
+    onTryOrEquip: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var previewTrickNonce by remember { mutableIntStateOf(0) }
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = Color(0xFF1F1135),
+        border = BorderStroke(
+            width = 1.4.dp,
+            brush = Brush.linearGradient(
+                listOf(Color(0xFFFDE68A), Color(0xFFC084FC), Color(0xFFF59E0B))
+            )
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("trial_showcase_${mascot.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF1A0E2E), Color(0xFF2D164D), Color(0xFF3A1D42))
+                    )
+                )
+                .padding(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFF59E0B).copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, Color(0xFFFDE68A).copy(alpha = 0.65f))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color(0xFFFDE047),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (mascot.isLimitedTime && daysLeft > 0) {
+                                    "LIMITED TRIAL · ${daysLeft}D LEFT"
+                                } else {
+                                    mascot.trialTagline.ifBlank { "FREE TRIAL" }
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                color = Color(0xFFFFFBEB)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFA855F7).copy(alpha = 0.24f)
+                    ) {
+                        Text(
+                            text = mascot.perkLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color(0xFFE9D5FF),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF59E0B).copy(alpha = 0.28f),
+                                            Color(0xFF6D28D9).copy(alpha = 0.24f),
+                                            Color(0xFF140A24)
+                                        )
+                                    )
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    previewTrickNonce++
+                                    if (hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    SoundEffectEngine.playMascotJoy(previewTrickNonce, mascot.id)
+                                }
+                                .testTag("trial_preview_tap_${mascot.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MascotAvatar2D(
+                                mascotId = mascot.id,
+                                mood = PipMood.IDLE,
+                                hatId = "hat_none",
+                                colorId = "color_default",
+                                fxId = "fx_sky_lanterns",
+                                size = 108.dp,
+                                animated = true,
+                                trickNonce = previewTrickNonce
+                            )
+                        }
+                        Text(
+                            text = "Tap to dance",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFDE68A).copy(alpha = 0.88f)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = mascot.name,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = BricolageFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = mascot.speciesLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = Color(0xFFFCD34D),
+                            maxLines = 1
+                        )
+                        val artDescription = when (mascot.id) {
+                            "mascot_solenne" ->
+                                "Art Nouveau cathedral rose window, amethyst-and-gold filigree gown, 270° flower-woven braid train & twin levitating sky lanterns!"
+                            else ->
+                                "Classic 3D storybook princess with a front-swept flower-woven golden braid, laced royal lavender corset gown & two hands cupping a glowing sky lantern!"
+                        }
+                        Text(
+                            text = artDescription,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFF3E8FF).copy(alpha = 0.90f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(Modifier.height(2.dp))
+
+                        when {
+                            equipped -> {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF4C1D95),
+                                    border = BorderStroke(1.dp, Color(0xFFFCD34D).copy(alpha = 0.78f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFDE047),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Active Trial Buddy",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                }
+                            }
+                            unlocked -> {
+                                ChunkyButton(
+                                    text = "Select ${mascot.name}",
+                                    containerColor = Color(0xFFFBBF24),
+                                    contentColor = Color(0xFF2E1065),
+                                    height = 40.dp,
+                                    onClick = onTryOrEquip,
+                                    testTag = "equip_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            else -> {
+                                ChunkyButton(
+                                    text = "Try Free · 0c",
+                                    containerColor = Color(0xFFFBBF24),
+                                    contentColor = Color(0xFF2E1065),
+                                    height = 40.dp,
+                                    onClick = onTryOrEquip,
                                     testTag = "buy_${mascot.id}",
                                     modifier = Modifier.fillMaxWidth()
                                 )
