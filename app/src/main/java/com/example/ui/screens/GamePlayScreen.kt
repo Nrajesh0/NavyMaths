@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -13,8 +14,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -53,6 +56,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -70,11 +75,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,6 +103,7 @@ import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
 import com.example.data.model.QuestTipKind
 import com.example.data.model.SessionSummaryResult
+import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
@@ -104,9 +112,14 @@ import com.example.ui.components.ConfettiBurstOverlay
 import com.example.ui.components.GamePauseOverlay
 import com.example.ui.components.HighScorePill
 import com.example.ui.components.MascotAvatar2D
+import com.example.ui.components.ObsidianHeroCard
+import com.example.ui.components.ResultMetric
+import com.example.ui.components.ResultRewardPill
+import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
 import com.example.ui.components.rememberIsLifecycleStarted
+import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.viewmodel.FeedbackFlash
@@ -130,7 +143,9 @@ fun GamePlayScreen(
     onToggleHaptics: () -> Unit,
     onExit: () -> Unit,
     onPlayAgain: () -> Unit,
-    onNextQuestStage: ((QuestNode) -> Unit)? = null
+    onNextQuestStage: ((QuestNode) -> Unit)? = null,
+    personalBestQpm: Double = 0.0,
+    onOpenMistakeNotebook: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalNumSparkPalette.current
@@ -160,6 +175,7 @@ fun GamePlayScreen(
             equippedFxId = equippedFxId,
             onPlayAgain = onPlayAgain,
             onNextQuestStage = onNextQuestStage,
+            onOpenMistakeNotebook = onOpenMistakeNotebook,
             onDone = onExit
         )
         return
@@ -262,8 +278,8 @@ fun GamePlayScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // 2. Razor-clean Progress / Bot Tug-of-War Strip
-            MinimalModeStrip(state = state)
+            // 2. Razor-clean Progress / Bot Tug-of-War / PB Ghost Pacer Strip
+            MinimalModeStrip(state = state, personalBestQpm = personalBestQpm)
 
             Spacer(Modifier.height(12.dp))
 
@@ -674,7 +690,10 @@ private fun MinimalGameTopBar(
 }
 
 @Composable
-private fun MinimalModeStrip(state: GameSessionUiState) {
+private fun MinimalModeStrip(
+    state: GameSessionUiState,
+    personalBestQpm: Double = 0.0
+) {
     val palette = LocalNumSparkPalette.current
     Column(modifier = Modifier.fillMaxWidth()) {
         when (state.mode) {
@@ -897,20 +916,49 @@ private fun MinimalModeStrip(state: GameSessionUiState) {
 
             else -> {
                 val animFrac by animateFloatAsState(state.tierProgress, label = "t_bar")
+                val ghostExpected = if (personalBestQpm > 0.0 && state.elapsedSeconds >= 5) {
+                    (personalBestQpm * (state.elapsedSeconds / 60.0)).roundToInt()
+                } else null
+                val ghostDelta = ghostExpected?.let { state.correctCount - it }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${state.difficulty.label} · Speed Tier ${state.currentTier}/4",
+                        text = "${state.difficulty.label} · Tier ${state.currentTier}/4",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = "${state.correctCount} solved",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (ghostDelta != null) {
+                            val ahead = ghostDelta >= 0
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (ahead) palette.successSoft else palette.amberSoft,
+                                modifier = Modifier.testTag("pb_ghost_pacer")
+                            ) {
+                                Text(
+                                    text = if (ahead) "PB +$ghostDelta" else "PB $ghostDelta",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (ahead) palette.successDeep else palette.amberDeep,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${state.correctCount} solved",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -937,6 +985,7 @@ private fun SessionSummaryView(
     equippedFxId: String,
     onPlayAgain: () -> Unit,
     onNextQuestStage: ((QuestNode) -> Unit)? = null,
+    onOpenMistakeNotebook: (() -> Unit)? = null,
     onDone: () -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
@@ -956,588 +1005,394 @@ private fun SessionSummaryView(
         GameMode.BOT_DUEL -> summary.wonBotMatch
         else -> summary.correctCount > 0
     }
+    var mistakesExpanded by remember { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 560.dp)
-                .align(Alignment.Center)
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(8.dp))
+    if (summary.mode == GameMode.QUEST) {
+        LaunchedEffect(summary.questStarsEarned) {
+            if (summary.questStarsEarned > 0) {
+                delay(420L)
+                for (star in 1..summary.questStarsEarned) {
+                    SoundEffectEngine.playStarEarned(star)
+                    delay(210L)
+                }
+            }
+        }
+    }
 
+    val kicker = when {
+        summary.mode == GameMode.QUEST && questNode != null ->
+            "STAGE ${questNode.stageNumber} · ${questNode.title}"
+        summary.mode == GameMode.BOT_DUEL ->
+            "BOT ARENA · ${summary.difficulty.label}"
+        else ->
+            "${summary.mode.label} · ${summary.difficulty.label}"
+    }
+
+    val headline = when {
+        summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null ->
+            "${summary.dailyChallengeMedal} Medal!"
+        summary.mode == GameMode.DAILY_CHALLENGE -> "Gauntlet Complete"
+        summary.mode == GameMode.BOT_DUEL && summary.wonBotMatch -> "Beat ${summary.botName}!"
+        summary.mode == GameMode.BOT_DUEL -> "${summary.botName} Edged Ahead"
+        summary.mode == GameMode.QUEST && summary.questCleared -> "Stage Cleared!"
+        summary.mode == GameMode.QUEST -> "Almost There"
+        summary.isNewPersonalBest -> "New Personal Best!"
+        summary.correctCount == 0 -> "Warm-Up Round"
+        summary.accuracyPercent >= 92 -> "Sharp Sprint!"
+        else -> "Solid Sprint!"
+    }
+
+    val heroGlow = when {
+        summary.isNewPersonalBest || (summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null) -> palette.amber
+        isVictory -> palette.emerald
+        else -> palette.coral
+    }
+
+    val rewards = buildList {
+        if (summary.xpEarned > 0) add(ResultRewardPill("+${summary.xpEarned}", Icons.Rounded.Bolt, palette.sky))
+        if (summary.coinsEarned > 0) add(ResultRewardPill("+${summary.coinsEarned}", Icons.Rounded.MonetizationOn, palette.amber))
+    }
+
+    val bannerText = when {
+        summary.leveledUp -> "Level Up · Welcome to Level ${summary.newLevel} (+50c)"
+        summary.mode == GameMode.QUEST && questNode != null && summary.questCleared && summary.questStarsEarned < 3 -> {
+            if (summary.questStarsEarned == 1) {
+                "Next: 2★ at ${questNode.twoStarTarget} solved · ${questNode.twoStarAccuracy}% acc"
+            } else {
+                "Next: 3★ Master at ${questNode.threeStarTarget} solved · ${questNode.threeStarAccuracy}% acc"
+            }
+        }
+        summary.streakFreezeUsed -> "Streak Freeze saved your daily streak"
+        else -> null
+    }
+
+    // Telemetry strip: for Quests, directly color-code Pass/Miss goals with zero redundant second card!
+    val metrics = if (summary.mode == GameMode.QUEST && questNode != null) {
+        val countMet = summary.correctCount >= questNode.targetCorrect
+        val accMet = summary.accuracyPercent >= questNode.targetAccuracy
+        val comboMet = questNode.targetCombo <= 0 || summary.maxCombo >= questNode.targetCombo
+        buildList {
+            add(
+                ResultMetric(
+                    label = "SOLVED",
+                    value = "${summary.correctCount}/${questNode.targetCorrect}",
+                    accentColor = if (countMet) palette.success else palette.coral
+                )
+            )
+            add(
+                ResultMetric(
+                    label = "ACC ≥${questNode.targetAccuracy}%",
+                    value = "${summary.accuracyPercent}%",
+                    accentColor = if (accMet) palette.success else palette.coral
+                )
+            )
+            if (questNode.targetCombo > 0) {
+                add(
+                    ResultMetric(
+                        label = "STREAK",
+                        value = "${summary.maxCombo}/${questNode.targetCombo}×",
+                        accentColor = if (comboMet) palette.success else palette.coral
+                    )
+                )
+            } else {
+                add(ResultMetric("STREAK", "${summary.maxCombo}×"))
+            }
+            add(ResultMetric("QPM", String.format(Locale.US, "%.1f", summary.qpm)))
+        }
+    } else {
+        listOf(
+            ResultMetric("ACC", "${summary.accuracyPercent}%"),
+            ResultMetric("QPM", String.format(Locale.US, "%.1f", summary.qpm)),
+            ResultMetric("SOLVED", "${summary.correctCount}/${summary.totalAnswered}"),
+            ResultMetric("STREAK", "${summary.maxCombo}×")
+        )
+    }
+
+    val hasNextStage = summary.mode == GameMode.QUEST && summary.questCleared && nextQuestNode != null && onNextQuestStage != null
+
+    UnifiedResultSummaryScaffold(
+        kicker = kicker,
+        headline = headline,
+        heroGlow = heroGlow,
+        heroValue = "${summary.score}",
+        heroValueLabel = "SCORE",
+        starsEarned = if (summary.mode == GameMode.QUEST) summary.questStarsEarned else null,
+        bannerText = bannerText,
+        bannerColor = if (summary.streakFreezeUsed && !summary.leveledUp) palette.sky else palette.amber,
+        rewards = rewards,
+        leadingBadge = {
             MascotAvatar2D(
                 mascotId = equippedMascotId,
                 mood = if (isVictory) PipMood.VICTORY else PipMood.IDLE,
                 hatId = equippedHatId,
                 colorId = equippedColorId,
                 fxId = equippedFxId,
-                size = 124.dp,
+                size = 54.dp,
                 reactionNonce = summary.score + 1
             )
-
-            Spacer(Modifier.height(10.dp))
-
-            val title = when {
-                summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null ->
-                    "${summary.dailyChallengeMedal} Medal Earned!"
-                summary.mode == GameMode.DAILY_CHALLENGE -> "Daily Gauntlet Done!"
-                summary.mode == GameMode.BOT_DUEL && summary.wonBotMatch -> "You beat ${summary.botName}!"
-                summary.mode == GameMode.BOT_DUEL -> "${summary.botName} edged ahead"
-                summary.mode == GameMode.QUEST && summary.questCleared -> "Stage cleared!"
-                summary.mode == GameMode.QUEST -> "Almost there!"
-                summary.isNewPersonalBest -> "New personal best!"
-                else -> "Great sprint!"
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-
-            if (summary.streakFreezeUsed) {
-                Spacer(Modifier.height(8.dp))
-                Surface(shape = RoundedCornerShape(12.dp), color = palette.skySoft) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Rounded.AcUnit, null, tint = palette.sky, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "Streak Freeze saved your daily streak!",
-                            color = palette.skyDeep,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-            }
-
-            if (summary.mode == GameMode.DAILY_CHALLENGE && summary.dailyChallengeMedal != null) {
-                Spacer(Modifier.height(8.dp))
-                Surface(shape = RoundedCornerShape(12.dp), color = palette.amberSoft) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Rounded.EmojiEvents, null, tint = palette.amber, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "Today's Seeded Run · ${summary.dailyChallengeMedal}",
-                            color = palette.amberDeep,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                    }
-                }
-            }
-
-            if (summary.mode == GameMode.QUEST) {
-                LaunchedEffect(summary.questStarsEarned) {
-                    if (summary.questStarsEarned > 0) {
-                        delay(420L)
-                        for (star in 1..summary.questStarsEarned) {
-                            SoundEffectEngine.playStarEarned(star)
-                            delay(210L)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (s in 1..3) {
-                        Icon(
-                            imageVector = if (s <= summary.questStarsEarned) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                            contentDescription = null,
-                            tint = if (s <= summary.questStarsEarned) palette.amber else palette.border,
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-                }
-                if (questNode != null) {
-                    Spacer(Modifier.height(12.dp))
-                    QuestGoalChecklistCard(
-                        node = questNode,
-                        summary = summary
-                    )
-                    if (!summary.questCleared && questNode.tipKind != QuestTipKind.NONE && questNode.learningTip.isNotBlank()) {
-                        val isRecall = questNode.tipKind == QuestTipKind.RECALL
-                        val boxBg = if (isRecall) palette.indigoSoft else palette.skySoft
-                        val boxBorder = if (isRecall) palette.indigo.copy(alpha = 0.28f) else palette.sky.copy(alpha = 0.28f)
-                        val accentFg = if (isRecall) palette.indigoDeep else palette.skyDeep
-                        val heading = if (isRecall) "Quick Recall Review" else "Quick Shortcut · ${questNode.conceptTag}"
-
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = boxBg,
-                            border = BorderStroke(1.dp, boxBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("summary_quest_strategy_card")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
-                                    contentDescription = heading,
-                                    tint = accentFg,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = heading,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = accentFg
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = questNode.learningTip,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (questNode.exampleWalkthrough.isNotBlank()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
-                                        ) {
-                                            Text(
-                                                text = questNode.exampleWalkthrough,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = accentFg,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (summary.mode == GameMode.BOT_DUEL && summary.botName != null) {
-                Spacer(Modifier.height(12.dp))
-                CleanCard(contentPadding = PaddingValues(16.dp)) {
+        },
+        heroCenterOverride = if (summary.mode == GameMode.BOT_DUEL && summary.botName != null) {
+            {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("You", style = MaterialTheme.typography.labelMedium, color = palette.emeraldDeep)
+                            Text("YOU", style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = palette.heroAccent)
                             Text(
                                 "${summary.score}",
-                                style = MaterialTheme.typography.headlineLarge.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.heroInk
                             )
                         }
-                        Text("vs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("VS", style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily), color = palette.heroMutedInk)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(summary.botName, style = MaterialTheme.typography.labelMedium, color = palette.indigoDeep)
+                            Text(summary.botName.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = palette.sky)
                             Text(
                                 "${summary.botScore}",
-                                style = MaterialTheme.typography.headlineLarge.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = MaterialTheme.colorScheme.onSurface
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.heroInk
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
                     val sign = if (summary.eloDelta >= 0) "+" else ""
-                    val bountySuffix = when {
-                        !summary.wonBotMatch -> ""
-                        summary.isFirstDailyBotWin -> "  ·  Full Daily Bounty!"
-                        else -> "  ·  Repeat Win (25%)"
-                    }
                     Text(
-                        text = "Arena ELO $sign${summary.eloDelta}$bountySuffix",
-                        color = if (summary.eloDelta >= 0) palette.successDeep else palette.coralDeep,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                        text = "ARENA ELO $sign${summary.eloDelta}",
+                        color = if (summary.eloDelta >= 0) palette.success else palette.coral,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        } else null,
+        metrics = metrics,
+        supportingContent = {
+            // Optional single quiet recall tip only when a Quest wasn't cleared
+            if (summary.mode == GameMode.QUEST && questNode != null && !summary.questCleared &&
+                questNode.tipKind != QuestTipKind.NONE && (questNode.exampleWalkthrough.isNotBlank() || questNode.learningTip.isNotBlank())
             ) {
-                SummaryCardMetric("Score", "${summary.score}", palette.emeraldDeep, Modifier.weight(1f))
-                SummaryCardMetric("Accuracy", "${summary.accuracyPercent}%", palette.skyDeep, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SummaryCardMetric(
-                    "Speed",
-                    String.format(Locale.US, "%.1f QPM", summary.qpm),
-                    palette.indigoDeep,
-                    Modifier.weight(1f)
-                )
-                SummaryCardMetric(
-                    "Solved · Combo",
-                    "${summary.correctCount}/${summary.totalAnswered} · ${summary.maxCombo}×",
-                    palette.amberDeep,
-                    Modifier.weight(1f)
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            CleanCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Bolt, null, tint = palette.sky, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "+${summary.xpEarned} XP",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFontFamily)
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.MonetizationOn, null, tint = palette.amber, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "+${summary.coinsEarned} Coins",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFontFamily)
-                        )
-                    }
-                }
-                if (summary.leveledUp) {
-                    Spacer(Modifier.height(10.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = palette.amberSoft,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Level Up! Welcome to Level ${summary.newLevel} (+50 bonus coins)",
-                            color = palette.amberDeep,
-                            style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-            }
-
-            // END-OF-RUN MISTAKE COACH REVIEW CARD (Exact missed problems + 1-line mental shortcuts)
-            if (summary.missedQuestions.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+                val isRecall = questNode.tipKind == QuestTipKind.RECALL
+                val accentFg = if (isRecall) palette.indigoDeep else palette.skyDeep
                 CleanCard(
                     contentPadding = PaddingValues(16.dp),
-                    borderColor = palette.coral.copy(alpha = 0.28f),
+                    modifier = Modifier.testTag("summary_quest_strategy_card")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
+                            contentDescription = null,
+                            tint = accentFg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = if (isRecall) "Quick Recall Review" else "Shortcut · ${questNode.conceptTag}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = accentFg
+                            )
+                            if (questNode.exampleWalkthrough.isNotBlank()) {
+                                Text(
+                                    text = questNode.exampleWalkthrough,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                Text(
+                                    text = questNode.learningTip,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Collapsed-by-default Mistake Coach Drawer (1-tap expand or drill)
+            if (summary.missedQuestions.isNotEmpty()) {
+                CleanCard(
+                    contentPadding = PaddingValues(16.dp),
                     modifier = Modifier.testTag("mistake_review_card")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                SoundEffectEngine.playTap()
+                                mistakesExpanded = !mistakesExpanded
+                            },
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(palette.amberSoft),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lightbulb,
-                                contentDescription = null,
-                                tint = palette.amber,
-                                modifier = Modifier.size(17.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(palette.coralSoft),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lightbulb,
+                                    contentDescription = null,
+                                    tint = palette.coral,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "${summary.missedQuestions.size} ${if (summary.missedQuestions.size == 1) "Mistake" else "Mistakes"} Saved",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontFamily = BricolageFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (mistakesExpanded) "Tap to collapse" else "Tap to review shortcuts",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Column {
-                            Text(
-                                text = "Mistake Coach",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${summary.missedQuestions.size} to master · quick mental shortcuts",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (onOpenMistakeNotebook != null) {
+                                Surface(
+                                    onClick = {
+                                        SoundEffectEngine.playTap()
+                                        onOpenMistakeNotebook()
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = palette.coralSoft,
+                                    modifier = Modifier.testTag("summary_open_mistake_notebook")
+                                ) {
+                                    Text(
+                                        text = "Fix",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.coralDeep,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = if (mistakesExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = if (mistakesExpanded) "Collapse mistakes" else "Expand mistakes",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
-
-                    summary.missedQuestions.forEachIndexed { idx, item ->
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${item.expression} = ${item.correctAnswer}",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = palette.emeraldDeep
-                                )
-                                if (!item.userAnswer.isNullOrBlank()) {
+                    AnimatedVisibility(
+                        visible = mistakesExpanded,
+                        enter = expandVertically(tween(200)) + fadeIn(tween(180)),
+                        exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
+                    ) {
+                        Column(modifier = Modifier.padding(top = 14.dp)) {
+                            summary.missedQuestions.forEachIndexed { idx, item ->
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${item.expression} = ${item.correctAnswer}",
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (!item.userAnswer.isNullOrBlank()) {
+                                            Text(
+                                                text = "You: ${item.userAnswer}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily
+                                                ),
+                                                color = palette.coralDeep
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = "You: ${item.userAnswer}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = palette.coralDeep
+                                        text = item.hint,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (idx < summary.missedQuestions.lastIndex) {
+                                    HorizontalDivider(
+                                        color = palette.border.copy(alpha = 0.55f),
+                                        modifier = Modifier.padding(vertical = 10.dp)
                                     )
                                 }
                             }
-                            Text(
-                                text = item.hint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (idx < summary.missedQuestions.lastIndex) {
-                            HorizontalDivider(
-                                color = palette.border,
-                                modifier = Modifier.padding(vertical = 9.dp)
-                            )
                         }
                     }
                 }
             }
-
-            Spacer(Modifier.height(22.dp))
-
-            if (summary.mode == GameMode.QUEST && summary.questCleared && nextQuestNode != null && onNextQuestStage != null) {
-                ChunkyButton(
-                    text = "Next · Stage ${nextQuestNode.stageNumber}: ${nextQuestNode.title}",
-                    leadingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    containerColor = if (nextQuestNode.isBoss) palette.amber else palette.emerald,
-                    lipColor = if (nextQuestNode.isBoss) palette.amberLip else palette.lipColorFor(palette.emerald),
-                    contentColor = if (nextQuestNode.isBoss) palette.onAmber else palette.contentColorFor(palette.emerald),
-                    onClick = { onNextQuestStage(nextQuestNode) },
-                    testTag = "summary_next_quest_stage",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val isPrimaryRetry = !(summary.mode == GameMode.QUEST && summary.questCleared && nextQuestNode != null)
-                ChunkyButton(
-                    text = if (summary.mode == GameMode.QUEST && !summary.questCleared) "Retry Stage" else "Play Again",
-                    leadingIcon = Icons.Rounded.Refresh,
-                    containerColor = if (isPrimaryRetry) palette.emerald else MaterialTheme.colorScheme.surface,
-                    lipColor = if (isPrimaryRetry) palette.lipColorFor(palette.emerald) else palette.border,
-                    contentColor = if (isPrimaryRetry) palette.contentColorFor(palette.emerald) else MaterialTheme.colorScheme.onSurface,
-                    onClick = onPlayAgain,
-                    testTag = "summary_play_again",
-                    modifier = Modifier.weight(1f)
-                )
-                ChunkyButton(
-                    text = "Share",
-                    leadingIcon = Icons.Rounded.Share,
-                    containerColor = palette.sky,
-                    lipColor = palette.skyDeep,
-                    onClick = {
-                        ShareResultHelper.shareScoreCard(
-                            context = context,
-                            modeLabel = summary.mode.label,
-                            score = summary.score,
-                            accuracyPercent = summary.accuracyPercent,
-                            solvedCount = summary.correctCount,
-                            qpm = summary.qpm,
-                            maxCombo = summary.maxCombo,
-                            medalLabel = summary.dailyChallengeMedal?.let { "$it Medal" }
-                                ?: summary.botName?.let { if (summary.wonBotMatch) "Beat $it" else "vs $it" }
-                        )
-                    },
-                    testTag = "summary_share_button",
-                    modifier = Modifier.weight(0.68f)
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            ChunkyButton(
-                text = if (summary.mode == GameMode.QUEST) "Back to Quest Map" else "Done",
-                containerColor = MaterialTheme.colorScheme.surface,
-                lipColor = palette.border,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                onClick = onDone,
-                testTag = "summary_continue",
-                modifier = Modifier.fillMaxWidth()
+        },
+        primaryActionLabel = when {
+            hasNextStage -> "Next · Stage ${nextQuestNode!!.stageNumber}"
+            summary.mode == GameMode.QUEST && !summary.questCleared -> "Retry Stage"
+            else -> "Play Again"
+        },
+        primaryActionIcon = if (hasNextStage) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Refresh,
+        primaryActionColor = if (hasNextStage && nextQuestNode!!.isBoss) palette.amber else palette.emerald,
+        primaryActionContentColor = if (hasNextStage && nextQuestNode!!.isBoss) palette.onAmber else palette.onAccent,
+        primaryActionTag = if (hasNextStage) "summary_next_quest_stage" else "summary_play_again",
+        onPrimaryAction = {
+            if (hasNextStage) onNextQuestStage!!(nextQuestNode!!) else onPlayAgain()
+        },
+        secondaryActionLabel = if (summary.mode == GameMode.QUEST) "Map" else "Done",
+        secondaryActionTag = "summary_continue",
+        onSecondaryAction = onDone,
+        onShare = {
+            ShareResultHelper.shareScoreCard(
+                context = context,
+                modeLabel = summary.mode.label,
+                score = summary.score,
+                accuracyPercent = summary.accuracyPercent,
+                solvedCount = summary.correctCount,
+                qpm = summary.qpm,
+                maxCombo = summary.maxCombo,
+                medalLabel = summary.dailyChallengeMedal?.let { "$it Medal" }
+                    ?: summary.botName?.let { if (summary.wonBotMatch) "Beat $it" else "vs $it" }
             )
-        }
-
-        if (isVictory) {
-            ConfettiBurstOverlay(triggerKey = summary.score + summary.xpEarned + 1)
-        }
-    }
+        },
+        showConfetti = isVictory,
+        confettiKey = summary.score + summary.xpEarned + 1
+    )
 }
 
-@Composable
-private fun SummaryCardMetric(
-    label: String,
-    value: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    CleanCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = accent
-        )
-    }
-}
-
-@Composable
-private fun QuestGoalChecklistCard(
-    node: QuestNode,
-    summary: SessionSummaryResult
-) {
-    val palette = LocalNumSparkPalette.current
-    val countMet = summary.correctCount >= node.targetCorrect
-    val accMet = summary.accuracyPercent >= node.targetAccuracy
-    val comboMet = node.targetCombo <= 0 || summary.maxCombo >= node.targetCombo
-
-    CleanCard(
-        contentPadding = PaddingValues(14.dp),
-        borderColor = if (summary.questCleared) palette.success.copy(alpha = 0.35f) else palette.coral.copy(alpha = 0.35f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("summary_quest_goals_card")
-    ) {
-        Text(
-            text = "Stage ${node.stageNumber} · ${node.title}",
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(Modifier.height(8.dp))
-        QuestGoalCheckRow(
-            label = "Solved Goal",
-            progressText = "${summary.correctCount} / ${node.targetCorrect}",
-            met = countMet
-        )
-        Spacer(Modifier.height(5.dp))
-        QuestGoalCheckRow(
-            label = "Accuracy Goal",
-            progressText = "${summary.accuracyPercent}% / ${node.targetAccuracy}%",
-            met = accMet
-        )
-        if (node.targetCombo > 0) {
-            Spacer(Modifier.height(5.dp))
-            QuestGoalCheckRow(
-                label = "Streak Goal",
-                progressText = "${summary.maxCombo}× / ${node.targetCombo}×",
-                met = comboMet
-            )
-        }
-        if (summary.questCleared && summary.questStarsEarned < 3) {
-            Spacer(Modifier.height(8.dp))
-            val nextStarLabel = if (summary.questStarsEarned == 1) {
-                "Next: 2★ at ${node.twoStarTarget} solved & ${node.twoStarAccuracy}% accuracy"
-            } else {
-                "Next: 3★ Master at ${node.threeStarTarget} solved & ${node.threeStarAccuracy}% accuracy"
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = palette.amberSoft,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = nextStarLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.amberDeep,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuestGoalCheckRow(
-    label: String,
-    progressText: String,
-    met: Boolean
-) {
-    val palette = LocalNumSparkPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = if (met) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-                contentDescription = if (met) "Goal met" else "Goal missed",
-                tint = if (met) palette.success else palette.coral,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Text(
-            text = progressText,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
-            ),
-            color = if (met) palette.successDeep else palette.coralDeep
-        )
-    }
-}

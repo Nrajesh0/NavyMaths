@@ -50,10 +50,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -94,19 +95,24 @@ fun AtmosphericScreenCanvas(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            auraColor.copy(alpha = auraAlpha),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.82f, size.height * 0.05f),
-                        radius = size.width * 0.85f
+            .drawWithCache {
+                val auraCenter = Offset(size.width * 0.82f, size.height * 0.05f)
+                val auraRadius = (size.width * 0.85f).coerceAtLeast(1f)
+                val auraBrush = Brush.radialGradient(
+                    colors = listOf(
+                        auraColor.copy(alpha = auraAlpha),
+                        Color.Transparent
                     ),
-                    radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.82f, size.height * 0.05f)
+                    center = auraCenter,
+                    radius = auraRadius
                 )
+                onDrawBehind {
+                    drawCircle(
+                        brush = auraBrush,
+                        radius = auraRadius,
+                        center = auraCenter
+                    )
+                }
             },
         contentAlignment = contentAlignment,
         content = content
@@ -390,32 +396,40 @@ fun ObsidianHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowColor.copy(alpha = 0.28f),
-                                glowColor.copy(alpha = 0.05f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.18f, size.height * 0.16f),
-                            radius = size.width * 0.72f
+                .drawWithCache {
+                    val primaryCenter = Offset(size.width * 0.18f, size.height * 0.16f)
+                    val primaryRadius = (size.width * 0.72f).coerceAtLeast(1f)
+                    val primaryBrush = Brush.radialGradient(
+                        colors = listOf(
+                            glowColor.copy(alpha = 0.28f),
+                            glowColor.copy(alpha = 0.05f),
+                            Color.Transparent
                         ),
-                        radius = size.width * 0.72f,
-                        center = Offset(size.width * 0.18f, size.height * 0.16f)
+                        center = primaryCenter,
+                        radius = primaryRadius
                     )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                palette.amber.copy(alpha = 0.10f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.92f, size.height * 0.85f),
-                            radius = size.width * 0.45f
+                    val secondaryCenter = Offset(size.width * 0.92f, size.height * 0.85f)
+                    val secondaryRadius = (size.width * 0.45f).coerceAtLeast(1f)
+                    val secondaryBrush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.amber.copy(alpha = 0.10f),
+                            Color.Transparent
                         ),
-                        radius = size.width * 0.45f,
-                        center = Offset(size.width * 0.92f, size.height * 0.85f)
+                        center = secondaryCenter,
+                        radius = secondaryRadius
                     )
+                    onDrawBehind {
+                        drawCircle(
+                            brush = primaryBrush,
+                            radius = primaryRadius,
+                            center = primaryCenter
+                        )
+                        drawCircle(
+                            brush = secondaryBrush,
+                            radius = secondaryRadius,
+                            center = secondaryCenter
+                        )
+                    }
                 }
                 .padding(contentPadding),
             content = content
@@ -829,8 +843,11 @@ fun ConfettiBurstOverlay(
     }
 }
 
+val LocalCalculatorNumpadLayout = staticCompositionLocalOf { false }
+
 /**
  * 2026 Precision Tactile Numpad: sleek squircle keys with snappy elastic scale feedback.
+ * Automatically respects Phone (1-2-3 top) vs Calculator (7-8-9 top) preference via [LocalCalculatorNumpadLayout].
  */
 @Composable
 fun CleanSpeedNumpad(
@@ -844,6 +861,7 @@ fun CleanSpeedNumpad(
 ) {
     val palette = LocalNumSparkPalette.current
     val haptic = LocalHapticFeedback.current
+    val calculatorLayout = LocalCalculatorNumpadLayout.current
 
     fun buzz() {
         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -860,11 +878,19 @@ fun CleanSpeedNumpad(
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            val rows = listOf(
-                listOf("1", "2", "3"),
-                listOf("4", "5", "6"),
-                listOf("7", "8", "9")
-            )
+            val rows = if (calculatorLayout) {
+                listOf(
+                    listOf("7", "8", "9"),
+                    listOf("4", "5", "6"),
+                    listOf("1", "2", "3")
+                )
+            } else {
+                listOf(
+                    listOf("1", "2", "3"),
+                    listOf("4", "5", "6"),
+                    listOf("7", "8", "9")
+                )
+            }
             rows.forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),

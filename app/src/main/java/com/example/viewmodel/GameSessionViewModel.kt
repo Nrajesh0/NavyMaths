@@ -155,7 +155,11 @@ class GameSessionViewModel(
             difficulty = resolvedDiff,
             operationFilter = resolvedOp,
             tier = 1,
-            allowReview = !isDailySeeded
+            allowReview = !isDailySeeded,
+            tableRange = questNode?.tableRange,
+            cubeRange = questNode?.cubeRange,
+            squareRange = questNode?.squareRange,
+            drillFocus = questNode?.drillFocus
         )
         questionShownAtMs = System.currentTimeMillis()
 
@@ -339,7 +343,11 @@ class GameSessionViewModel(
                 difficulty = state.difficulty,
                 operationFilter = state.operationFilter,
                 tier = newTier,
-                allowReview = allowReview
+                allowReview = allowReview,
+                tableRange = state.questNode?.tableRange,
+                cubeRange = state.questNode?.cubeRange,
+                squareRange = state.questNode?.squareRange,
+                drillFocus = state.questNode?.drillFocus
             )
             questionShownAtMs = System.currentTimeMillis()
 
@@ -495,7 +503,11 @@ class GameSessionViewModel(
                 difficulty = state.difficulty,
                 operationFilter = state.operationFilter,
                 tier = state.currentTier,
-                allowReview = allowReview
+                allowReview = allowReview,
+                tableRange = state.questNode?.tableRange,
+                cubeRange = state.questNode?.cubeRange,
+                squareRange = state.questNode?.squareRange,
+                drillFocus = state.questNode?.drillFocus
             )
             questionShownAtMs = System.currentTimeMillis()
 
@@ -737,7 +749,6 @@ class GameSessionViewModel(
         if (hasRecordedSession) return
         hasRecordedSession = true
         cancelJobs()
-        SoundEffectEngine.playVictory()
         val s = _uiState.value
         _uiState.update { it.copy(isPaused = false, isFinished = true) }
 
@@ -758,6 +769,13 @@ class GameSessionViewModel(
                 botScore = s.botScore,
                 missedQuestions = missedReviews.take(6)
             )
+            val isLoss = (s.mode == GameMode.QUEST && !result.questCleared) ||
+                (s.mode == GameMode.BOT_DUEL && !result.wonBotMatch)
+            if (isLoss) {
+                SoundEffectEngine.playRetrySoft()
+            } else {
+                SoundEffectEngine.playVictory()
+            }
             _uiState.update { it.copy(summary = result) }
         }
     }

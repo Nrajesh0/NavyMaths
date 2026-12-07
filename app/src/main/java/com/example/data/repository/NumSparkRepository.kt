@@ -3,6 +3,8 @@ package com.example.data.repository
 import com.example.data.local.ClaimedChestEntity
 import com.example.data.local.DailyActivityCount
 import com.example.data.local.DailyMissionEntity
+import com.example.data.local.MemoryFactEntity
+import com.example.data.local.MistakeRecordEntity
 import com.example.data.local.ModeRecordSummary
 import com.example.data.local.NumSparkDao
 import com.example.data.local.OperationStatEntity
@@ -64,6 +66,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     val claimedChestIds: Flow<Set<String>> =
         dao.observeClaimedChests().map { list -> list.map { it.chestId }.toSet() }
     val operationStats: Flow<List<OperationStatEntity>> = dao.observeOperationStats()
+    val memoryFacts: Flow<Map<String, MemoryFactEntity>> =
+        dao.observeMemoryFacts().map { list -> list.associateBy { it.factKey } }
+    val mistakes: Flow<List<MistakeRecordEntity>> = dao.observeMistakes()
 
     fun observeDailyMissions(): Flow<List<DailyMissionEntity>> =
         dao.observeMissions(currentEpochDay(), "DAILY")
@@ -440,6 +445,27 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                     totalResponseMs = prev.totalResponseMs + addMs
                 )
             )
+        }
+
+        // Persist missed questions into the Mistake Notebook for spaced redemption drills
+        if (missedQuestions.isNotEmpty()) {
+            val nowMs = System.currentTimeMillis()
+            missedQuestions.forEach { missed ->
+                val existing = dao.getMistakeOnce(missed.expression)
+                dao.upsertMistake(
+                    MistakeRecordEntity(
+                        expression = missed.expression,
+                        correctAnswer = missed.correctAnswer,
+                        lastWrongAnswer = missed.userAnswer ?: existing?.lastWrongAnswer.orEmpty(),
+                        hint = missed.hint.ifBlank { existing?.hint.orEmpty() },
+                        operation = missed.operation.name,
+                        missCount = (existing?.missCount ?: 0) + 1,
+                        redemptionStreak = 0,
+                        mastered = false,
+                        lastMissedMillis = nowMs
+                    )
+                )
+            }
         }
 
         val isArcadeOrBot = mode == GameMode.BOT_DUEL ||
@@ -852,5 +878,114 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             p.copy(sparkCoins = grantedCoins)
         )
         return "FRENCHFRIES redeemed! Coins added to your balance."
+    }
+
+    suspend fun updateNumpadCalculatorLayout(calculatorLayout: Boolean) {
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        dao.upsertProfile(p.copy(numpadCalculatorLayout = calculatorLayout))
+    }
+
+    suspend fun recordMemoryFactAttempt(
+        factKey: String,
+        deckId: String,
+        isCorrect: Boolean,
+        responseMs: Long
+    ) {
+        val now = System.currentTimeMillis()
+        val clampedMs = responseMs.coerceIn(200L, 15_000L)
+        val prev = dao.getMemoryFactOnce(factKey)
+        val nextAttempts = (prev?.attempts ?: 0) + 1
+        val nextCorrect = (prev?.correct ?: 0) + if (isCorrect) 1 else 0
+        val nextStreak = if (isCorrect) (prev?.streak ?: 0) + 1 else 0
+        val nextAvg = if (prev == null || prev.avgResponseMs <= 0L) {
+            clampedMs
+        } else {
+            ((prev.avgResponseMs * 65L) + (clampedMs * 35L)) / 100L
+        }
+        val nextBest = if (!isCorrect) {
+            prev?.bestResponseMs ?: 0L
+        } else if (prev == null || prev.bestResponseMs <= 0L) {
+            clampedMs
+        } else {
+            minOf(prev.bestResponseMs, clampedMs)
+        }
+        val intervalMs = when {
+            !isCorrect -> 60_000L // 1 minute retry
+            nextStreak == 1 -> 4L * 3_600_000L // 4 hours
+            nextStreak == 2 -> 24L * 3_600_000L // 1 day
+            nextStreak == 3 -> 3L * 24L * 3_600_000L // 3 days
+            else -> 7L * 24L * 3_600_000L // 7 days
+        }
+        dao.upsertMemoryFact(
+            MemoryFactEntity(
+                factKey = factKey,
+                deckId = deckId,
+                attempts = nextAttempts,
+                correct = nextCorrect,
+                streak = nextStreak,
+                avgResponseMs = nextAvg,
+                bestResponseMs = nextBest,
+                nextReviewAtMillis = now + intervalMs,
+                lastPracticedMillis = now
+            )
+        )
+    }
+
+    suspend fun recordMistakeRedemptionAttempt(
+        expression: String,
+        isCorrect: Boolean
+    ): Boolean {
+        val existing = dao.getMistakeOnce(expression) ?: return false
+        val nextStreak = if (isCorrect) existing.redemptionStreak + 1 else 0
+        val newlyMastered = isCorrect && !existing.mastered && nextStreak >= 2
+        dao.upsertMistake(
+            existing.copy(
+                redemptionStreak = nextStreak.coerceAtMost(2),
+                mastered = existing.mastered || newlyMastered,
+                lastMissedMillis = if (isCorrect) existing.lastMissedMillis else System.currentTimeMillis()
+            )
+        )
+        if (newlyMastered) {
+            grantTrainingBonus(coins = 15, xp = 20, solvedCount = 1, workoutStepBit = 2)
+        }
+        return newlyMastered
+    }
+
+    suspend fun deleteMistakeRecord(expression: String) {
+        dao.deleteMistake(expression)
+    }
+
+    suspend fun grantTrainingBonus(
+        coins: Int,
+        xp: Int,
+        solvedCount: Int = 0,
+        workoutStepBit: Int = 1
+    ) {
+        ensureInitialized()
+        val today = currentEpochDay()
+        val p = dao.getProfileOnce() ?: UserProfileEntity()
+        val newXp = p.xp + xp.coerceAtLeast(0)
+        val (newLv, _) = GameCatalog.calculateLevelFromXp(newXp)
+        val curMask = if (p.dailyWorkoutEpochDay == today) p.dailyWorkoutStepsMask else 0
+        val newStreak = when {
+            p.lastPlayedEpochDay == today -> maxOf(1, p.currentStreak)
+            p.lastPlayedEpochDay == today - 1L -> p.currentStreak + 1
+            else -> maxOf(1, p.currentStreak)
+        }
+        dao.upsertProfile(
+            p.copy(
+                xp = newXp,
+                level = newLv,
+                sparkCoins = p.sparkCoins + coins.coerceAtLeast(0),
+                totalSolved = p.totalSolved + solvedCount.coerceAtLeast(0),
+                totalCorrect = p.totalCorrect + solvedCount.coerceAtLeast(0),
+                currentStreak = newStreak,
+                bestStreak = maxOf(p.bestStreak, newStreak),
+                lastPlayedEpochDay = today,
+                mascotBondXp = (p.mascotBondXp + (xp / 8).coerceIn(2, 25)).coerceAtMost(9999),
+                dailyWorkoutEpochDay = today,
+                dailyWorkoutStepsMask = curMask or workoutStepBit
+            )
+        )
     }
 }

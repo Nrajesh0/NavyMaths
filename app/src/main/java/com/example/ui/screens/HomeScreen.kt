@@ -31,9 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -58,7 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,6 +93,7 @@ import com.example.ui.components.CleanCard
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.ObsidianHeroCard
 import com.example.ui.components.PipMood
+import com.example.ui.components.QuickReferenceModalSheet
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SegmentedControl
 import com.example.ui.components.SettingsGearButton
@@ -132,6 +137,11 @@ fun HomeScreen(
     onOpenExamDojo: () -> Unit,
     onOpenCustomLab: () -> Unit,
     onOpenGamesTab: () -> Unit,
+    onOpenMemoryVault: () -> Unit = {},
+    onOpenMistakeNotebook: () -> Unit = {},
+    onStartDailyWarmup: () -> Unit = {},
+    masteredMemoryCount: Int = 0,
+    activeMistakeCount: Int = 0,
     onClaimDailyChest: (tier: Int, title: String, coins: Int, xp: Int) -> Unit,
     onHighFiveMascot: () -> Unit,
     onClaimMission: (DailyMissionEntity) -> Unit,
@@ -169,6 +179,7 @@ fun HomeScreen(
     }
     var selectedGoalsTab by remember { mutableStateOf(GoalsTab.DAILY) }
     var showSprintSetupSheet by remember { mutableStateOf(false) }
+    var showQuickRefSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(showStreakPulse) {
         if (showStreakPulse) {
@@ -221,6 +232,10 @@ fun HomeScreen(
         )
     }
 
+    if (showQuickRefSheet) {
+        QuickReferenceModalSheet(onDismiss = { showQuickRefSheet = false })
+    }
+
     AtmosphericScreenCanvas(modifier = modifier) {
         LazyColumn(
             modifier = Modifier
@@ -265,15 +280,16 @@ fun HomeScreen(
                                 .size(86.dp)
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(palette.heroSurfaceElevated)
-                                .drawBehind {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                rawMascotAccent.copy(alpha = 0.35f),
-                                                Color.Transparent
-                                            )
+                                .drawWithCache {
+                                    val podBrush = Brush.radialGradient(
+                                        colors = listOf(
+                                            rawMascotAccent.copy(alpha = 0.35f),
+                                            Color.Transparent
                                         )
                                     )
+                                    onDrawBehind {
+                                        drawCircle(brush = podBrush)
+                                    }
                                 }
                                 .testTag("home_mascot_avatar")
                                 .clickable(
@@ -466,6 +482,78 @@ fun HomeScreen(
                         testTag = "start_speed_drill_button",
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Sleek secondary dark-glass row: One-Tap 3-Min Warm-Up + Quick Reference Sheet
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onStartDailyWarmup()
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = palette.heroSurfaceElevated,
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("start_daily_warmup_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = palette.amber,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "3-Min Warm-Up",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.heroInk,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                showQuickRefSheet = true
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = palette.heroSurfaceElevated,
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
+                            modifier = Modifier.testTag("home_quick_sheet_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.MenuBook,
+                                    contentDescription = "Quick reference sheet",
+                                    tint = palette.heroAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Cheat Sheet",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.heroInk,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -596,7 +684,7 @@ fun HomeScreen(
                             }
                         }
 
-                        // Right Column: 2 Stacked Compact Bento Tiles
+                        // Right Column: Memory Vault + Mistake Queue (High-Impact Muscle Memory)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -604,36 +692,75 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             CompactModeBentoTile(
-                                title = "Endless",
-                                meta = "3 lives",
-                                icon = Icons.Rounded.Favorite,
-                                iconTint = palette.coral,
-                                iconBg = palette.coralSoft,
+                                title = "Memory Vault",
+                                meta = if (masteredMemoryCount > 0) "$masteredMemoryCount instant" else "x², x³, %",
+                                icon = Icons.Rounded.GridView,
+                                iconTint = palette.skyDeep,
+                                iconBg = palette.skySoft,
                                 onClick = {
                                     SoundEffectEngine.playTap()
-                                    onStartSurvival()
+                                    onOpenMemoryVault()
                                 },
-                                testTag = "start_survival_card",
+                                testTag = "open_memory_vault_card",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
                             )
                             CompactModeBentoTile(
-                                title = "Gauntlet",
-                                meta = dailyTrailing,
-                                icon = Icons.Rounded.EmojiEvents,
-                                iconTint = palette.amberDeep,
-                                iconBg = palette.amberSoft,
+                                title = "Mistakes",
+                                meta = if (activeMistakeCount > 0) "$activeMistakeCount to fix" else "All clear",
+                                icon = Icons.Rounded.Bookmark,
+                                iconTint = palette.coral,
+                                iconBg = palette.coralSoft,
                                 onClick = {
                                     SoundEffectEngine.playTap()
-                                    onStartDailyChallenge()
+                                    onOpenMistakeNotebook()
                                 },
-                                testTag = "start_daily_challenge_card",
+                                testTag = "open_mistake_notebook_card",
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
                             )
                         }
+                    }
+
+                    // Middle 2-Column Bento Row: Endless + Gauntlet
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(84.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CompactModeBentoTile(
+                            title = "Endless",
+                            meta = "3 lives",
+                            icon = Icons.Rounded.Favorite,
+                            iconTint = palette.coral,
+                            iconBg = palette.coralSoft,
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onStartSurvival()
+                            },
+                            testTag = "start_survival_card",
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        CompactModeBentoTile(
+                            title = "Gauntlet",
+                            meta = dailyTrailing,
+                            icon = Icons.Rounded.EmojiEvents,
+                            iconTint = palette.amberDeep,
+                            iconBg = palette.amberSoft,
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onStartDailyChallenge()
+                            },
+                            testTag = "start_daily_challenge_card",
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
                     }
 
                     // Bottom Dual Utility Bento Strip: Custom Lab + Smart Weak-Spot Fix

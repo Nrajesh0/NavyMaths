@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
@@ -117,6 +118,7 @@ fun SettingsScreen(
     onSelectSurfaceTheme: (String) -> Unit,
     onSelectAccentColor: (String) -> Unit,
     onToggleAutoSubmit: (Boolean) -> Unit,
+    onToggleNumpadCalculatorLayout: (Boolean) -> Unit = {},
     onToggleSound: (Boolean) -> Unit,
     onUpdateSfxVolume: (Float) -> Unit,
     onToggleMascotVoices: (Boolean) -> Unit,
@@ -382,6 +384,17 @@ fun SettingsScreen(
                         checked = profile.autoSubmitEnabled,
                         onCheckedChange = onToggleAutoSubmit,
                         testTag = "setting_auto_submit"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                }
+
+                item {
+                    SettingsToggleRow(
+                        icon = Icons.Rounded.Dialpad,
+                        title = "Calculator Numpad (7-8-9 Top)",
+                        checked = profile.numpadCalculatorLayout,
+                        onCheckedChange = onToggleNumpadCalculatorLayout,
+                        testTag = "setting_numpad_layout"
                     )
                 }
 

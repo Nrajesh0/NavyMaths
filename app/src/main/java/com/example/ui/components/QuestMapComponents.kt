@@ -83,6 +83,7 @@ import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
 import com.example.data.model.QuestRuleType
 import com.example.data.model.QuestTipKind
+import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -1234,7 +1235,10 @@ fun ChapterAtlasModalSheet(
 }
 
 /**
- * Polished Stage Briefing modal sheet with Mental Strategy tip, star targets, and chapter-themed launch CTA.
+ * Minimal, first-glance Stage Briefing sheet:
+ * - Zone 1: Clean left-aligned stage title & subtitle (no pill clutter)
+ * - Zone 2: High-contrast Obsidian Insight card (structured fact chips for Recall, bold formula-first for Shortcuts)
+ * - Zone 3: Single compact 3-column goal strip + 1-line 3★ benchmark + full-width launch button
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1248,161 +1252,229 @@ fun QuestStageBriefingSheet(
     onStart: (QuestNode) -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
-    val twoStarTarget = node.twoStarTarget
     val threeStarTarget = node.threeStarTarget
-    val twoStarAcc = node.twoStarAccuracy
     val threeStarAcc = node.threeStarAccuracy
+    val accent = if (node.isBoss) palette.amber else chapterFill
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 22.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (node.isBoss) palette.amberSoft else chapterFill.copy(alpha = 0.16f)
-            ) {
-                val lockPrefix = if (!isUnlocked) "LOCKED PREVIEW · " else ""
-                Text(
-                    text = "${lockPrefix}${node.ruleType.badge} · Ch ${node.chapter} · Stage ${node.stageNumber}",
-                    color = if (node.isBoss) palette.amberDeep else chapterDeep,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = node.title,
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = node.subtitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+            // Subtle handle bar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(palette.border)
             )
 
-            if (node.tipKind != QuestTipKind.NONE && node.learningTip.isNotBlank()) {
-                val isRecall = node.tipKind == QuestTipKind.RECALL
-                val boxBg = if (isRecall) palette.indigoSoft else palette.skySoft
-                val boxBorder = if (isRecall) palette.indigo.copy(alpha = 0.28f) else palette.sky.copy(alpha = 0.25f)
-                val accentFg = if (isRecall) palette.indigoDeep else palette.skyDeep
-                val headerLabel = if (isRecall) {
-                    "Memorize & Recall"
-                } else if (node.conceptTag.isNotBlank()) {
-                    "Quick Shortcut · ${node.conceptTag}"
-                } else {
-                    "Quick Shortcut"
+            // ZONE 1: Calm Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val kicker = buildString {
+                        if (!isUnlocked) append("LOCKED · ")
+                        if (node.isBoss) append("BOSS · ")
+                        append("STAGE ${node.stageNumber} · CH ${node.chapter} · ${node.durationSeconds}S")
+                    }
+                    Text(
+                        text = kicker,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            letterSpacing = 0.8.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = if (node.isBoss) palette.amberDeep else chapterDeep
+                    )
+                    Text(
+                        text = node.title,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontFamily = BricolageFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = node.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
-                Spacer(Modifier.height(14.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = boxBg,
-                    border = BorderStroke(1.dp, boxBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                if (previousProgress != null && previousProgress.starsEarned > 0) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
-                            contentDescription = headerLabel,
-                            tint = accentFg,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = headerLabel,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = accentFg
+                        for (s in 1..3) {
+                            Icon(
+                                imageVector = if (s <= previousProgress.starsEarned) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                contentDescription = null,
+                                tint = if (s <= previousProgress.starsEarned) palette.amber else palette.border,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = node.learningTip,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                        }
+                    }
+                }
+            }
+
+            // ZONE 2: First-Glance Recall Sheet or Shortcut (Single High-Contrast Focal Card)
+            if (node.tipKind != QuestTipKind.NONE && (node.exampleWalkthrough.isNotBlank() || node.learningTip.isNotBlank())) {
+                val isRecall = node.tipKind == QuestTipKind.RECALL
+                val insightGlow = if (isRecall) palette.indigo else palette.sky
+                ObsidianHeroCard(
+                    glowColor = insightGlow,
+                    cornerRadius = 22.dp,
+                    contentPadding = PaddingValues(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
+                                contentDescription = null,
+                                tint = palette.heroAccent,
+                                modifier = Modifier.size(15.dp)
                             )
-                            if (node.exampleWalkthrough.isNotBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                    border = BorderStroke(1.dp, boxBorder)
-                                ) {
-                                    Text(
-                                        text = if (isRecall) node.exampleWalkthrough else "Example: ${node.exampleWalkthrough}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = accentFg,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                            Text(
+                                text = if (isRecall) {
+                                    "MEMORIZE FIRST"
+                                } else {
+                                    "SHORTCUT · ${node.conceptTag.ifBlank { "TIP" }.uppercase()}"
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    letterSpacing = 0.8.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.heroAccent
+                            )
+                        }
+
+                        if (isRecall && node.exampleWalkthrough.isNotBlank()) {
+                            // Structured 2-column scannable fact grid for instant visual grasping
+                            val facts = remember(node.exampleWalkthrough) {
+                                node.exampleWalkthrough.split("·").map { it.trim() }.filter { it.isNotEmpty() }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                facts.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        pair.forEach { fact ->
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = palette.heroSurfaceElevated,
+                                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.10f)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(
+                                                    text = fact,
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = palette.heroInk,
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                                )
+                                            }
+                                        }
+                                        if (pair.size == 1) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
                                 }
+                            }
+                        } else {
+                            // Formula-first visual anchor for mental shortcuts
+                            if (node.exampleWalkthrough.isNotBlank()) {
+                                Text(
+                                    text = node.exampleWalkthrough,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.heroInk
+                                )
+                            }
+                            if (node.learningTip.isNotBlank()) {
+                                Text(
+                                    text = node.learningTip,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.heroMutedInk
+                                )
                             }
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            CleanCard(contentPadding = PaddingValues(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+            // ZONE 3: Single Clean 3-Column Target Bar + Quiet 3★ Footnote
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.subtleSurface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    StageBriefSpec("Pass Goal", "${node.targetCorrect} solved", palette.emeraldDeep)
-                    StageBriefSpec("Accuracy", "≥ ${node.targetAccuracy}%", palette.skyDeep)
-                    if (node.targetCombo > 0) {
-                        StageBriefSpec("Streak", "${node.targetCombo}× combo", palette.amberDeep)
-                    } else {
-                        StageBriefSpec("Topic", node.operation.symbol, chapterDeep)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StageBriefSpec("GOAL", "${node.targetCorrect} solved", MaterialTheme.colorScheme.onSurface)
+                        StageBriefSpec("ACCURACY", "≥${node.targetAccuracy}%", MaterialTheme.colorScheme.onSurface)
+                        if (node.targetCombo > 0) {
+                            StageBriefSpec("STREAK", "${node.targetCombo}×", palette.amberDeep)
+                        } else {
+                            val reward = if (previousProgress != null) "+${node.rewardCoins / 3}c" else "+${node.rewardCoins}c"
+                            StageBriefSpec("REWARD", reward, palette.emeraldDeep)
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    StarTierChip("1★ Clear", "${node.targetCorrect} / ${node.targetAccuracy}%")
-                    StarTierChip("2★ Sharp", "$twoStarTarget / $twoStarAcc%")
-                    StarTierChip("3★ Master", "$threeStarTarget / $threeStarAcc%", highlight = true)
-                }
-                Spacer(Modifier.height(10.dp))
-                val rewardSummary = if (previousProgress != null) {
-                    "Best: ${previousProgress.bestScore} pts · ${previousProgress.bestAccuracy}% · ${previousProgress.starsEarned}★  ·  Replay +${node.rewardCoins / 3}c"
-                } else {
-                    "First Clear: +${node.rewardCoins} coins · +${node.rewardXp} XP"
-                }
+
                 Text(
-                    text = rewardSummary,
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "3★ Master: $threeStarTarget solved · $threeStarAcc% acc",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            // Launch CTA
             if (isUnlocked) {
-                val btnFace = if (node.isBoss) palette.amber else chapterFill
+                val btnFace = accent
                 val btnLip = if (node.isBoss) palette.amberLip else palette.lipColorFor(chapterFill)
                 val btnFg = if (node.isBoss) palette.onAmber else palette.contentColorFor(chapterFill)
                 ChunkyButton(
-                    text = "Start Stage (${node.durationSeconds}s)",
+                    text = "Start Stage",
                     leadingIcon = Icons.Rounded.PlayArrow,
                     containerColor = btnFace,
                     lipColor = btnLip,
@@ -1415,7 +1487,6 @@ fun QuestStageBriefingSheet(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = palette.subtleSurface,
-                    border = BorderStroke(1.dp, palette.border),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp)
@@ -1441,48 +1512,33 @@ fun QuestStageBriefingSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(22.dp))
         }
     }
 }
 
 @Composable
 private fun StageBriefSpec(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(3.dp))
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         Text(
-            value,
+            text = value,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = JetBrainsMonoFontFamily,
                 fontWeight = FontWeight.Bold
             ),
             color = color
         )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 10.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
-@Composable
-private fun StarTierChip(label: String, spec: String, highlight: Boolean = false) {
-    val palette = LocalNumSparkPalette.current
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (highlight) palette.amberSoft else palette.subtleSurface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 11.sp),
-                color = if (highlight) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = spec,
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}

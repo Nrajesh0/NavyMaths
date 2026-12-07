@@ -89,9 +89,14 @@ import com.example.ui.components.CleanCard
 import com.example.ui.components.ConfettiBurstOverlay
 import com.example.ui.components.GamePauseOverlay
 import com.example.ui.components.HighScorePill
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.MonetizationOn
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
+import com.example.ui.components.ResultMetric
+import com.example.ui.components.ResultRewardPill
+import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -1411,156 +1416,78 @@ fun ArcadeSummaryView(
 ) {
     val palette = LocalNumSparkPalette.current
     val context = LocalContext.current
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(15.dp)
-        ) {
-            Spacer(Modifier.height(6.dp))
+    val score = summary?.score ?: 0
+    val best = maxOf(score, highScore)
+    val headline = when {
+        isNewRecord -> "New High Score!"
+        score == 0 -> "Warm-Up Round"
+        (summary?.accuracyPercent ?: 0) >= 90 -> "Sharp Run!"
+        else -> "$title Complete"
+    }
+    val heroGlow = when {
+        isNewRecord -> palette.amber
+        score > 0 -> palette.emerald
+        else -> palette.coral
+    }
+    val rewards = buildList {
+        val xp = summary?.xpEarned ?: 0
+        val coins = summary?.coinsEarned ?: 0
+        if (xp > 0) add(ResultRewardPill("+$xp", Icons.Rounded.Bolt, palette.sky))
+        if (coins > 0) add(ResultRewardPill("+$coins", Icons.Rounded.MonetizationOn, palette.amber))
+    }
+
+    UnifiedResultSummaryScaffold(
+        kicker = "ARCADE · $title",
+        headline = headline,
+        heroGlow = heroGlow,
+        heroValue = "$score",
+        heroValueLabel = "SCORE",
+        bannerText = if (isNewRecord) "NEW RECORD · BEAT PREVIOUS BEST" else null,
+        bannerColor = palette.amber,
+        rewards = rewards,
+        leadingBadge = {
             MascotAvatar2D(
                 mascotId = mascotId,
-                mood = if ((summary?.score ?: 1) > 0) PipMood.VICTORY else PipMood.IDLE,
+                mood = if (score > 0) PipMood.VICTORY else PipMood.IDLE,
                 hatId = hatId,
                 colorId = colorId,
                 fxId = fxId,
-                size = 116.dp
+                size = 54.dp
             )
-            if (isNewRecord) {
-                Surface(shape = RoundedCornerShape(50), color = palette.amberSoft) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.EmojiEvents, null, tint = palette.amber, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = "NEW HIGH SCORE!",
-                            color = palette.amberDeep,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
-                        )
-                    }
-                }
-            }
-            Text(
-                text = "$title Complete!",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = NunitoFontFamily,
-                    fontWeight = FontWeight.ExtraBold
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-
-            if (summary != null) {
-                CleanCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        SummaryStatItem("Score", "${summary.score}", palette.emeraldDeep)
-                        SummaryStatItem("High Score", "$highScore", palette.amberDeep)
-                        SummaryStatItem("Accuracy", "${summary.accuracyPercent}%", palette.skyDeep)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        SummaryStatItem("Solved", "${summary.correctCount}", MaterialTheme.colorScheme.onSurface)
-                        SummaryStatItem("XP Earned", "+${summary.xpEarned}", palette.indigoDeep)
-                        SummaryStatItem("Coins", "+${summary.coinsEarned}", palette.skyDeep)
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ChunkyButton(
-                    text = "Play Again",
-                    leadingIcon = Icons.Rounded.Refresh,
-                    onClick = {
-                        SoundEffectEngine.playTap()
-                        onPlayAgain()
-                    },
-                    testTag = "arcade_play_again",
-                    modifier = Modifier.weight(1f)
+        },
+        metrics = listOf(
+            ResultMetric("BEST", "$best"),
+            ResultMetric("ACC", "${summary?.accuracyPercent ?: 0}%"),
+            ResultMetric("SOLVED", "${summary?.correctCount ?: 0}"),
+            ResultMetric("STREAK", "${summary?.maxCombo ?: 0}×")
+        ),
+        primaryActionLabel = "Play Again",
+        primaryActionIcon = Icons.Rounded.Refresh,
+        primaryActionColor = palette.emerald,
+        primaryActionContentColor = palette.onAccent,
+        primaryActionTag = "arcade_play_again",
+        onPrimaryAction = onPlayAgain,
+        secondaryActionLabel = "Hub",
+        secondaryActionTag = "arcade_done_button",
+        onSecondaryAction = onExit,
+        onShare = summary?.let { s ->
+            {
+                ShareResultHelper.shareScoreCard(
+                    context = context,
+                    modeLabel = title,
+                    score = s.score,
+                    accuracyPercent = s.accuracyPercent,
+                    solvedCount = s.correctCount,
+                    qpm = s.qpm,
+                    maxCombo = s.maxCombo,
+                    medalLabel = if (isNewRecord) "NEW RECORD!" else null
                 )
-                if (summary != null) {
-                    ChunkyButton(
-                        text = "Share",
-                        leadingIcon = Icons.Rounded.Share,
-                        containerColor = palette.sky,
-                        lipColor = palette.skyDeep,
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            ShareResultHelper.shareScoreCard(
-                                context = context,
-                                modeLabel = title,
-                                score = summary.score,
-                                accuracyPercent = summary.accuracyPercent,
-                                solvedCount = summary.correctCount,
-                                qpm = summary.qpm,
-                                maxCombo = summary.maxCombo,
-                                medalLabel = if (isNewRecord) "NEW RECORD!" else null
-                            )
-                        },
-                        testTag = "arcade_share_button",
-                        modifier = Modifier.weight(0.68f)
-                    )
-                }
             }
-            Surface(
-                onClick = {
-                    SoundEffectEngine.playTap()
-                    onExit()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .testTag("arcade_done_button"),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.subtleSurface
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Back to Games Hub",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-        ConfettiBurstOverlay(triggerKey = if (summary != null && summary.score > 0) 1 else 0)
-    }
+        },
+        shareTag = "arcade_share_button",
+        showConfetti = score > 0,
+        confettiKey = score + 1,
+        modifier = modifier
+    )
 }
 
-@Composable
-private fun SummaryStatItem(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            color = color,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold
-            )
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
-    }
-}

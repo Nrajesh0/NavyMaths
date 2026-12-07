@@ -99,6 +99,19 @@ enum class QuestTipKind {
     RECALL
 }
 
+enum class QuestDrillFocus {
+    NEAR_TEN_SUB,
+    PERCENT_CORE,
+    PERCENT_TEN_FIVE,
+    PERCENT_QUARTERS,
+    PERCENT_EIGHTHS,
+    SQUARES_ENDING_5,
+    CUBE_ROOT_ONLY,
+    MISSING_ADD_SUB,
+    MISSING_MUL_DIV,
+    CHAIN_BRACKETS
+}
+
 data class QuestNode(
     val id: String,
     val chapter: Int,
@@ -120,7 +133,11 @@ data class QuestNode(
     val conceptTag: String = "",
     val learningTip: String = "",
     val exampleWalkthrough: String = "",
-    val tipKind: QuestTipKind = QuestTipKind.NONE
+    val tipKind: QuestTipKind = QuestTipKind.NONE,
+    val tableRange: IntRange? = null,
+    val cubeRange: IntRange? = null,
+    val squareRange: IntRange? = null,
+    val drillFocus: QuestDrillFocus? = null
 ) {
     val twoStarTarget: Int get() = (targetCorrect * 1.12).roundToInt().coerceAtLeast(targetCorrect + 1)
     val threeStarTarget: Int get() = (targetCorrect * 1.28).roundToInt().coerceAtLeast(twoStarTarget + 1)

@@ -72,7 +72,9 @@ import com.example.domain.MathQuestionGenerator
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.ConfettiBurstOverlay
+import com.example.ui.components.ResultMetric
 import com.example.ui.components.SegmentedControl
+import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -658,151 +660,99 @@ fun SplitDuelGameScreen(
                 p2Score > p1Score -> "$p2Resolved Wins!"
                 else -> "Dead-Even Tie!"
             }
-            val winnerColor = when {
-                p1Score > p2Score -> p1Deep
-                p2Score > p1Score -> p2Deep
-                else -> palette.amberDeep
+            val heroGlow = when {
+                p1Score > p2Score -> p1Accent
+                p2Score > p1Score -> p2Accent
+                else -> palette.amber
             }
             val p1Acc = if (p1Score + p1Wrong > 0) (p1Score * 100) / (p1Score + p1Wrong) else 100
             val p2Acc = if (p2Score + p2Wrong > 0) (p2Score * 100) / (p2Score + p2Wrong) else 100
 
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 560.dp)
-                        .align(Alignment.Center)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(CircleShape)
-                            .background(palette.amberSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.EmojiEvents,
-                            contentDescription = "Winner trophy",
-                            tint = palette.amber,
-                            modifier = Modifier.size(52.dp)
-                        )
-                    }
-                    Text(
-                        text = winnerHeadline,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = winnerColor,
-                        textAlign = TextAlign.Center
+            UnifiedResultSummaryScaffold(
+                kicker = "SPLIT DUEL · ${format.label} · ${difficulty.label}",
+                headline = winnerHeadline,
+                heroGlow = heroGlow,
+                leadingBadge = {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = "Winner trophy",
+                        tint = palette.amber,
+                        modifier = Modifier.size(30.dp)
                     )
-                    Text(
-                        text = "${format.label} · ${difficulty.label} Mode",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    CleanCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(p1Resolved, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = p1Deep)
-                                Text(
-                                    "$p1Score",
-                                    style = MaterialTheme.typography.displaySmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text("$p1Acc% acc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(
-                                "VS",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(p2Resolved, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = p2Deep)
-                                Text(
-                                    "$p2Score",
-                                    style = MaterialTheme.typography.displaySmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text("$p2Acc% acc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-
+                },
+                heroCenterOverride = {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ChunkyButton(
-                            text = "Rematch",
-                            leadingIcon = Icons.Rounded.Refresh,
-                            onClick = {
-                                SoundEffectEngine.playTap()
-                                startMatch()
-                            },
-                            testTag = "split_rematch_btn",
-                            modifier = Modifier.weight(1f)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = p1Resolved.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = p1Accent
+                            )
+                            Text(
+                                text = "$p1Score",
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.heroInk
+                            )
+                        }
+                        Text(
+                            text = "VS",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = palette.heroMutedInk
                         )
-                        ChunkyButton(
-                            text = "Share",
-                            leadingIcon = Icons.Rounded.Share,
-                            containerColor = palette.sky,
-                            lipColor = palette.skyDeep,
-                            onClick = {
-                                SoundEffectEngine.playTap()
-                                ShareResultHelper.shareSplitDuelResult(
-                                    context = context,
-                                    winnerLabel = winnerHeadline,
-                                    p1Name = p1Resolved,
-                                    p1Score = p1Score,
-                                    p2Name = p2Resolved,
-                                    p2Score = p2Score,
-                                    difficultyLabel = difficulty.label
-                                )
-                            },
-                            testTag = "split_share_btn",
-                            modifier = Modifier.weight(0.7f)
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = p2Resolved.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = p2Accent
+                            )
+                            Text(
+                                text = "$p2Score",
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = palette.heroInk
+                            )
+                        }
                     }
-
-                    ChunkyButton(
-                        text = "Back to Games Hub",
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        lipColor = palette.border,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            onExit()
-                        },
-                        testTag = "split_back_hub_btn",
-                        modifier = Modifier.fillMaxWidth()
+                },
+                metrics = listOf(
+                    ResultMetric("${p1Resolved.take(8)} ACC", "$p1Acc%"),
+                    ResultMetric("MARGIN", "${kotlin.math.abs(p1Score - p2Score)}"),
+                    ResultMetric("${p2Resolved.take(8)} ACC", "$p2Acc%")
+                ),
+                primaryActionLabel = "Rematch",
+                primaryActionIcon = Icons.Rounded.Refresh,
+                primaryActionColor = palette.emerald,
+                primaryActionContentColor = palette.onAccent,
+                primaryActionTag = "split_rematch_btn",
+                onPrimaryAction = { startMatch() },
+                secondaryActionLabel = "Hub",
+                secondaryActionTag = "split_back_hub_btn",
+                onSecondaryAction = onExit,
+                onShare = {
+                    ShareResultHelper.shareSplitDuelResult(
+                        context = context,
+                        winnerLabel = winnerHeadline,
+                        p1Name = p1Resolved,
+                        p1Score = p1Score,
+                        p2Name = p2Resolved,
+                        p2Score = p2Score,
+                        difficultyLabel = difficulty.label
                     )
-                }
-
-                ConfettiBurstOverlay(triggerKey = p1Score + p2Score + 1)
-            }
+                },
+                shareTag = "split_share_btn",
+                showConfetti = true,
+                confettiKey = p1Score + p2Score + 1,
+                modifier = modifier
+            )
         }
     }
 }

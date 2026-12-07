@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -84,6 +86,8 @@ fun GamesHubScreen(
     onLaunchTargetMatrix: (Difficulty) -> Unit,
     onLaunchOperatorRush: (Difficulty) -> Unit,
     onLaunchSplitDuel: () -> Unit,
+    onOpenExamElimination: () -> Unit = {},
+    onOpenWorkingMemory: () -> Unit = {},
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -431,6 +435,48 @@ fun GamesHubScreen(
                                 color = palette.emeraldDeep
                             )
                         }
+                    }
+                }
+            }
+
+            // 3B. COMPETITIVE EXAM & WORKING MEMORY LAB BENTO
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionHeader(title = "Skill Labs")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ArcadeBentoTile(
+                            title = "Exam MCQ",
+                            subtitle = "Unit digit & approx",
+                            metaText = "60S BLITZ",
+                            icon = Icons.Rounded.Bolt,
+                            iconTint = palette.amberDeep,
+                            iconBg = palette.amberSoft,
+                            motifGlyph = "≈%",
+                            testTag = "game_card_exam_elimination",
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onOpenExamElimination()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ArcadeBentoTile(
+                            title = "Flash & Audio",
+                            subtitle = "Anzan & eyes-free",
+                            metaText = "MEMORY LAB",
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            iconTint = palette.skyDeep,
+                            iconBg = palette.skySoft,
+                            motifGlyph = "⚡",
+                            testTag = "game_card_working_memory",
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                onOpenWorkingMemory()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

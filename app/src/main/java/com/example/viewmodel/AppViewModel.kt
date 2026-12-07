@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.DailyMissionEntity
+import com.example.data.local.MemoryFactEntity
+import com.example.data.local.MistakeRecordEntity
 import com.example.data.local.ModeRecordSummary
 import com.example.data.local.OperationStatEntity
 import com.example.data.local.QuestProgressEntity
@@ -119,6 +121,18 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyMap()
+    )
+
+    val memoryFacts: StateFlow<Map<String, MemoryFactEntity>> = repository.memoryFacts.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyMap()
+    )
+
+    val mistakes: StateFlow<List<MistakeRecordEntity>> = repository.mistakes.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
     )
 
     private val _quickConfig = MutableStateFlow(QuickDrillConfig())
@@ -287,6 +301,49 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
     fun toggleAutoSubmit(enabled: Boolean) {
         viewModelScope.launch { repository.updateAutoSubmit(enabled) }
+    }
+
+    fun toggleNumpadCalculatorLayout(calculatorLayout: Boolean) {
+        viewModelScope.launch { repository.updateNumpadCalculatorLayout(calculatorLayout) }
+    }
+
+    fun recordMemoryFactAttempt(factKey: String, deckId: String, isCorrect: Boolean, responseMs: Long) {
+        viewModelScope.launch {
+            repository.recordMemoryFactAttempt(factKey, deckId, isCorrect, responseMs)
+        }
+    }
+
+    fun recordMistakeRedemptionAttempt(
+        expression: String,
+        isCorrect: Boolean,
+        onMastered: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val mastered = repository.recordMistakeRedemptionAttempt(expression, isCorrect)
+            if (mastered) {
+                SoundEffectEngine.playCoinSparkle()
+                onMastered()
+            }
+        }
+    }
+
+    fun deleteMistakeRecord(expression: String) {
+        viewModelScope.launch { repository.deleteMistakeRecord(expression) }
+    }
+
+    fun grantTrainingBonus(
+        coins: Int,
+        xp: Int,
+        solvedCount: Int = 0,
+        workoutStepBit: Int = 1,
+        toast: String? = null
+    ) {
+        viewModelScope.launch {
+            repository.grantTrainingBonus(coins, xp, solvedCount, workoutStepBit)
+            if (toast != null) {
+                _toastMessage.value = toast
+            }
+        }
     }
 
     fun toggleHaptics(enabled: Boolean) {

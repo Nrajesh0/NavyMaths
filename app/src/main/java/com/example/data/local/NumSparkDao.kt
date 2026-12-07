@@ -77,4 +77,25 @@ interface NumSparkDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOperationStat(stat: OperationStatEntity)
+
+    @Query("SELECT * FROM memory_fact_mastery")
+    fun observeMemoryFacts(): Flow<List<MemoryFactEntity>>
+
+    @Query("SELECT * FROM memory_fact_mastery WHERE factKey = :factKey")
+    suspend fun getMemoryFactOnce(factKey: String): MemoryFactEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMemoryFact(fact: MemoryFactEntity)
+
+    @Query("SELECT * FROM mistake_records ORDER BY mastered ASC, lastMissedMillis DESC")
+    fun observeMistakes(): Flow<List<MistakeRecordEntity>>
+
+    @Query("SELECT * FROM mistake_records WHERE expression = :expression")
+    suspend fun getMistakeOnce(expression: String): MistakeRecordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMistake(record: MistakeRecordEntity)
+
+    @Query("DELETE FROM mistake_records WHERE expression = :expression")
+    suspend fun deleteMistake(expression: String)
 }

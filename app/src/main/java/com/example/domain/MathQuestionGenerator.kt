@@ -3,6 +3,7 @@ package com.example.domain
 import com.example.data.model.Difficulty
 import com.example.data.model.MathQuestion
 import com.example.data.model.OperationType
+import com.example.data.model.QuestDrillFocus
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -139,7 +140,11 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         operationFilter: OperationType = OperationType.MIXED,
         tier: Int = 1,
         allowReview: Boolean = true,
-        excludedAnswers: Set<Int> = emptySet()
+        excludedAnswers: Set<Int> = emptySet(),
+        tableRange: IntRange? = null,
+        cubeRange: IntRange? = null,
+        squareRange: IntRange? = null,
+        drillFocus: QuestDrillFocus? = null
     ): MathQuestion {
         questionsServed++
 
@@ -174,7 +179,7 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
             } else {
                 operationFilter
             }
-            val (q, sig, anchor) = generateFor(difficulty, op, effectiveTier)
+            val (q, sig, anchor) = generateFor(difficulty, op, effectiveTier, tableRange, cubeRange, squareRange, drillFocus)
 
             var penalty = 0
             if (q.correctAnswer in excludedAnswers) penalty += 100_000
@@ -289,19 +294,23 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
     private fun generateFor(
         difficulty: Difficulty,
         op: OperationType,
-        tier: Int
+        tier: Int,
+        tableRange: IntRange? = null,
+        cubeRange: IntRange? = null,
+        squareRange: IntRange? = null,
+        drillFocus: QuestDrillFocus? = null
     ): GeneratedTriple {
         val id = nextId++
         return when (op) {
             OperationType.ADD -> generateAdd(id, difficulty, tier)
-            OperationType.SUB -> generateSub(id, difficulty, tier)
-            OperationType.MUL -> generateMul(id, difficulty, tier)
+            OperationType.SUB -> generateSub(id, difficulty, tier, drillFocus)
+            OperationType.MUL -> generateMul(id, difficulty, tier, tableRange)
             OperationType.DIV -> generateDiv(id, difficulty, tier)
-            OperationType.SQUARES -> generateSquare(id, difficulty, tier)
-            OperationType.PERCENT -> generatePercent(id, difficulty, tier)
-            OperationType.ROOTS_CUBES -> generateRootsOrCubes(id, difficulty, tier)
-            OperationType.MISSING -> generateMissingOperand(id, difficulty, tier)
-            OperationType.CHAINS -> generateChain(id, difficulty, tier)
+            OperationType.SQUARES -> generateSquare(id, difficulty, tier, squareRange, drillFocus)
+            OperationType.PERCENT -> generatePercent(id, difficulty, tier, drillFocus)
+            OperationType.ROOTS_CUBES -> generateRootsOrCubes(id, difficulty, tier, cubeRange, drillFocus)
+            OperationType.MISSING -> generateMissingOperand(id, difficulty, tier, drillFocus)
+            OperationType.CHAINS -> generateChain(id, difficulty, tier, drillFocus)
             OperationType.MIXED -> generateAdd(id, difficulty, tier)
         }
     }
@@ -360,7 +369,31 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         )
     }
 
-    private fun generateSub(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
+    private fun generateSub(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        if (drillFocus == QuestDrillFocus.NEAR_TEN_SUB) {
+            val tensPool = when (tier) {
+                1 -> 1..4
+                2 -> 1..6
+                else -> 2..7
+            }
+            val nextTen = tensPool.random(random) * 10
+            val pad = if (random.nextBoolean()) 1 else 2 // b ends in 9 or 8
+            val b = nextTen - pad
+            val gap = random.nextInt(12, 58 + tier * 8)
+            val a = b + gap
+            val ans = a - b
+            val hint = "Round up $b → $nextTen: $a − $nextTen = ${a - nextTen}, then + $pad = $ans"
+            return GeneratedTriple(
+                MathQuestion(id, "$a − $b", ans, OperationType.SUB, tier, "Subtraction", hint),
+                "SUB_${a}_$b",
+                a
+            )
+        }
         // 25% of the time generate a tight "count-up gap" subtraction (e.g. 92 − 85) to vary answer magnitudes!
         val useTightGap = random.nextFloat() < 0.24f
         val (a, b) = if (useTightGap) {
@@ -427,35 +460,47 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         )
     }
 
-    private fun generateMul(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
-        val (rawA, rawB) = when (difficulty) {
-            Difficulty.EASY -> when (tier) {
-                1 -> random.nextInt(3, 12) to random.nextInt(2, 10)
-                2 -> random.nextInt(4, 14) to random.nextInt(3, 11)
-                3 -> random.nextInt(5, 16) to random.nextInt(3, 12)
-                else -> random.nextInt(6, 18) to random.nextInt(4, 13)
-            }
-            Difficulty.MEDIUM -> when (tier) {
-                1 -> random.nextInt(5, 16) to random.nextInt(4, 13)
-                2 -> pickNonRound(7, 21) to random.nextInt(4, 13)
-                3 -> pickNonRound(12, 29) to random.nextInt(4, 11)
-                else -> pickNonRound(13, 38) to random.nextInt(5, 13)
-            }
-            Difficulty.HARD -> when (tier) {
-                1 -> pickNonRound(13, 38) to random.nextInt(5, 13)
-                2 -> pickNonRound(16, 54) to random.nextInt(6, 13)
-                3 -> pickNonRound(19, 79) to random.nextInt(6, 13)
-                else -> pickNonRound(13, 32) to pickNonRound(12, 27)
-            }
-            Difficulty.EXPERT -> when (tier) {
-                1 -> pickNonRound(14, 42) to pickNonRound(12, 26)
-                2 -> pickNonRound(18, 58) to pickNonRound(13, 34)
-                3 -> pickNonRound(23, 78) to pickNonRound(14, 40)
-                else -> pickNonRound(27, 96) to pickNonRound(16, 49)
+    private fun generateMul(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        tableRange: IntRange? = null
+    ): GeneratedTriple {
+        val (rawA, rawB) = if (tableRange != null && !tableRange.isEmpty()) {
+            val base = random.nextInt(tableRange.first, tableRange.last + 1)
+            val mult = random.nextInt(2, 10) // ×2..×9 pure table recall
+            base to mult
+        } else {
+            when (difficulty) {
+                Difficulty.EASY -> when (tier) {
+                    1 -> random.nextInt(3, 12) to random.nextInt(2, 10)
+                    2 -> random.nextInt(4, 14) to random.nextInt(3, 11)
+                    3 -> random.nextInt(5, 16) to random.nextInt(3, 12)
+                    else -> random.nextInt(6, 18) to random.nextInt(4, 13)
+                }
+                Difficulty.MEDIUM -> when (tier) {
+                    1 -> random.nextInt(5, 16) to random.nextInt(4, 13)
+                    2 -> pickNonRound(7, 21) to random.nextInt(4, 13)
+                    3 -> pickNonRound(12, 29) to random.nextInt(4, 11)
+                    else -> pickNonRound(13, 38) to random.nextInt(5, 13)
+                }
+                Difficulty.HARD -> when (tier) {
+                    1 -> pickNonRound(13, 38) to random.nextInt(5, 13)
+                    2 -> pickNonRound(16, 54) to random.nextInt(6, 13)
+                    3 -> pickNonRound(19, 79) to random.nextInt(6, 13)
+                    else -> pickNonRound(13, 32) to pickNonRound(12, 27)
+                }
+                Difficulty.EXPERT -> when (tier) {
+                    1 -> pickNonRound(14, 42) to pickNonRound(12, 26)
+                    2 -> pickNonRound(18, 58) to pickNonRound(13, 34)
+                    3 -> pickNonRound(23, 78) to pickNonRound(14, 40)
+                    else -> pickNonRound(27, 96) to pickNonRound(16, 49)
+                }
             }
         }
-        // Randomly swap display order (40% of the time) so it's not always big × small
-        val (a, b) = if (random.nextFloat() < 0.40f) rawB to rawA else rawA to rawB
+        // Randomly swap display order (25% for focused table drills so base usually leads cleanly, 40% otherwise)
+        val swapChance = if (tableRange != null) 0.25f else 0.40f
+        val (a, b) = if (random.nextFloat() < swapChance) rawB to rawA else rawA to rawB
         val ans = a * b
         val big = maxOf(a, b)
         val small = minOf(a, b)
@@ -530,31 +575,44 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Generates clean mental squaring problems with widened ranges per tier so
      * dedicated Squares sprints & quests stay fresh without early repeats.
      */
-    private fun generateSquare(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
-        val base = when (difficulty) {
-            Difficulty.EASY -> when (tier) {
-                1 -> random.nextInt(2, 16)   // 14 unique
-                2 -> random.nextInt(4, 21)   // 17 unique
-                3 -> random.nextInt(6, 25)   // 19 unique
-                else -> random.nextInt(8, 29) // 21 unique
+    private fun generateSquare(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        squareRange: IntRange? = null,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        val base = when {
+            drillFocus == QuestDrillFocus.SQUARES_ENDING_5 -> {
+                val fives = listOf(15, 25, 35, 45, 55, 65, 75, 85, 95)
+                fives[random.nextInt(fives.size)]
             }
-            Difficulty.MEDIUM -> when (tier) {
-                1 -> random.nextInt(6, 25)   // 19 unique
-                2 -> random.nextInt(9, 31)   // 22 unique
-                3 -> random.nextInt(11, 36)  // 25 unique
-                else -> random.nextInt(13, 41) // 28 unique
-            }
-            Difficulty.HARD -> when (tier) {
-                1 -> random.nextInt(12, 36)  // 24 unique
-                2 -> random.nextInt(15, 42)  // 27 unique
-                3 -> random.nextInt(18, 47)  // 29 unique
-                else -> random.nextInt(20, 51) // 31 unique
-            }
-            Difficulty.EXPERT -> when (tier) {
-                1 -> random.nextInt(16, 44)  // 28 unique
-                2 -> random.nextInt(19, 48)  // 29 unique
-                3 -> random.nextInt(21, 51)  // 30 unique
-                else -> random.nextInt(23, 51) // Up to 50² inclusive
+            squareRange != null -> random.nextInt(squareRange.first, squareRange.last + 1)
+            else -> when (difficulty) {
+                Difficulty.EASY -> when (tier) {
+                    1 -> random.nextInt(2, 16)   // 14 unique
+                    2 -> random.nextInt(4, 21)   // 17 unique
+                    3 -> random.nextInt(6, 25)   // 19 unique
+                    else -> random.nextInt(8, 29) // 21 unique
+                }
+                Difficulty.MEDIUM -> when (tier) {
+                    1 -> random.nextInt(6, 25)   // 19 unique
+                    2 -> random.nextInt(9, 31)   // 22 unique
+                    3 -> random.nextInt(11, 36)  // 25 unique
+                    else -> random.nextInt(13, 41) // 28 unique
+                }
+                Difficulty.HARD -> when (tier) {
+                    1 -> random.nextInt(12, 36)  // 24 unique
+                    2 -> random.nextInt(15, 42)  // 27 unique
+                    3 -> random.nextInt(18, 47)  // 29 unique
+                    else -> random.nextInt(20, 51) // 31 unique
+                }
+                Difficulty.EXPERT -> when (tier) {
+                    1 -> random.nextInt(16, 44)  // 28 unique
+                    2 -> random.nextInt(19, 48)  // 29 unique
+                    3 -> random.nextInt(21, 51)  // 30 unique
+                    else -> random.nextInt(23, 51) // Up to 50² inclusive
+                }
             }
         }
         val ans = base * base
@@ -600,29 +658,56 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Generates clean mental Percentage problems with mathematically guaranteed exact integer answers
      * across a rich variety of percentages and bases.
      */
-    private fun generatePercent(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
-        val (pctChoices, minMult, maxMult) = when (difficulty) {
-            Difficulty.EASY -> Triple(
-                if (tier <= 2) listOf(5, 10, 20, 25, 30, 40, 50)
-                else listOf(5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80),
-                2,
-                12 + tier * 3
+    private fun generatePercent(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        if (drillFocus == QuestDrillFocus.PERCENT_EIGHTHS) {
+            val eighths = listOf(1 to "12.5", 3 to "37.5", 5 to "62.5", 7 to "87.5")
+            val (num, pctLabel) = eighths[random.nextInt(eighths.size)]
+            val mult = random.nextInt(4, 24 + tier * 6)
+            val base = 8 * mult
+            val ans = num * mult
+            val hint = if (num == 1) {
+                "12.5% = 1/8 → $base ÷ 8 = $ans"
+            } else {
+                "$pctLabel% = $num/8 → ($base ÷ 8) × $num = $mult × $num = $ans"
+            }
+            return GeneratedTriple(
+                MathQuestion(id, "${pctLabel}% of $base", ans, OperationType.PERCENT, tier, "Percent", hint),
+                "PCT8_${num}_$base",
+                base
             )
-            Difficulty.MEDIUM -> Triple(
-                listOf(5, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80),
-                3,
-                14 + tier * 3
-            )
-            Difficulty.HARD -> Triple(
-                listOf(4, 5, 8, 12, 15, 16, 24, 25, 35, 45, 55, 65, 75, 80, 85, 90),
-                3,
-                16 + tier * 3
-            )
-            Difficulty.EXPERT -> Triple(
-                listOf(6, 8, 12, 14, 15, 16, 18, 22, 24, 28, 32, 35, 45, 55, 65, 75, 85, 95),
-                3,
-                18 + tier * 3
-            )
+        }
+        val (pctChoices, minMult, maxMult) = when (drillFocus) {
+            QuestDrillFocus.PERCENT_CORE -> Triple(listOf(10, 20, 25, 50), 2, 14 + tier * 4)
+            QuestDrillFocus.PERCENT_TEN_FIVE -> Triple(listOf(5, 15, 30, 35, 45), 2, 14 + tier * 3)
+            QuestDrillFocus.PERCENT_QUARTERS -> Triple(listOf(40, 60, 75, 80), 3, 14 + tier * 3)
+            else -> when (difficulty) {
+                Difficulty.EASY -> Triple(
+                    if (tier <= 2) listOf(5, 10, 20, 25, 30, 40, 50)
+                    else listOf(5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80),
+                    2,
+                    12 + tier * 3
+                )
+                Difficulty.MEDIUM -> Triple(
+                    listOf(5, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80),
+                    3,
+                    14 + tier * 3
+                )
+                Difficulty.HARD -> Triple(
+                    listOf(4, 5, 8, 12, 15, 16, 24, 25, 35, 45, 55, 65, 75, 80, 85, 90),
+                    3,
+                    16 + tier * 3
+                )
+                Difficulty.EXPERT -> Triple(
+                    listOf(6, 8, 12, 14, 15, 16, 18, 22, 24, 28, 32, 35, 45, 55, 65, 75, 85, 95),
+                    3,
+                    18 + tier * 3
+                )
+            }
         }
         val pct = pctChoices[random.nextInt(pctChoices.size)]
         val exactStep = 100 / gcd(pct, 100)
@@ -654,9 +739,26 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Generates Square Roots (√n²), Mental Cubes (n³), and Cube Roots (³√n³)
      * with wider pools so dedicated Roots & Cubes runs don't loop on 4–6 cubes.
      */
-    private fun generateRootsOrCubes(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
+    private fun generateRootsOrCubes(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        cubeRange: IntRange? = null,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        if (cubeRange != null) {
+            val base = random.nextInt(cubeRange.first, cubeRange.last + 1)
+            val ans = base * base * base
+            val hint = "${base}² = ${base * base}, then × $base = $ans"
+            return GeneratedTriple(
+                MathQuestion(id, "${base}³", ans, OperationType.ROOTS_CUBES, tier, "Cubes", hint),
+                "CUBE_$base",
+                base
+            )
+        }
         val roll = random.nextFloat()
         val mode = when {
+            drillFocus == QuestDrillFocus.CUBE_ROOT_ONLY -> 1
             roll < 0.28f -> 0 // Cube n³
             roll < 0.50f && (difficulty != Difficulty.EASY || tier >= 2) -> 1 // Cube root ³√n³
             else -> 2 // Square root √n²
@@ -666,8 +768,8 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
                 val base = when (difficulty) {
                     Difficulty.EASY -> random.nextInt(2, 8 + (tier / 2))     // 2..9
                     Difficulty.MEDIUM -> random.nextInt(3, 11 + (tier / 2))  // 3..12
-                    Difficulty.HARD -> random.nextInt(4, 14 + (tier / 2))    // 4..15
-                    Difficulty.EXPERT -> random.nextInt(5, 17 + (tier / 2)).coerceAtMost(19)
+                    Difficulty.HARD -> random.nextInt(4, 15 + (tier / 2))    // 4..16
+                    Difficulty.EXPERT -> random.nextInt(5, (18 + tier).coerceAtMost(21)) // 5..20
                 }
                 val ans = base * base * base
                 val hint = "${base}² = ${base * base}, then × $base = $ans"
@@ -678,14 +780,20 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
                 )
             }
             1 -> {
-                val root = when (difficulty) {
+                val root = if (drillFocus == QuestDrillFocus.CUBE_ROOT_ONLY) {
+                    random.nextInt(3, (14 + tier * 2).coerceAtMost(21)) // 3..20 for last-digit trick
+                } else when (difficulty) {
                     Difficulty.EASY -> random.nextInt(2, 9 + tier)           // 2..12
                     Difficulty.MEDIUM -> random.nextInt(3, 13 + tier)        // 3..16
                     Difficulty.HARD -> random.nextInt(5, 18 + tier)          // 5..21
                     Difficulty.EXPERT -> random.nextInt(7, 24 + tier * 2).coerceAtMost(32)
                 }
                 val cube = root * root * root
-                val hint = "Check cube anchor: $root × $root × $root = $cube"
+                val hint = if (root >= 10) {
+                    "Last digit ${cube % 10}→${root % 10}, left ${cube / 1000}→${root / 10} ⇒ $root"
+                } else {
+                    "Check cube anchor: $root × $root × $root = $cube"
+                }
                 GeneratedTriple(
                     MathQuestion(id, "³√$cube", root, OperationType.ROOTS_CUBES, tier, "Cube Root", hint),
                     "CBRT_$root",
@@ -719,8 +827,17 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Generates Missing-Operand mental algebra across all 4 arithmetic operations,
      * properly scaling with Speed Tier (1..4) and varying where '?' appears.
      */
-    private fun generateMissingOperand(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
-        val kind = random.nextInt(4) // 0=add, 1=sub, 2=mul, 3=div
+    private fun generateMissingOperand(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        val kind = when (drillFocus) {
+            QuestDrillFocus.MISSING_ADD_SUB -> random.nextInt(2)     // 0=add, 1=sub
+            QuestDrillFocus.MISSING_MUL_DIV -> 2 + random.nextInt(2) // 2=mul, 3=div
+            else -> random.nextInt(4) // 0=add, 1=sub, 2=mul, 3=div
+        }
         val tierScale = 1.0 + (tier - 1) * 0.25
         fun scaled(lo: Int, hi: Int): Int {
             val sLo = (lo * (1.0 + (tier - 1) * 0.18)).toInt().coerceAtLeast(lo)
@@ -820,8 +937,13 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Generates varied 2-Step Mental Chains scaling with Speed Tier (1..4) across 3 templates:
      * 1) a × b ± c   2) dividend ÷ divisor ± c   3) (a ± b) × c
      */
-    private fun generateChain(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
-        val template = random.nextInt(3)
+    private fun generateChain(
+        id: Int,
+        difficulty: Difficulty,
+        tier: Int,
+        drillFocus: QuestDrillFocus? = null
+    ): GeneratedTriple {
+        val template = if (drillFocus == QuestDrillFocus.CHAIN_BRACKETS) 2 else random.nextInt(3)
         val useSub = random.nextBoolean()
 
         return when (template) {

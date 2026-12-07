@@ -5,6 +5,7 @@ import com.example.data.model.ExamTrickTier
 import com.example.data.model.ExamTricksCatalog
 import com.example.data.model.GameCatalog
 import com.example.data.model.OperationType
+import com.example.data.model.QuestDrillFocus
 import com.example.domain.CustomDrillConfig
 import com.example.domain.CustomDrillGenerator
 import com.example.domain.MathQuestionGenerator
@@ -299,5 +300,179 @@ class MathQuestionGeneratorTest {
             }
         }
         assertTrue(com.example.data.local.NumSparkDatabase.ALL_MIGRATIONS.size >= 2)
+    }
+
+    @Test
+    fun `targeted tableRange generates strictly tables 9 to 20 recall questions`() {
+        val gen = MathQuestionGenerator(Random(2026))
+        val mulRegex = Regex("""^(\d+) × (\d+)$""")
+        val ranges = listOf(9..11, 12..13, 14..15, 16..17, 18..19, 16..20, 9..20)
+        for (range in ranges) {
+            repeat(80) {
+                val q = gen.nextQuestion(Difficulty.MEDIUM, OperationType.MUL, 1, tableRange = range)
+                val match = mulRegex.matchEntire(q.expression)
+                assertTrue("Unexpected table expression: ${q.expression}", match != null)
+                val a = match!!.groupValues[1].toInt()
+                val b = match.groupValues[2].toInt()
+                assertEquals(a * b, q.correctAnswer)
+                val matchesForward = a in range && b in 2..9
+                val matchesSwapped = b in range && a in 2..9
+                assertTrue(
+                    "Question '${q.expression}' must have one factor in $range and the other in 2..9",
+                    matchesForward || matchesSwapped
+                )
+            }
+        }
+
+        // Verify single-table stages cover 9 and 12..19 cleanly across early chapters (Ch 2..5)
+        // with zero back-to-back single-table stages (preventing burnout)
+        val nodes = GameCatalog.questNodes
+        val singleTableNodes = nodes.filter { it.tableRange != null && it.tableRange.first == it.tableRange.last }
+        val singleTableBases = singleTableNodes.map { it.tableRange!!.first }.toSet()
+        assertEquals(setOf(9, 12, 13, 14, 15, 16, 17, 18, 19), singleTableBases)
+        assertTrue("Single-table stages should finish by Ch 5", singleTableNodes.all { it.chapter in 2..5 })
+        for (i in 1 until singleTableNodes.size) {
+            assertTrue(
+                "Single-table stages ${singleTableNodes[i - 1].title} and ${singleTableNodes[i].title} must not be back-to-back",
+                singleTableNodes[i].stageNumber - singleTableNodes[i - 1].stageNumber >= 2
+            )
+        }
+        val allTableBases = nodes.mapNotNull { it.tableRange }.flatMap { it.toList() }.toSet()
+        assertEquals((9..20).toSet(), allTableBases)
+    }
+
+    @Test
+    fun `targeted squareRange generates strictly exact square ranges across 11² to 50²`() {
+        val gen = MathQuestionGenerator(Random(2026))
+        val sqRegex = Regex("""^(\d+)²$""")
+        val ranges = listOf(11..15, 16..20, 21..25, 26..30, 31..40, 41..50)
+        for (range in ranges) {
+            repeat(50) {
+                val q = gen.nextQuestion(Difficulty.EXPERT, OperationType.SQUARES, 1, squareRange = range)
+                val match = sqRegex.matchEntire(q.expression)
+                assertTrue("Expected square expression, got: ${q.expression}", match != null)
+                val base = match!!.groupValues[1].toInt()
+                assertTrue("Square base $base outside $range", base in range)
+                assertEquals(base * base, q.correctAnswer)
+            }
+        }
+        val sqNodes = GameCatalog.questNodes.filter { it.squareRange != null }
+        val coveredSquares = sqNodes.flatMap { it.squareRange!!.toList() }.toSet()
+        assertTrue("Expected full 11²..50² coverage via squareRange", (11..50).all { it in coveredSquares })
+    }
+
+    @Test
+    fun `targeted cubeRange generates strictly pure n³ cubes covering 1³ to 20³`() {
+        val gen = MathQuestionGenerator(Random(2026))
+        val cubeRegex = Regex("""^(\d+)³$""")
+        val ranges = listOf(1..6, 7..12, 1..12, 13..16, 17..20, 1..20)
+        for (range in ranges) {
+            repeat(60) {
+                val q = gen.nextQuestion(Difficulty.EXPERT, OperationType.ROOTS_CUBES, 1, cubeRange = range)
+                val match = cubeRegex.matchEntire(q.expression)
+                assertTrue("Expected pure cube expression, got: ${q.expression}", match != null)
+                val base = match!!.groupValues[1].toInt()
+                assertTrue("Cube base $base outside $range", base in range)
+                assertEquals(base * base * base, q.correctAnswer)
+            }
+        }
+
+        // Verify Chapters 8 & 14 cover every single cube 1³..20³ via dedicated cubeRange stages
+        val cubeNodes = GameCatalog.questNodes.filter { it.cubeRange != null }
+        assertTrue("Expected dedicated cubeRange stages", cubeNodes.size >= 6)
+        val coveredCubes = cubeNodes.flatMap { it.cubeRange!!.toList() }.toSet()
+        assertEquals((1..20).toSet(), coveredCubes)
+    }
+
+    @Test
+    fun `all 10 QuestDrillFocus generators match their exact advertised pattern and integer answer`() {
+        val gen = MathQuestionGenerator(Random(2026))
+
+        // 1. NEAR_TEN_SUB: subtrahend always ends in 8 or 9
+        val subRegex = Regex("""^(\d+) − (\d+)$""")
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.EASY, OperationType.SUB, 1, drillFocus = QuestDrillFocus.NEAR_TEN_SUB)
+            val m = subRegex.matchEntire(q.expression)!!
+            val a = m.groupValues[1].toInt()
+            val b = m.groupValues[2].toInt()
+            assertTrue("Expected b ending in 8 or 9, got ${q.expression}", b % 10 == 8 || b % 10 == 9)
+            assertEquals(a - b, q.correctAnswer)
+        }
+
+        // 2. PERCENT_CORE / PERCENT_TEN_FIVE / PERCENT_QUARTERS
+        val pctIntRegex = Regex("""^(\d+)% of (\d+)$""")
+        val pctFocuses = listOf(
+            QuestDrillFocus.PERCENT_CORE to setOf(10, 20, 25, 50),
+            QuestDrillFocus.PERCENT_TEN_FIVE to setOf(5, 15, 30, 35, 45),
+            QuestDrillFocus.PERCENT_QUARTERS to setOf(40, 60, 75, 80)
+        )
+        for ((focus, allowed) in pctFocuses) {
+            repeat(40) {
+                val q = gen.nextQuestion(Difficulty.EASY, OperationType.PERCENT, 1, drillFocus = focus)
+                val m = pctIntRegex.matchEntire(q.expression)!!
+                val pct = m.groupValues[1].toInt()
+                val base = m.groupValues[2].toInt()
+                assertTrue("Pct $pct not in $allowed for $focus", pct in allowed)
+                assertEquals(0, (pct * base) % 100)
+                assertEquals((pct * base) / 100, q.correctAnswer)
+            }
+        }
+
+        // 3. PERCENT_EIGHTHS: strictly 12.5%, 37.5%, 62.5%, 87.5% with exact integer answers
+        val pct8Regex = Regex("""^(12\.5|37\.5|62\.5|87\.5)% of (\d+)$""")
+        val seenEighths = mutableSetOf<String>()
+        repeat(50) {
+            val q = gen.nextQuestion(Difficulty.HARD, OperationType.PERCENT, 2, drillFocus = QuestDrillFocus.PERCENT_EIGHTHS)
+            val m = pct8Regex.matchEntire(q.expression)
+            assertTrue("Expected eighth percent, got: ${q.expression}", m != null)
+            val pctStr = m!!.groupValues[1]
+            val base = m.groupValues[2].toInt()
+            seenEighths.add(pctStr)
+            assertEquals("Base must be divisible by 8 for ${q.expression}", 0, base % 8)
+            val num = when (pctStr) {
+                "12.5" -> 1
+                "37.5" -> 3
+                "62.5" -> 5
+                else -> 7
+            }
+            assertEquals((base / 8) * num, q.correctAnswer)
+        }
+        assertEquals(setOf("12.5", "37.5", "62.5", "87.5"), seenEighths)
+
+        // 4. SQUARES_ENDING_5: strictly numbers ending in 5
+        val sqRegex = Regex("""^(\d+)²$""")
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.MEDIUM, OperationType.SQUARES, 1, drillFocus = QuestDrillFocus.SQUARES_ENDING_5)
+            val base = sqRegex.matchEntire(q.expression)!!.groupValues[1].toInt()
+            assertEquals("Expected square ending in 5, got ${q.expression}", 5, base % 10)
+            assertEquals(base * base, q.correctAnswer)
+        }
+
+        // 5. CUBE_ROOT_ONLY: strictly ³√
+        val cbrtRegex = Regex("""^³√(\d+)$""")
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.MEDIUM, OperationType.ROOTS_CUBES, 1, drillFocus = QuestDrillFocus.CUBE_ROOT_ONLY)
+            val cube = cbrtRegex.matchEntire(q.expression)?.groupValues?.get(1)?.toInt()
+            assertTrue("Expected pure ³√ expression, got ${q.expression}", cube != null)
+            assertEquals(cube!!, q.correctAnswer * q.correctAnswer * q.correctAnswer)
+        }
+
+        // 6. MISSING_ADD_SUB vs MISSING_MUL_DIV
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.EASY, OperationType.MISSING, 1, drillFocus = QuestDrillFocus.MISSING_ADD_SUB)
+            assertTrue("Expected + or − in ${q.expression}", q.expression.contains("+") || q.expression.contains("−"))
+            assertFalse("Unexpected ×/÷ in ${q.expression}", q.expression.contains("×") || q.expression.contains("÷"))
+        }
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.EASY, OperationType.MISSING, 1, drillFocus = QuestDrillFocus.MISSING_MUL_DIV)
+            assertTrue("Expected × or ÷ in ${q.expression}", q.expression.contains("×") || q.expression.contains("÷"))
+            assertFalse("Unexpected +/− in ${q.expression}", q.expression.contains("+") || q.expression.contains("−"))
+        }
+
+        // 7. CHAIN_BRACKETS: strictly (a ± b) × c
+        repeat(40) {
+            val q = gen.nextQuestion(Difficulty.EASY, OperationType.CHAINS, 1, drillFocus = QuestDrillFocus.CHAIN_BRACKETS)
+            assertTrue("Expected bracketed chain, got ${q.expression}", q.expression.startsWith("(") && q.expression.contains(") × "))
+        }
     }
 }

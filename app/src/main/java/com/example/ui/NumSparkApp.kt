@@ -51,6 +51,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -76,19 +77,26 @@ import androidx.navigation.navArgument
 import com.example.audio.SoundEffectEngine
 import com.example.data.model.Difficulty
 import com.example.data.model.ExamTricksCatalog
+import com.example.data.model.FactMasteryTier
 import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
+import com.example.data.model.MemoryCatalog
 import com.example.data.model.OperationType
 import com.example.data.repository.NumSparkRepository
 import com.example.ui.components.GuidedAppTourOverlay
+import com.example.ui.components.LocalCalculatorNumpadLayout
 import com.example.ui.components.UnlockCelebrationOverlay
 import com.example.ui.screens.BotArenaScreen
 import com.example.ui.screens.CustomDrillLabScreen
+import com.example.ui.screens.DailyWarmupScreen
 import com.example.ui.screens.ExamDojoScreen
+import com.example.ui.screens.ExamEliminationScreen
 import com.example.ui.screens.GamePlayScreen
 import com.example.ui.screens.GamesHubScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MathDropGameScreen
+import com.example.ui.screens.MemoryVaultScreen
+import com.example.ui.screens.MistakeNotebookScreen
 import com.example.ui.screens.OnboardingTourScreen
 import com.example.ui.screens.OperatorRushScreen
 import com.example.ui.screens.QuestMapScreen
@@ -98,6 +106,7 @@ import com.example.ui.screens.StatsScreen
 import com.example.ui.screens.TargetMatrixScreen
 import com.example.ui.screens.TrueFalseBlitzScreen
 import com.example.ui.screens.VaultProfileScreen
+import com.example.ui.screens.WorkingMemoryScreen
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NumSparkTheme
 import com.example.ui.theme.SurfaceThemePreset
@@ -114,6 +123,11 @@ private const val ROUTE_BOT_ARENA = "sub/bot_arena"
 private const val ROUTE_SETTINGS = "sub/settings"
 private const val ROUTE_EXAM_DOJO = "sub/exam_dojo"
 private const val ROUTE_CUSTOM_LAB = "sub/custom_lab"
+private const val ROUTE_MEMORY_VAULT = "sub/memory_vault"
+private const val ROUTE_MISTAKE_NOTEBOOK = "sub/mistake_notebook"
+private const val ROUTE_EXAM_ELIMINATION = "sub/exam_elimination"
+private const val ROUTE_WORKING_MEMORY = "sub/working_memory"
+private const val ROUTE_DAILY_WARMUP = "sub/daily_warmup"
 private const val ROUTE_SPLIT_DUEL = "arcade/split_duel"
 private const val ROUTE_GAME_DROP = "arcade/drop/{difficulty}"
 private const val ROUTE_GAME_TF = "arcade/tf/{difficulty}"
@@ -154,6 +168,8 @@ fun NumSparkApp(
     val weeklyMissions by appViewModel.weeklyMissions.collectAsStateWithLifecycle()
     val operationStats by appViewModel.operationStats.collectAsStateWithLifecycle()
     val heatmapActivity by appViewModel.heatmapActivity.collectAsStateWithLifecycle()
+    val memoryFacts by appViewModel.memoryFacts.collectAsStateWithLifecycle()
+    val mistakes by appViewModel.mistakes.collectAsStateWithLifecycle()
     val quickConfig by appViewModel.quickConfig.collectAsStateWithLifecycle()
     val toastMessage by appViewModel.toastMessage.collectAsStateWithLifecycle()
     val unlockEvent by appViewModel.unlockEvent.collectAsStateWithLifecycle()
@@ -199,6 +215,7 @@ fun NumSparkApp(
         accentColorId = profile.accentColorId,
         darkThemeFallback = profile.darkThemeEnabled
     ) {
+        CompositionLocalProvider(LocalCalculatorNumpadLayout provides profile.numpadCalculatorLayout) {
         val navController = rememberNavController()
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentRoute = navBackStackEntry?.destination?.route
@@ -356,6 +373,12 @@ fun NumSparkApp(
                             val completedLessons = remember(profile.completedLessonIds) {
                                 ExamTricksCatalog.parseCompletedIds(profile.completedLessonIds).size
                             }
+                            val masteredMemoryCount = remember(memoryFacts) {
+                                memoryFacts.values.count { MemoryCatalog.classifyMastery(it) == FactMasteryTier.INSTANT }
+                            }
+                            val activeMistakeCount = remember(mistakes) {
+                                mistakes.count { !it.mastered }
+                            }
                             HomeScreen(
                                 profile = profile,
                                 quickConfig = quickConfig,
@@ -408,9 +431,71 @@ fun NumSparkApp(
                                 onOpenExamDojo = { navController.navigate(ROUTE_EXAM_DOJO) },
                                 onOpenCustomLab = { navController.navigate(ROUTE_CUSTOM_LAB) },
                                 onOpenGamesTab = { navigateTab(ROUTE_GAMES) },
+                                onOpenMemoryVault = { navController.navigate(ROUTE_MEMORY_VAULT) },
+                                onOpenMistakeNotebook = { navController.navigate(ROUTE_MISTAKE_NOTEBOOK) },
+                                onStartDailyWarmup = { navController.navigate(ROUTE_DAILY_WARMUP) },
+                                masteredMemoryCount = masteredMemoryCount,
+                                activeMistakeCount = activeMistakeCount,
                                 onClaimDailyChest = appViewModel::claimDailyMilestoneChest,
                                 onHighFiveMascot = appViewModel::highFiveMascot,
                                 onClaimMission = appViewModel::claimMission
+                            )
+                        }
+
+                        composable(ROUTE_MEMORY_VAULT) {
+                            MemoryVaultScreen(
+                                profile = profile,
+                                memoryFacts = memoryFacts,
+                                onRecordFactAttempt = appViewModel::recordMemoryFactAttempt,
+                                onGrantBonus = appViewModel::grantTrainingBonus,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_MISTAKE_NOTEBOOK) {
+                            MistakeNotebookScreen(
+                                profile = profile,
+                                mistakes = mistakes,
+                                onRecordRedemption = appViewModel::recordMistakeRedemptionAttempt,
+                                onDeleteMistake = appViewModel::deleteMistakeRecord,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_EXAM_ELIMINATION) {
+                            ExamEliminationScreen(
+                                onGrantBonus = appViewModel::grantTrainingBonus,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_WORKING_MEMORY) {
+                            WorkingMemoryScreen(
+                                profile = profile,
+                                onGrantBonus = appViewModel::grantTrainingBonus,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_DAILY_WARMUP) {
+                            DailyWarmupScreen(
+                                profile = profile,
+                                memoryFacts = memoryFacts,
+                                mistakes = mistakes,
+                                onRecordMemoryFact = appViewModel::recordMemoryFactAttempt,
+                                onRecordMistakeRedemption = { expr, ok ->
+                                    appViewModel.recordMistakeRedemptionAttempt(expr, ok)
+                                },
+                                onCompleteWarmup = { coins, xp, solved ->
+                                    appViewModel.grantTrainingBonus(
+                                        coins = coins,
+                                        xp = xp,
+                                        solvedCount = solved,
+                                        workoutStepBit = 3,
+                                        toast = "3-Min Warm-Up Done! +$coins Coins"
+                                    )
+                                },
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
@@ -464,6 +549,8 @@ fun NumSparkApp(
                                 onLaunchTargetMatrix = { diff -> navController.navigate("arcade/matrix/${diff.name}") },
                                 onLaunchOperatorRush = { diff -> navController.navigate("arcade/operator/${diff.name}") },
                                 onLaunchSplitDuel = { navController.navigate(ROUTE_SPLIT_DUEL) },
+                                onOpenExamElimination = { navController.navigate(ROUTE_EXAM_ELIMINATION) },
+                                onOpenWorkingMemory = { navController.navigate(ROUTE_WORKING_MEMORY) },
                                 onOpenSettings = openSettings
                             )
                         }
@@ -626,6 +713,7 @@ fun NumSparkApp(
                                 onSelectSurfaceTheme = appViewModel::selectSurfaceTheme,
                                 onSelectAccentColor = appViewModel::selectAccentColor,
                                 onToggleAutoSubmit = appViewModel::toggleAutoSubmit,
+                                onToggleNumpadCalculatorLayout = appViewModel::toggleNumpadCalculatorLayout,
                                 onToggleSound = appViewModel::toggleSound,
                                 onUpdateSfxVolume = appViewModel::updateSfxVolume,
                                 onToggleMascotVoices = appViewModel::toggleMascotVoices,
@@ -713,6 +801,14 @@ fun NumSparkApp(
                                     ) {
                                         popUpTo(ROUTE_PLAY_PATTERN) { inclusive = true }
                                     }
+                                },
+                                personalBestQpm = if (mode == GameMode.SPEED_DRILL) {
+                                    modeRecords[GameMode.SPEED_DRILL.name]?.bestQpm ?: profile.bestQpm
+                                } else 0.0,
+                                onOpenMistakeNotebook = {
+                                    navController.navigate(ROUTE_MISTAKE_NOTEBOOK) {
+                                        popUpTo(ROUTE_PLAY_PATTERN) { inclusive = true }
+                                    }
                                 }
                             )
                         }
@@ -783,6 +879,7 @@ fun NumSparkApp(
                 hapticsEnabled = profile.hapticsEnabled,
                 onDismiss = appViewModel::dismissUnlockEvent
             )
+        }
         }
     }
 }

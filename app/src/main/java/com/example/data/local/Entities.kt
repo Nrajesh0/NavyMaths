@@ -51,7 +51,8 @@ data class UserProfileEntity(
     val reminderMinute: Int = 0,
     val dailyWorkoutEpochDay: Long = 0L,
     val dailyWorkoutStepsMask: Int = 0,
-    val completedLessonIds: String = ""
+    val completedLessonIds: String = "",
+    val numpadCalculatorLayout: Boolean = false
 )
 
 @Entity(tableName = "session_history")
@@ -119,6 +120,32 @@ data class OperationStatEntity(
     val totalAttempts: Int = 0,
     val correctAttempts: Int = 0,
     val totalResponseMs: Long = 0L
+)
+
+@Entity(tableName = "memory_fact_mastery")
+data class MemoryFactEntity(
+    @PrimaryKey val factKey: String,
+    val deckId: String,
+    val attempts: Int = 0,
+    val correct: Int = 0,
+    val streak: Int = 0,
+    val avgResponseMs: Long = 0L,
+    val bestResponseMs: Long = 0L,
+    val nextReviewAtMillis: Long = 0L,
+    val lastPracticedMillis: Long = 0L
+)
+
+@Entity(tableName = "mistake_records")
+data class MistakeRecordEntity(
+    @PrimaryKey val expression: String,
+    val correctAnswer: Int,
+    val lastWrongAnswer: String = "",
+    val hint: String = "",
+    val operation: String = "MIXED",
+    val missCount: Int = 1,
+    val redemptionStreak: Int = 0,
+    val mastered: Boolean = false,
+    val lastMissedMillis: Long = System.currentTimeMillis()
 )
 
 data class DailyActivityCount(

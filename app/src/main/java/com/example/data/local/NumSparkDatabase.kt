@@ -15,9 +15,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UnlockedRewardEntity::class,
         ClaimedChestEntity::class,
         DailyMissionEntity::class,
-        OperationStatEntity::class
+        OperationStatEntity::class,
+        MemoryFactEntity::class,
+        MistakeRecordEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class NumSparkDatabase : RoomDatabase() {
@@ -43,7 +45,45 @@ abstract class NumSparkDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9)
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN numpadCalculatorLayout INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `memory_fact_mastery` (
+                        `factKey` TEXT NOT NULL,
+                        `deckId` TEXT NOT NULL,
+                        `attempts` INTEGER NOT NULL,
+                        `correct` INTEGER NOT NULL,
+                        `streak` INTEGER NOT NULL,
+                        `avgResponseMs` INTEGER NOT NULL,
+                        `bestResponseMs` INTEGER NOT NULL,
+                        `nextReviewAtMillis` INTEGER NOT NULL,
+                        `lastPracticedMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`factKey`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `mistake_records` (
+                        `expression` TEXT NOT NULL,
+                        `correctAnswer` INTEGER NOT NULL,
+                        `lastWrongAnswer` TEXT NOT NULL,
+                        `hint` TEXT NOT NULL,
+                        `operation` TEXT NOT NULL,
+                        `missCount` INTEGER NOT NULL,
+                        `redemptionStreak` INTEGER NOT NULL,
+                        `mastered` INTEGER NOT NULL,
+                        `lastMissedMillis` INTEGER NOT NULL,
+                        PRIMARY KEY(`expression`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 
         fun getInstance(context: Context): NumSparkDatabase {
             return INSTANCE ?: synchronized(this) {
