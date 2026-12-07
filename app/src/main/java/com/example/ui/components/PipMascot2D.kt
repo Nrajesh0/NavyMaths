@@ -75,6 +75,8 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
             "mascot_bloop" -> MascotCoatColors(Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFFECFEFF), Color(0xFFA3E635))
             // Lumi: Pastel Sakura Pink Axolotl + Electric Magenta Gills + Cyan Bioluminescence
             "mascot_astro" -> MascotCoatColors(Color(0xFFFFA6C9), Color(0xFFEC4899), Color(0xFFFFF0F6), Color(0xFF22D3EE))
+            // Freya: Glacial Ice Aquamarine + Royal Sapphire Gown + Diamond Frost Sheen
+            "mascot_frost_queen" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0369A1), Color(0xFFE0F7FF), Color(0xFF5EEAD4))
             else -> MascotCoatColors(Color(0xFF2ED48F), Color(0xFF15A96C), Color(0xFFECFDF5), Color(0xFFFDA4AF))
         }
     }
@@ -115,6 +117,7 @@ fun MascotAvatar2D(
             "mascot_kibo" -> 2100
             "mascot_pebble" -> 1420
             "mascot_astro" -> 1500
+            "mascot_frost_queen" -> 1720
             else -> 1650
         }
     }
@@ -125,7 +128,8 @@ fun MascotAvatar2D(
         mood == PipMood.CHEER ||
         mascotId == "mascot_pebble" ||
         mascotId == "mascot_astro" ||
-        mascotId == "mascot_bloop"
+        mascotId == "mascot_bloop" ||
+        mascotId == "mascot_frost_queen"
 
     val breathState: State<Float>
     val fxPhaseState: State<Float>
@@ -222,11 +226,12 @@ fun MascotAvatar2D(
         }
     }
 
-    // 4 Unique Species-Matched Tap Tricks per Mascot (24 bespoke animations total!)
+    // Unique Species-Matched Tap Tricks per Mascot (4 standard, 8 flagship tricks for Limited Sovereign Freya!)
     // Guaranteed to restore normal open eyes when finished or cancelled.
     LaunchedEffect(trickNonce, mascotId) {
         if (trickNonce <= baselineTrickNonce) return@LaunchedEffect
-        val nextTrickIndex = Math.floorMod(trickNonce - 1, 4)
+        val trickCount = if (mascotId == "mascot_frost_queen") 8 else 4
+        val nextTrickIndex = Math.floorMod(trickNonce - 1, trickCount)
         activeTrickIndex = nextTrickIndex
         isTrickActive = true
         try {
@@ -243,8 +248,8 @@ fun MascotAvatar2D(
     }
 
     val effectiveHat = when {
-        activeMood == PipMood.VICTORY && hatId == "hat_none" -> "hat_crown"
-        activeMood == PipMood.FOCUSED && hatId == "hat_none" -> "hat_visor"
+        activeMood == PipMood.VICTORY && hatId == "hat_none" -> if (mascotId == "mascot_frost_queen") "hat_frost_tiara" else "hat_crown"
+        activeMood == PipMood.FOCUSED && hatId == "hat_none" -> if (mascotId == "mascot_frost_queen") "hat_none" else "hat_visor"
         else -> hatId
     }
 
@@ -271,6 +276,25 @@ fun MascotAvatar2D(
 
         // Dispatch by mascot art style & unique motion signature!
         when (mascotId) {
+            "mascot_frost_queen" -> {
+                drawFrostQueenMascot(
+                    coat = coat,
+                    mood = activeMood,
+                    effectiveHat = effectiveHat,
+                    isBlinking = isBlinking,
+                    breath = breath,
+                    fxPhase = fxPhase,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
+                    w = w,
+                    h = h
+                )
+            }
             "mascot_pebble" -> {
                 drawAeroArcSuitHero(
                     coat = coat,
@@ -1396,6 +1420,9 @@ private fun DrawScope.drawMascotFxBehind(
                 drawCircle(Color(0xFF6366F1), w * 0.042f, Offset(ox, oy))
             }
         }
+        "fx_frost_blizzard" -> {
+            drawFrostBlizzardFxBehind(cx, cy, w, h, phase)
+        }
     }
 }
 
@@ -1446,6 +1473,9 @@ private fun DrawScope.drawMascotFxFront(
         "fx_aurora" -> {
             drawStarSpark(Offset(w * 0.14f, h * 0.20f), w * 0.052f * s1, Color(0xFFEC4899))
             drawStarSpark(Offset(w * 0.86f, h * 0.22f), w * 0.052f * s2, Color(0xFF38BDF8))
+        }
+        "fx_frost_blizzard" -> {
+            drawFrostBlizzardFxFront(w, h, phase)
         }
     }
 
@@ -1677,6 +1707,9 @@ internal fun DrawScope.drawMascotHat(
             )
             drawCircle(Color(0xFF38BDF8), w * 0.030f, Offset(cx, baseY + h * 0.004f))
             drawCircle(Color(0xFFE0F2FE), w * 0.014f, Offset(cx, baseY + h * 0.004f))
+        }
+        "hat_frost_tiara" -> {
+            drawFrostQueenTiara(cx, headTop, bodyW, w, h)
         }
         "hat_bloop_tiara" -> {
             val px = (w / 18f)

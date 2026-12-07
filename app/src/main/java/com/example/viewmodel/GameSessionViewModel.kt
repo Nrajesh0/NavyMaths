@@ -109,6 +109,7 @@ class GameSessionViewModel(
         operation: OperationType,
         autoSubmit: Boolean,
         questNodeId: String? = null,
+        questAssistActive: Boolean = false,
         botId: String? = null
     ) {
         cancelJobs()
@@ -126,7 +127,7 @@ class GameSessionViewModel(
         }
 
         val questNode = if (mode == GameMode.QUEST && questNodeId != null) {
-            GameCatalog.getQuestById(questNodeId)
+            GameCatalog.getQuestById(questNodeId).withAdaptiveAssist(questAssistActive)
         } else null
 
         val botOpponent = if (mode == GameMode.BOT_DUEL && botId != null) {
@@ -326,10 +327,11 @@ class GameSessionViewModel(
             val speedBonus = if (isFirstTry && responseMs < 1900L) 6 else if (isFirstTry && responseMs < 3300L) 3 else 0
             val pointsGained = (((10 + speedBonus) * state.difficulty.scoreMultiplier) * multiplier).roundToInt()
             // Never regress an unlocked Speed Tier mid-sprint (avoids jarring tier drops & duplicate banners)
+            val maxAllowedTier = if (state.mode == GameMode.QUEST && state.questNode?.assistActive == true) 2 else 4
             val newTier = maxOf(
                 state.currentTier,
                 generator.computeDynamicTier(newCorrect, newCombo, state.totalDurationSeconds)
-            )
+            ).coerceAtMost(maxAllowedTier)
             val newTierProgress = generator.computeTierProgress(
                 correctCount = newCorrect,
                 currentCombo = newCombo,
@@ -765,6 +767,7 @@ class GameSessionViewModel(
                 peakTier = s.peakTier,
                 attempts = attemptRecords.toList(),
                 questNodeId = s.questNode?.id,
+                questAssistApplied = s.questNode?.assistActive == true,
                 botId = s.botOpponent?.id,
                 botScore = s.botScore,
                 missedQuestions = missedReviews.take(6)

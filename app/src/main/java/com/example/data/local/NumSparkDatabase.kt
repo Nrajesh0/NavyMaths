@@ -19,7 +19,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MemoryFactEntity::class,
         MistakeRecordEntity::class
     ],
-    version = 10,
+    version = 13,
     exportSchema = false
 )
 abstract class NumSparkDatabase : RoomDatabase() {
@@ -83,7 +83,32 @@ abstract class NumSparkDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE quest_progress ADD COLUMN consecutiveFailures INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN frostEventFirstSeenEpochDay INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN frostPromoPopupShownCount INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_7_8,
+            MIGRATION_8_9,
+            MIGRATION_9_10,
+            MIGRATION_10_11,
+            MIGRATION_11_12,
+            MIGRATION_12_13
+        )
 
         fun getInstance(context: Context): NumSparkDatabase {
             return INSTANCE ?: synchronized(this) {

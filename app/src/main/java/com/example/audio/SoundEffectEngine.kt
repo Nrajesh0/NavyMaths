@@ -55,7 +55,7 @@ enum class SoundPackPreset(
  */
 object SoundEffectEngine {
     private const val SAMPLE_RATE = 44100
-    private const val CACHE_DIR_NAME = "numspark_sfx_v6"
+    private const val CACHE_DIR_NAME = "numspark_sfx_v8"
     private const val MAX_FALLBACK_VOICES = 4
     private const val MAX_LOADED_PACKS = 2
 
@@ -103,7 +103,8 @@ object SoundEffectEngine {
         "mascot_kibo",
         "mascot_astro",
         "mascot_bloop",
-        "mascot_pebble"
+        "mascot_pebble",
+        "mascot_frost_queen"
     )
 
     private enum class SynthInstrument {
@@ -152,7 +153,7 @@ object SoundEffectEngine {
         initExecutor.execute {
             try {
                 // Clean up obsolete audio cache folders from older versions
-                for (oldName in listOf("numspark_sfx_v2", "numspark_sfx_v3", "numspark_sfx_v4", "numspark_sfx_v5")) {
+                for (oldName in listOf("numspark_sfx_v2", "numspark_sfx_v3", "numspark_sfx_v4", "numspark_sfx_v5", "numspark_sfx_v6")) {
                     try {
                         File(appContext.cacheDir, oldName).deleteRecursively()
                     } catch (_: Throwable) {
@@ -185,7 +186,8 @@ object SoundEffectEngine {
 
                 // 2. Preload expressive Mascot Voices & Unlock Fanfares
                 for (id in mascotIds) {
-                    for (variant in 0..2) {
+                    val maxVariant = if (id == "mascot_frost_queen") 3 else 2
+                    for (variant in 0..maxVariant) {
                         preloadClip(pool, dir, "voice_${id}_$variant") { synthMascotVoice(id, variant) }
                     }
                     preloadClip(pool, dir, "unlock_$id") { synthMascotUnlockFanfare(id) }
@@ -455,7 +457,8 @@ object SoundEffectEngine {
     fun playMascotJoy(variant: Int = 0, mascotId: String? = null) {
         if (!enabled || !mascotVoicesEnabled) return
         val resolvedId = if (mascotId != null && mascotId in mascotIds) mascotId else "mascot_pip"
-        val v = Math.floorMod(variant, 3)
+        val variantCount = if (resolvedId == "mascot_frost_queen") 4 else 3
+        val v = Math.floorMod(variant, variantCount)
         playClip(key = "voice_${resolvedId}_$v", priority = 5) { synthMascotVoice(resolvedId, v) }
     }
 
@@ -837,7 +840,225 @@ object SoundEffectEngine {
                 finalizePcm(buf)
             }
 
+            "mascot_frost_queen" -> {
+                // FREYA (Frost Sovereign): 4 bespoke Arctic Foley & Ice-Magic soundscapes combining
+                // sweeping northern wind gusts, physical-modeled ice-crystal crackles, powdery snowfall
+                // shimmer, and luminous celesta/icicle-harp chords!
+                val buf = DoubleArray((SAMPLE_RATE * 720) / 1000)
+                val frostVariant = Math.floorMod(variant, 4)
+                val events = mutableListOf<NoteEvent>()
+
+                when (frostVariant) {
+                    0 -> {
+                        // 1. Glacial Wind Whoosh + Crystalline Ice-Chime Arpeggio + Snow Dust Tail
+                        mixArcticWindSweepInto(
+                            buf = buf,
+                            startMs = 0,
+                            durationMs = 560,
+                            centerStartHz = 620.0,
+                            centerPeakHz = 2250.0,
+                            centerEndHz = 880.0,
+                            q = 3.2,
+                            gain = 0.44,
+                            seed = 101L
+                        )
+                        mixIceCrackleFreezeInto(buf, startMs = 45, count = 8, spreadMs = 260, baseFreqHz = 2300.0, gain = 0.34, seed = 202L)
+                        mixSnowFlurryDustInto(buf, startMs = 140, durationMs = 520, gain = 0.24, seed = 303L)
+                        val notes = doubleArrayOf(1046.50, 1318.51, 1567.98, 1975.53, 2093.00, 2637.02)
+                        events.add(NoteEvent(523.25, 0, 560, SynthInstrument.RHODES_CHORD, gain = 0.22, attackMs = 20.0))
+                        notes.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 35 + idx * 44, 240, SynthInstrument.CELESTA_BELL, gain = 0.46 + idx * 0.03, malletClick = 0.44))
+                        }
+                    }
+                    1 -> {
+                        // 2. Rapid Ice-Crystal Freeze Crackle + Shimmering Aurora Glass Bells
+                        mixIceCrackleFreezeInto(buf, startMs = 0, count = 15, spreadMs = 340, baseFreqHz = 1950.0, gain = 0.48, seed = 404L)
+                        mixArcticWindSweepInto(
+                            buf = buf,
+                            startMs = 90,
+                            durationMs = 480,
+                            centerStartHz = 950.0,
+                            centerPeakHz = 2500.0,
+                            centerEndHz = 1350.0,
+                            q = 4.0,
+                            gain = 0.30,
+                            seed = 505L
+                        )
+                        val notes = doubleArrayOf(1174.66, 1479.98, 1760.00, 2217.46, 2959.96)
+                        notes.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 60 + idx * 52, 260, SynthInstrument.CELESTA_BELL, gain = 0.44 + idx * 0.03, malletClick = 0.50))
+                            events.add(NoteEvent(hz * 0.5, 76 + idx * 52, 240, SynthInstrument.LIQUID_HARP, gain = 0.30))
+                        }
+                    }
+                    2 -> {
+                        // 3. Soft Drifting Snowfall Flurry + Delicate Icicle Harp Breeze
+                        mixSnowFlurryDustInto(buf, startMs = 0, durationMs = 660, gain = 0.36, seed = 606L)
+                        mixArcticWindSweepInto(
+                            buf = buf,
+                            startMs = 20,
+                            durationMs = 580,
+                            centerStartHz = 780.0,
+                            centerPeakHz = 1650.0,
+                            centerEndHz = 940.0,
+                            q = 2.6,
+                            gain = 0.32,
+                            seed = 707L
+                        )
+                        mixIceCrackleFreezeInto(buf, startMs = 120, count = 7, spreadMs = 360, baseFreqHz = 2850.0, gain = 0.28, seed = 808L)
+                        val notes = doubleArrayOf(987.77, 1318.51, 1479.98, 1975.53, 2349.32, 2637.02)
+                        notes.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 40 + idx * 58, 250, SynthInstrument.LIQUID_HARP, gain = 0.42))
+                            events.add(NoteEvent(hz, 56 + idx * 58, 210, SynthInstrument.CELESTA_BELL, gain = 0.32, malletClick = 0.32))
+                        }
+                    }
+                    else -> {
+                        // 4. Arctic Blizzard Gale Swell + Diamond Prism Shatter Burst
+                        mixArcticWindSweepInto(
+                            buf = buf,
+                            startMs = 0,
+                            durationMs = 680,
+                            centerStartHz = 480.0,
+                            centerPeakHz = 2700.0,
+                            centerEndHz = 1020.0,
+                            q = 3.6,
+                            gain = 0.52,
+                            seed = 909L
+                        )
+                        mixIceCrackleFreezeInto(buf, startMs = 150, count = 16, spreadMs = 300, baseFreqHz = 2500.0, gain = 0.50, seed = 1010L)
+                        mixSnowFlurryDustInto(buf, startMs = 180, durationMs = 500, gain = 0.30, seed = 1111L)
+                        val notes = doubleArrayOf(1318.51, 1567.98, 2093.00, 2637.02, 3135.96)
+                        events.add(NoteEvent(392.00, 120, 540, SynthInstrument.RHODES_CHORD, gain = 0.24, attackMs = 18.0))
+                        notes.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 145 + idx * 42, 280, SynthInstrument.CELESTA_BELL, gain = 0.48 + idx * 0.03, malletClick = 0.52))
+                        }
+                    }
+                }
+                mixEventsInto(buf, events)
+                applyStudioReverb(buf, wet = 0.40)
+                finalizePcm(buf)
+            }
+
             else -> synthMascotVoice("mascot_pip", v)
+        }
+    }
+
+    /**
+     * Synthesizes a sweeping Arctic / northern wind gust using deterministic noise through a
+     * time-varying 2-pole State-Variable Bandpass Filter (SVF) with a silky bell amplitude envelope.
+     */
+    private fun mixArcticWindSweepInto(
+        buf: DoubleArray,
+        startMs: Int,
+        durationMs: Int,
+        centerStartHz: Double,
+        centerPeakHz: Double,
+        centerEndHz: Double,
+        q: Double,
+        gain: Double,
+        seed: Long
+    ) {
+        val startIdx = ((startMs.toLong() * SAMPLE_RATE) / 1000L).toInt().coerceIn(0, buf.size)
+        val len = ((durationMs.toLong() * SAMPLE_RATE) / 1000L).toInt().coerceAtLeast(1)
+        val endIdx = (startIdx + len).coerceAtMost(buf.size)
+        var rng = seed xor 0x5DEECE66DL
+        var low = 0.0
+        var band = 0.0
+        val damp = (1.0 / q.coerceAtLeast(0.8)).coerceIn(0.08, 1.4)
+        for (i in startIdx until endIdx) {
+            val t = (i - startIdx).toDouble() / len.toDouble()
+            rng = (rng * 6364136223846793005L) + 1442695040888963407L
+            val white = ((rng ushr 33).toDouble() / 2147483648.0) - 1.0
+            val fc = if (t < 0.45) {
+                val u = t / 0.45
+                centerStartHz + (centerPeakHz - centerStartHz) * (u * u * (3.0 - 2.0 * u))
+            } else {
+                val u = (t - 0.45) / 0.55
+                centerPeakHz + (centerEndHz - centerPeakHz) * (u * u * (3.0 - 2.0 * u))
+            }.coerceIn(180.0, 9500.0)
+            val f = (2.0 * sin(PI * fc / SAMPLE_RATE)).coerceIn(0.005, 0.95)
+            val high = white - low - damp * band
+            band += f * high
+            low += f * band
+            val env = sin(PI * t).coerceAtLeast(0.0).pow(1.35)
+            // Add a faint whistling harmonic overtone when the gust peaks
+            val whistle = sin(2.0 * PI * fc * ((i - startIdx).toDouble() / SAMPLE_RATE)) * 0.10 * env
+            buf[i] += (band * 0.92 + whistle) * env * gain
+        }
+    }
+
+    /**
+     * Synthesizes delicate powdery falling snow & sparkling frost dust via high-frequency
+     * shimmer-filtered noise modulated by gentle fluttering micro-envelopes.
+     */
+    private fun mixSnowFlurryDustInto(
+        buf: DoubleArray,
+        startMs: Int,
+        durationMs: Int,
+        gain: Double,
+        seed: Long
+    ) {
+        val startIdx = ((startMs.toLong() * SAMPLE_RATE) / 1000L).toInt().coerceIn(0, buf.size)
+        val len = ((durationMs.toLong() * SAMPLE_RATE) / 1000L).toInt().coerceAtLeast(1)
+        val endIdx = (startIdx + len).coerceAtMost(buf.size)
+        var rng = seed xor 0x123456789ABCDEFL
+        var prev1 = 0.0
+        var prev2 = 0.0
+        for (i in startIdx until endIdx) {
+            val t = (i - startIdx).toDouble() / len.toDouble()
+            rng = (rng * 6364136223846793005L) + 1442695040888963407L
+            val white = ((rng ushr 33).toDouble() / 2147483648.0) - 1.0
+            // 2nd-order crisp high-pass air sparkle (leaves icy powdery hiss cleanly above ~4kHz)
+            val hp = white - 1.35 * prev1 + 0.45 * prev2
+            prev2 = prev1
+            prev1 = white
+            val timeSec = (i - startIdx).toDouble() / SAMPLE_RATE
+            val flutter = 0.62 + 0.38 * sin(2.0 * PI * 17.5 * timeSec) * cos(2.0 * PI * 9.2 * timeSec)
+            val env = sin(PI * t).coerceAtLeast(0.0).pow(1.1)
+            buf[i] += hp * 0.28 * flutter * env * gain
+        }
+    }
+
+    /**
+     * Synthesizes physical-modeled freezing ice crackles & clinking crystal shards using
+     * staggered inharmonic glass/ice modal partials (1.0, 2.756, 4.07) with razor-fast decay.
+     */
+    private fun mixIceCrackleFreezeInto(
+        buf: DoubleArray,
+        startMs: Int,
+        count: Int,
+        spreadMs: Int,
+        baseFreqHz: Double,
+        gain: Double,
+        seed: Long
+    ) {
+        var rng = seed xor 0x7F4A7C159E3779B9L
+        for (k in 0 until count) {
+            rng = (rng * 6364136223846793005L) + 1442695040888963407L
+            val r0 = ((rng ushr 33).toDouble() / 4294967296.0)
+            rng = (rng * 6364136223846793005L) + 1442695040888963407L
+            val r1 = ((rng ushr 33).toDouble() / 4294967296.0)
+
+            val snapStartMs = startMs + (k * spreadMs / count.coerceAtLeast(1)) + (r0 * 18.0).toInt()
+            val startIdx = ((snapStartMs.toLong() * SAMPLE_RATE) / 1000L).toInt().coerceIn(0, buf.size)
+            val snapDurSamples = ((26 + (r1 * 44).toInt()) * SAMPLE_RATE) / 1000
+            val endIdx = (startIdx + snapDurSamples).coerceAtMost(buf.size)
+            val freq = (baseFreqHz * (0.78 + r0 * 0.62 + k * 0.03)).coerceIn(1200.0, 6200.0)
+            val f2 = (freq * 2.756).coerceAtMost(14500.0)
+            val f3 = (freq * 4.07).coerceAtMost(17000.0)
+            val snapGain = gain * (0.55 + r1 * 0.45)
+
+            for (i in startIdx until endIdx) {
+                val dt = (i - startIdx).toDouble() / SAMPLE_RATE
+                val decayFast = exp(-dt * 95.0)
+                val decayRing = exp(-dt * 42.0)
+                val click = if (i - startIdx < 48) {
+                    (1.0 - (i - startIdx) / 48.0) * sin(2.0 * PI * f3 * dt) * 0.55
+                } else 0.0
+                val crystal = sin(2.0 * PI * freq * dt) * decayRing * 0.65 +
+                    sin(2.0 * PI * f2 * dt) * decayFast * 0.35 +
+                    click
+                buf[i] += crystal * snapGain * 0.36
+            }
         }
     }
 
@@ -851,6 +1072,23 @@ object SoundEffectEngine {
             "mascot_bloop" -> synthLegacyMascotBacking(SoundPackPreset.ARCADE)
             "mascot_pebble" -> synthLegacyMascotBacking(SoundPackPreset.CYBER)
             "mascot_kibo" -> synthLegacyMascotBacking(SoundPackPreset.WOOD)
+            "mascot_frost_queen" -> {
+                val buf = DoubleArray((SAMPLE_RATE * 960) / 1000)
+                mixArcticWindSweepInto(buf, startMs = 0, durationMs = 740, centerStartHz = 540.0, centerPeakHz = 2600.0, centerEndHz = 1100.0, q = 3.2, gain = 0.44, seed = 2026L)
+                mixIceCrackleFreezeInto(buf, startMs = 60, count = 14, spreadMs = 420, baseFreqHz = 2100.0, gain = 0.42, seed = 2027L)
+                mixSnowFlurryDustInto(buf, startMs = 200, durationMs = 700, gain = 0.28, seed = 2028L)
+                val frostNotes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51, 1567.98, 2093.00)
+                val events = frostNotes.mapIndexed { i, hz ->
+                    NoteEvent(hz, i * 62, 340, SynthInstrument.CELESTA_BELL, gain = 0.68, malletClick = 0.45)
+                } + listOf(
+                    NoteEvent(261.63, 0, 820, SynthInstrument.RHODES_CHORD, gain = 0.34, attackMs = 14.0),
+                    NoteEvent(392.00, 120, 720, SynthInstrument.RHODES_CHORD, gain = 0.32, attackMs = 14.0),
+                    NoteEvent(523.25, 260, 620, SynthInstrument.LIQUID_HARP, gain = 0.38)
+                )
+                mixEventsInto(buf, events)
+                applyStudioReverb(buf, wet = 0.42)
+                finalizePcm(buf)
+            }
             else -> synthLegacyMascotBacking(SoundPackPreset.CRYSTAL)
         }
         val offsetSamples = (SAMPLE_RATE * 260) / 1000

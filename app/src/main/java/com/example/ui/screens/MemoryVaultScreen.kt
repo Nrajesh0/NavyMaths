@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -68,14 +69,19 @@ import com.example.data.model.FactMasteryTier
 import com.example.data.model.MemoryCatalog
 import com.example.data.model.MemoryDeckType
 import com.example.data.model.MemoryFactItem
+import com.example.data.model.TableTierGroup
 import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
+import com.example.ui.components.CompactTablePickerCard
+import com.example.ui.components.CustomTableDrillRequest
+import com.example.ui.components.CustomTablePracticeSheet
 import com.example.ui.components.ObsidianHeroCard
 import com.example.ui.components.QuickReferenceModalSheet
 import com.example.ui.components.ResultMetric
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.TableGlanceStudyCard
 import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -96,6 +102,10 @@ fun MemoryVaultScreen(
 ) {
     val palette = LocalNumSparkPalette.current
     var selectedDeck by remember { mutableStateOf(MemoryDeckType.SQUARES) }
+    var selectedTableTier by remember { mutableStateOf(TableTierGroup.EXAM) }
+    var selectedTableBase by remember { mutableIntStateOf(12) }
+    var showCustomTablesSheet by remember { mutableStateOf(false) }
+    var activeTableDrillRequest by remember { mutableStateOf<CustomTableDrillRequest?>(null) }
     var mode by remember { mutableStateOf(VaultMode.BROWSE) }
     var inspectedFact by remember { mutableStateOf<MemoryFactItem?>(null) }
     var showRefSheet by remember { mutableStateOf(false) }
@@ -118,8 +128,7 @@ fun MemoryVaultScreen(
         }
     }
 
-    fun startDrill(deck: MemoryDeckType) {
-        val nextQueue = MemoryCatalog.buildDrillQueue(deck, memoryFacts, count = 12)
+    fun launchQueue(nextQueue: List<MemoryFactItem>) {
         if (nextQueue.isEmpty()) return
         queue = nextQueue
         drillIdx = 0
@@ -131,6 +140,23 @@ fun MemoryVaultScreen(
         questionShownAt = System.currentTimeMillis()
         mode = VaultMode.DRILL
         SoundEffectEngine.playSprintStart()
+    }
+
+    fun startDrill(deck: MemoryDeckType) {
+        activeTableDrillRequest = null
+        launchQueue(MemoryCatalog.buildDrillQueue(deck, memoryFacts, count = 12))
+    }
+
+    fun startCustomTableDrill(request: CustomTableDrillRequest) {
+        activeTableDrillRequest = request
+        val nextQueue = MemoryCatalog.buildCustomTablesDrillQueue(
+            selectedBases = request.bases,
+            progressMap = memoryFacts,
+            count = request.questionCount,
+            ordered = request.ordered,
+            includeTrivialEnds = request.includeTrivialEnds
+        )
+        launchQueue(nextQueue)
     }
 
     fun handleDrillAnswer(item: MemoryFactItem, isCorrect: Boolean) {
@@ -168,11 +194,25 @@ fun MemoryVaultScreen(
         QuickReferenceModalSheet(onDismiss = { showRefSheet = false })
     }
 
+    if (showCustomTablesSheet) {
+        CustomTablePracticeSheet(
+            initialBase = selectedTableBase,
+            memoryFacts = memoryFacts,
+            onStartCustomDrill = { req ->
+                showCustomTablesSheet = false
+                startCustomTableDrill(req)
+            },
+            onDismiss = { showCustomTablesSheet = false }
+        )
+    }
+
     if (mode == VaultMode.SUMMARY) {
         val avgSec = if (drillCorrect > 0) (drillTotalMs.toDouble() / drillCorrect) / 1000.0 else 0.0
         val acc = if (queue.isNotEmpty()) ((drillCorrect * 100) / queue.size) else 0
+        val tableReq = activeTableDrillRequest
+        val summaryTitle = tableReq?.title?.uppercase() ?: selectedDeck.label.uppercase()
         UnifiedResultSummaryScaffold(
-            kicker = "MEMORY VAULT · ${selectedDeck?.label ?: "ALL DECKS"}",
+            kicker = "MEMORY VAULT · $summaryTitle",
             headline = if (acc >= 85) "Recall Locked In" else "Drill Complete",
             heroGlow = if (drillCorrect > 0) palette.emerald else palette.coral,
             heroValue = "$drillCorrect/${queue.size}",
@@ -190,12 +230,15 @@ fun MemoryVaultScreen(
                 ResultMetric("INSTANT", "$drillInstantCount"),
                 ResultMetric("PACE", String.format(Locale.US, "%.1fs", avgSec))
             ),
-            primaryActionLabel = "Drill 12 More",
+            primaryActionLabel = if (tableReq != null) "Practice Again" else "Drill 12 More",
             primaryActionIcon = Icons.Rounded.Refresh,
             primaryActionColor = palette.emerald,
             primaryActionContentColor = palette.onAccent,
-            onPrimaryAction = { startDrill(selectedDeck) },
-            secondaryActionLabel = "Grid",
+            onPrimaryAction = {
+                if (tableReq != null) startCustomTableDrill(tableReq)
+                else startDrill(selectedDeck)
+            },
+            secondaryActionLabel = if (selectedDeck == MemoryDeckType.TABLES) "Tables" else "Grid",
             onSecondaryAction = { mode = VaultMode.BROWSE },
             showConfetti = acc >= 75,
             confettiKey = drillCorrect + drillInstantCount + 1,
@@ -207,7 +250,11 @@ fun MemoryVaultScreen(
     AtmosphericScreenCanvas(modifier = modifier, auraColor = palette.emerald) {
         when (mode) {
             VaultMode.BROWSE -> {
-                val deckFacts = remember(selectedDeck) { MemoryCatalog.factsForDeck(selectedDeck) }
+                val isTablesDeck = selectedDeck == MemoryDeckType.TABLES
+                val deckFacts = remember(selectedDeck, selectedTableBase) {
+                    if (isTablesDeck) MemoryCatalog.factsForTable(selectedTableBase, includeTrivial = false)
+                    else MemoryCatalog.factsForDeck(selectedDeck)
+                }
                 val instantCount = remember(deckFacts, memoryFacts) {
                     deckFacts.count { MemoryCatalog.classifyMastery(memoryFacts[it.key]) == FactMasteryTier.INSTANT }
                 }
@@ -224,9 +271,10 @@ fun MemoryVaultScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 580.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
                         .testTag("memory_vault_screen"),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // Top Bar
@@ -279,6 +327,7 @@ fun MemoryVaultScreen(
                                 },
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, palette.border),
                                 shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                                 modifier = Modifier.testTag("open_ref_sheet_btn")
                             ) {
@@ -318,6 +367,8 @@ fun MemoryVaultScreen(
                                     },
                                     shape = RoundedCornerShape(50),
                                     color = if (isSel) palette.heroSurface else MaterialTheme.colorScheme.surface,
+                                    border = if (isSel) null else BorderStroke(1.dp, palette.border),
+                                    shadowElevation = if (palette.isDark || isSel) 0.dp else 1.dp,
                                     modifier = Modifier.testTag("memory_deck_${deck.id.lowercase()}")
                                 ) {
                                     Row(
@@ -359,7 +410,7 @@ fun MemoryVaultScreen(
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = selectedDeck.label.uppercase(),
+                                        text = if (isTablesDeck) "TABLE OF $selectedTableBase" else selectedDeck.label.uppercase(),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             letterSpacing = 0.8.sp
@@ -385,7 +436,11 @@ fun MemoryVaultScreen(
                                         )
                                     }
                                     Text(
-                                        text = "$instantCount/${deckFacts.size} instant (<1.75s) · $dueCount due now",
+                                        text = if (isTablesDeck) {
+                                            "$instantCount/${deckFacts.size} core (×2–9) instant · $dueCount due"
+                                        } else {
+                                            "$instantCount/${deckFacts.size} instant (<1.75s) · $dueCount due now"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = palette.heroMutedInk
                                     )
@@ -396,7 +451,7 @@ fun MemoryVaultScreen(
                                     border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
                                 ) {
                                     Text(
-                                        text = selectedDeck.shortLabel,
+                                        text = if (isTablesDeck) "${selectedTableBase}×" else selectedDeck.shortLabel,
                                         style = MaterialTheme.typography.titleLarge.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
@@ -422,153 +477,269 @@ fun MemoryVaultScreen(
                             )
                             Spacer(Modifier.height(16.dp))
 
-                            ChunkyButton(
-                                text = "Start Spaced Drill (12 Facts)",
-                                leadingIcon = Icons.Rounded.PlayArrow,
-                                containerColor = palette.heroAccent,
-                                contentColor = palette.onHeroAccent,
-                                onClick = { startDrill(selectedDeck) },
-                                testTag = "start_memory_drill_btn",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    // Inspected Fact Flashcard Pill (when user taps any heatmap tile)
-                    val preview = inspectedFact
-                    if (preview != null) {
-                        item {
-                            val rec = memoryFacts[preview.key]
-                            CleanCard(
-                                containerColor = palette.emeraldSoft,
-                                contentPadding = PaddingValues(16.dp)
-                            ) {
+                            if (isTablesDeck) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${preview.gridLabel} = ${preview.answerDisplay}",
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = palette.emeraldDeep
-                                        )
-                                        if (preview.memoryCue.isNotBlank()) {
-                                            Spacer(Modifier.height(2.dp))
+                                    ChunkyButton(
+                                        text = "Practice ${selectedTableBase}×",
+                                        leadingIcon = Icons.Rounded.PlayArrow,
+                                        containerColor = palette.heroAccent,
+                                        contentColor = palette.onHeroAccent,
+                                        onClick = {
+                                            startCustomTableDrill(
+                                                CustomTableDrillRequest(
+                                                    bases = setOf(selectedTableBase),
+                                                    ordered = false,
+                                                    includeTrivialEnds = false,
+                                                    questionCount = 8,
+                                                    title = "Table of $selectedTableBase"
+                                                )
+                                            )
+                                        },
+                                        testTag = "start_memory_drill_btn",
+                                        modifier = Modifier.weight(1.25f)
+                                    )
+                                    Surface(
+                                        onClick = {
+                                            SoundEffectEngine.playTap()
+                                            showCustomTablesSheet = true
+                                        },
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = palette.heroSurfaceElevated,
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                                        modifier = Modifier
+                                            .weight(0.95f)
+                                            .height(50.dp)
+                                            .testTag("hero_custom_tables_btn")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Tune,
+                                                contentDescription = "Custom practice",
+                                                tint = palette.heroAccent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
                                             Text(
-                                                text = preview.memoryCue,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                text = "Custom",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                                color = palette.heroInk
                                             )
                                         }
                                     }
-                                    if (rec != null && rec.attempts > 0) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = MaterialTheme.colorScheme.surface
-                                        ) {
+                                }
+                            } else {
+                                ChunkyButton(
+                                    text = "Start Spaced Drill (12 Facts)",
+                                    leadingIcon = Icons.Rounded.PlayArrow,
+                                    containerColor = palette.heroAccent,
+                                    contentColor = palette.onHeroAccent,
+                                    onClick = { startDrill(selectedDeck) },
+                                    testTag = "start_memory_drill_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
+                    if (isTablesDeck) {
+                        // Compact Organized Table Picker (Core 2-11, Exam 12-19, Pro 20-25)
+                        item(key = "tables_compact_picker") {
+                            CompactTablePickerCard(
+                                selectedTier = selectedTableTier,
+                                selectedBase = selectedTableBase,
+                                memoryFacts = memoryFacts,
+                                onSelectTier = { tier ->
+                                    selectedTableTier = tier
+                                    if (selectedTableBase !in tier.bases) {
+                                        selectedTableBase = tier.bases.first()
+                                    }
+                                },
+                                onSelectBase = { base -> selectedTableBase = base }
+                            )
+                        }
+
+                        // Compact 2-Column Glance & Memorize Study Sheet + Custom Practice Actions
+                        item(key = "tables_glance_study_card") {
+                            TableGlanceStudyCard(
+                                tableBase = selectedTableBase,
+                                memoryFacts = memoryFacts,
+                                onStartOrderedDrill = {
+                                    startCustomTableDrill(
+                                        CustomTableDrillRequest(
+                                            bases = setOf(selectedTableBase),
+                                            ordered = true,
+                                            includeTrivialEnds = true,
+                                            questionCount = 10,
+                                            title = "Table of $selectedTableBase (In Order)"
+                                        )
+                                    )
+                                },
+                                onStartShuffleDrill = {
+                                    startCustomTableDrill(
+                                        CustomTableDrillRequest(
+                                            bases = setOf(selectedTableBase),
+                                            ordered = false,
+                                            includeTrivialEnds = false,
+                                            questionCount = 8,
+                                            title = "Table of $selectedTableBase"
+                                        )
+                                    )
+                                },
+                                onOpenCustomPractice = { showCustomTablesSheet = true }
+                            )
+                        }
+                    } else {
+                        // Inspected Fact Flashcard Pill (when user taps any heatmap tile)
+                        val preview = inspectedFact
+                        if (preview != null) {
+                            item {
+                                val rec = memoryFacts[preview.key]
+                                CleanCard(
+                                    containerColor = palette.emeraldSoft,
+                                    contentPadding = PaddingValues(16.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = String.format(Locale.US, "%.1fs avg", rec.avgResponseMs / 1000.0),
-                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                text = "${preview.gridLabel} = ${preview.answerDisplay}",
+                                                style = MaterialTheme.typography.titleLarge.copy(
                                                     fontFamily = JetBrainsMonoFontFamily,
                                                     fontWeight = FontWeight.Bold
                                                 ),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                color = palette.emeraldDeep
                                             )
+                                            if (preview.memoryCue.isNotBlank()) {
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    text = preview.memoryCue,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (rec != null && rec.attempts > 0) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = MaterialTheme.colorScheme.surface
+                                            ) {
+                                                Text(
+                                                    text = String.format(Locale.US, "%.1fs avg", rec.avgResponseMs / 1000.0),
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // Heatmap Legend + Grid
-                    item {
-                        SectionHeader(
-                            title = "Speed Mastery Grid",
-                            trailing = {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    LegendDot("Fast", palette.success)
-                                    LegendDot("Slow", palette.amber)
-                                    LegendDot("Miss", palette.coral)
-                                }
-                            }
-                        )
-                    }
-
-                    val cols = if (selectedDeck == MemoryDeckType.TABLES || selectedDeck == MemoryDeckType.FRACTIONS) 4 else 5
-                    val rows = deckFacts.chunked(cols)
-                    items(rows) { rowItems ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowItems.forEach { fact ->
-                                val tier = MemoryCatalog.classifyMastery(memoryFacts[fact.key])
-                                val isInspected = inspectedFact?.key == fact.key
-                                val tileBg = when (tier) {
-                                    FactMasteryTier.INSTANT -> palette.successSoft
-                                    FactMasteryTier.HESITANT -> palette.amberSoft
-                                    FactMasteryTier.NEEDS_WORK -> palette.coralSoft
-                                    FactMasteryTier.UNSEEN -> MaterialTheme.colorScheme.surface
-                                }
-                                val tileInk = when (tier) {
-                                    FactMasteryTier.INSTANT -> palette.successDeep
-                                    FactMasteryTier.HESITANT -> palette.amberDeep
-                                    FactMasteryTier.NEEDS_WORK -> palette.coralDeep
-                                    FactMasteryTier.UNSEEN -> MaterialTheme.colorScheme.onSurface
-                                }
-                                Surface(
-                                    onClick = {
-                                        SoundEffectEngine.playTap()
-                                        inspectedFact = if (isInspected) null else fact
-                                    },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = tileBg,
-                                    border = if (isInspected) BorderStroke(1.5.dp, palette.emerald) else null,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(54.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        verticalArrangement = Arrangement.Center,
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                        // Heatmap Legend + Grid
+                        item {
+                            SectionHeader(
+                                title = "Speed Mastery Grid",
+                                trailing = {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = fact.gridLabel,
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp
-                                            ),
-                                            color = tileInk,
-                                            maxLines = 1
-                                        )
-                                        if (tier != FactMasteryTier.UNSEEN) {
+                                        LegendDot("Fast", palette.success)
+                                        LegendDot("Slow", palette.amber)
+                                        LegendDot("Miss", palette.coral)
+                                    }
+                                }
+                            )
+                        }
+
+                        val cols = if (selectedDeck == MemoryDeckType.FRACTIONS) 4 else 5
+                        val rows = deckFacts.chunked(cols)
+                        items(rows) { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { fact ->
+                                    val tier = MemoryCatalog.classifyMastery(memoryFacts[fact.key])
+                                    val isInspected = inspectedFact?.key == fact.key
+                                    val tileBg = when (tier) {
+                                        FactMasteryTier.INSTANT -> palette.successSoft
+                                        FactMasteryTier.HESITANT -> palette.amberSoft
+                                        FactMasteryTier.NEEDS_WORK -> palette.coralSoft
+                                        FactMasteryTier.UNSEEN -> MaterialTheme.colorScheme.surface
+                                    }
+                                    val tileInk = when (tier) {
+                                        FactMasteryTier.INSTANT -> palette.successDeep
+                                        FactMasteryTier.HESITANT -> palette.amberDeep
+                                        FactMasteryTier.NEEDS_WORK -> palette.coralDeep
+                                        FactMasteryTier.UNSEEN -> MaterialTheme.colorScheme.onSurface
+                                    }
+                                    val tileBorder = when {
+                                        isInspected -> BorderStroke(1.8.dp, palette.emerald)
+                                        tier == FactMasteryTier.INSTANT -> BorderStroke(1.dp, palette.success.copy(alpha = 0.35f))
+                                        tier == FactMasteryTier.HESITANT -> BorderStroke(1.dp, palette.amber.copy(alpha = 0.40f))
+                                        tier == FactMasteryTier.NEEDS_WORK -> BorderStroke(1.dp, palette.coral.copy(alpha = 0.40f))
+                                        else -> BorderStroke(1.dp, palette.border)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            SoundEffectEngine.playTap()
+                                            inspectedFact = if (isInspected) null else fact
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = tileBg,
+                                        border = tileBorder,
+                                        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(54.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize(),
+                                            verticalArrangement = Arrangement.Center,
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
                                             Text(
-                                                text = fact.answerDisplay,
-                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                text = fact.gridLabel,
+                                                style = MaterialTheme.typography.labelLarge.copy(
                                                     fontFamily = JetBrainsMonoFontFamily,
-                                                    fontSize = 10.sp
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
                                                 ),
-                                                color = tileInk.copy(alpha = 0.78f),
+                                                color = tileInk,
                                                 maxLines = 1
                                             )
+                                            if (tier != FactMasteryTier.UNSEEN) {
+                                                Text(
+                                                    text = fact.answerDisplay,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontSize = 10.sp
+                                                    ),
+                                                    color = tileInk.copy(alpha = 0.78f),
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            repeat(cols - rowItems.size) {
-                                Spacer(Modifier.weight(1f))
+                                repeat(cols - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -587,6 +758,7 @@ fun MemoryVaultScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 580.dp)
+                            .statusBarsPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -648,7 +820,7 @@ fun MemoryVaultScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = item.deck.label.uppercase(),
+                                    text = activeTableDrillRequest?.title?.uppercase() ?: item.deck.label.uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         letterSpacing = 1.sp
@@ -773,6 +945,11 @@ fun MemoryVaultScreen(
                                                 },
                                                 shape = RoundedCornerShape(22.dp),
                                                 color = bg,
+                                                border = if (feedbackCorrect != null && isAns) {
+                                                    BorderStroke(1.5.dp, palette.success)
+                                                } else {
+                                                    BorderStroke(1.dp, palette.border)
+                                                },
                                                 shadowElevation = if (palette.isDark) 0.dp else 1.dp,
                                                 modifier = Modifier
                                                     .weight(1f)

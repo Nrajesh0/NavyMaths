@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -239,8 +240,9 @@ fun WorkingMemoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 580.dp)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 4.dp)
+                .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp)
                 .testTag("working_memory_screen"),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {

@@ -131,6 +131,12 @@ fun UnlockCelebrationOverlay(
                     popScale.animateTo(1.10f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow))
                 }
+                current.isMascot && current.mascotId == "mascot_frost_queen" -> {
+                    // Freya regal glacial crystallization entrance
+                    popScale.snapTo(0.28f)
+                    popScale.animateTo(1.12f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
+                }
                 else -> {
                     popScale.animateTo(
                         targetValue = 1f,
@@ -207,6 +213,7 @@ fun UnlockCelebrationOverlay(
                         "mascot_pebble" -> drawAeroArcSuitReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_bloop" -> drawByteCrtMatrixReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
+                        "mascot_frost_queen" -> drawFrostQueenAuroraReveal(cx, cy, wave, loopAngle, pulse)
                         else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
                     }
                 } else {
@@ -822,6 +829,107 @@ private fun DrawScope.drawLumiBioluminescentLagoonReveal(
             radius = 50.dp.toPx() + 240.dp.toPx() * wave,
             center = Offset(cx, cy),
             style = Stroke(width = (6.dp.toPx() * (1f - wave)).coerceAtLeast(1f))
+        )
+    }
+}
+
+/** 7. Freya: Frost Sovereign Aurora Reveal — Northern Lights veil, sacred 6-point snowflake mandala & drifting crystal flurries */
+private fun DrawScope.drawFrostQueenAuroraReveal(
+    cx: Float,
+    cy: Float,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    // Deep sapphire-aqua-violet aurora nebula bloom
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF67E8F9).copy(alpha = 0.40f),
+                Color(0xFF38BDF8).copy(alpha = 0.22f),
+                Color(0xFFA78BFA).copy(alpha = 0.14f),
+                Color.Transparent
+            ),
+            center = Offset(cx, cy),
+            radius = 270.dp.toPx() * pulse
+        ),
+        radius = 270.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Sweeping Northern Lights aurora veil ribbon across the top half
+    val ribbonShift = sin(Math.toRadians(loopAngle.toDouble())).toFloat() * 34.dp.toPx()
+    val auroraPath = studioRevealScratchPath.apply {
+        reset()
+        moveTo(0f, cy - 115.dp.toPx() + ribbonShift)
+        cubicTo(
+            size.width * 0.30f, cy - 195.dp.toPx() - ribbonShift,
+            size.width * 0.70f, cy - 70.dp.toPx() + ribbonShift,
+            size.width, cy - 155.dp.toPx() - ribbonShift
+        )
+    }
+    drawPath(
+        path = auroraPath,
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFF5EEAD4).copy(alpha = 0.30f),
+                Color(0xFF38BDF8).copy(alpha = 0.38f),
+                Color(0xFFA78BFA).copy(alpha = 0.32f),
+                Color.Transparent
+            )
+        ),
+        style = Stroke(width = 48.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    // Giant rotating sacred-geometry 6-point fractal snowflake mandala behind Freya
+    drawFractalSnowflake(
+        center = Offset(cx, cy),
+        radius = 154.dp.toPx() * pulse,
+        rotationDeg = loopAngle * 0.45f,
+        color = Color(0xFFBAE6FD).copy(alpha = 0.32f),
+        strokeWidth = 2.2.dp.toPx(),
+        detailed = true
+    )
+    drawCircle(
+        color = Color(0xFF67E8F9).copy(alpha = 0.35f),
+        radius = 122.dp.toPx() * pulse,
+        center = Offset(cx, cy),
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+
+    // Orbiting crystalline mini snowflakes & diamond sparks
+    for (i in 0 until 10) {
+        val a = Math.toRadians(loopAngle * 0.75 + i * 36.0)
+        val dist = (108.dp.toPx() + (i % 3) * 28.dp.toPx()) * (0.94f + 0.06f * pulse)
+        val fx = cx + (cos(a) * dist).toFloat()
+        val fy = cy + (sin(a) * dist * 0.90f).toFloat()
+        if (i % 2 == 0) {
+            drawFractalSnowflake(
+                center = Offset(fx, fy),
+                radius = (8.5f + (i % 3) * 2.5f).dp.toPx(),
+                rotationDeg = (-loopAngle * 1.4f + i * 30f) % 360f,
+                color = Color.White.copy(alpha = 0.82f),
+                strokeWidth = 1.4.dp.toPx(),
+                detailed = true
+            )
+        } else {
+            drawStarSpark(
+                center = Offset(fx, fy),
+                r = 7.dp.toPx(),
+                color = if (i % 3 == 0) Color(0xFF5EEAD4).copy(alpha = 0.85f) else Color(0xFFE0F2FE).copy(alpha = 0.9f)
+            )
+        }
+    }
+
+    // Expanding crystalline frost shockwave
+    if (wave < 0.98f) {
+        val r = 48.dp.toPx() + 245.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFFE0F7FF).copy(alpha = (1f - wave) * 0.90f),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
         )
     }
 }

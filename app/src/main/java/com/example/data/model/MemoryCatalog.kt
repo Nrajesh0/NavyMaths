@@ -10,9 +10,19 @@ enum class MemoryDeckType(
 ) {
     SQUARES("SQUARES", "Squares", "x²", "1² to 30² instant recall"),
     CUBES("CUBES", "Cubes", "x³", "1³ to 20³ exam staples"),
-    TABLES("TABLES", "Tables 12–25", "12×", "High-frequency exam tables"),
+    TABLES("TABLES", "Tables", "×", "Individual tables 2–25 & custom practice"),
     FRACTIONS("FRACTIONS", "Fractions ↔ %", "%", "Competitive DI conversion table"),
     POWERS2("POWERS2", "Powers of 2", "2ⁿ", "2¹ to 2¹² computer & exam powers")
+}
+
+enum class TableTierGroup(
+    val label: String,
+    val rangeLabel: String,
+    val bases: List<Int>
+) {
+    CORE("Core", "2–11", (2..11).toList()),
+    EXAM("Exam", "12–19", (12..19).toList()),
+    PRO("Pro", "20–25", (20..25).toList())
 }
 
 enum class FactMasteryTier {
@@ -35,6 +45,10 @@ data class MemoryFactItem(
 
 object MemoryCatalog {
 
+    val allTableBases: List<Int> = (2..25).toList()
+    val fullTableMultipliers: List<Int> = (1..10).toList()
+    val coreTableMultipliers: List<Int> = (2..9).toList()
+
     val squaresFacts: List<MemoryFactItem> = (1..30).map { n ->
         val sq = n * n
         val cue = when {
@@ -51,7 +65,6 @@ object MemoryCatalog {
             answerDisplay = "$sq",
             numericAnswer = sq,
             memoryCue = if (n in 21..29) {
-                val d = n - 25
                 "Symmetric around 25: ${n}² = $sq"
             } else cue
         )
@@ -70,26 +83,53 @@ object MemoryCatalog {
         )
     }
 
-    // Curated high-yield competitive exam multiplication facts (12..25 × 3..9, skipping trivial ×2/×5/×10 when redundant)
-    val tablesFacts: List<MemoryFactItem> = buildList {
-        val bases = listOf(12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25)
-        val mults = listOf(3, 4, 6, 7, 8, 9)
-        bases.forEach { a ->
-            mults.forEach { b ->
-                val prod = a * b
-                add(
-                    MemoryFactItem(
-                        key = "tbl_${a}_$b",
-                        deck = MemoryDeckType.TABLES,
-                        gridLabel = "${a}×$b",
-                        prompt = "$a × $b",
-                        answerDisplay = "$prod",
-                        numericAnswer = prod,
-                        memoryCue = "${(a / 10) * 10}×$b + ${a % 10}×$b = ${(a / 10) * 10 * b} + ${(a % 10) * b}"
-                    )
-                )
+    private fun buildTableFact(base: Int, mult: Int): MemoryFactItem {
+        val prod = base * mult
+        val cue = when {
+            mult == 1 -> "Identity: any number × 1 stays itself"
+            mult == 2 -> "Double $base = $prod"
+            mult == 5 -> "Half of ${base * 10} = $prod"
+            mult == 9 -> "${base}×10 − $base = ${base * 10} − $base = $prod"
+            mult == 10 -> "Append 0: ${base}0"
+            base >= 11 -> {
+                val tens = (base / 10) * 10
+                val ones = base % 10
+                if (ones == 0) "${base / 10}×$mult then ×10 = $prod"
+                else "$tens×$mult + $ones×$mult = ${tens * mult} + ${ones * mult}"
             }
+            else -> "$base×${mult - 1} + $base = ${base * (mult - 1)} + $base"
         }
+        return MemoryFactItem(
+            key = "tbl_${base}_$mult",
+            deck = MemoryDeckType.TABLES,
+            gridLabel = "${base}×$mult",
+            prompt = "$base × $mult",
+            answerDisplay = "$prod",
+            numericAnswer = prod,
+            memoryCue = cue
+        )
+    }
+
+    private val tableFactsByBase: Map<Int, List<MemoryFactItem>> = allTableBases.associateWith { base ->
+        fullTableMultipliers.map { mult -> buildTableFact(base, mult) }
+    }
+
+    /**
+     * Returns sorted facts for a single multiplication table (2..25).
+     * @param includeTrivial true returns ×1..×10 (ideal for glancing & learning);
+     *                       false returns ×2..×9 (core speed-recall facts).
+     */
+    fun factsForTable(base: Int, includeTrivial: Boolean = true): List<MemoryFactItem> {
+        val full = tableFactsByBase[base] ?: fullTableMultipliers.map { buildTableFact(base, it) }
+        return if (includeTrivial) full else full.filter { item ->
+            val mult = item.key.substringAfterLast('_').toIntOrNull() ?: 0
+            mult in 2..9
+        }
+    }
+
+    // High-yield exam tables set (12..25 × 2..9) used for overall deck mastery & mixed warmups
+    val tablesFacts: List<MemoryFactItem> = (12..25).flatMap { base ->
+        factsForTable(base, includeTrivial = false)
     }
 
     val fractionsFacts: List<MemoryFactItem> = listOf(
@@ -163,6 +203,40 @@ object MemoryCatalog {
         nowMillis: Long = System.currentTimeMillis()
     ): List<MemoryFactItem> {
         val pool = if (deck != null) factsForDeck(deck) else (squaresFacts + cubesFacts + powers2Facts + tablesFacts.take(30))
+        return prioritizePool(pool, progressMap, count, ordered = false, nowMillis = nowMillis)
+    }
+
+    /**
+     * Custom multiplication table drill builder for one or multiple user-selected tables.
+     * Supports sequential ascending order (great for first-time memorization) or spaced-repetition shuffle.
+     */
+    fun buildCustomTablesDrillQueue(
+        selectedBases: Set<Int>,
+        progressMap: Map<String, MemoryFactEntity>,
+        count: Int = 12,
+        ordered: Boolean = false,
+        includeTrivialEnds: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<MemoryFactItem> {
+        val sortedBases = selectedBases.filter { it in 2..25 }.sorted()
+        if (sortedBases.isEmpty()) return emptyList()
+        val pool = sortedBases.flatMap { base -> factsForTable(base, includeTrivial = includeTrivialEnds) }
+        val limit = if (count <= 0) pool.size else count.coerceAtMost(pool.size)
+        return prioritizePool(pool, progressMap, limit, ordered = ordered, nowMillis = nowMillis)
+    }
+
+    private fun prioritizePool(
+        pool: List<MemoryFactItem>,
+        progressMap: Map<String, MemoryFactEntity>,
+        count: Int,
+        ordered: Boolean,
+        nowMillis: Long
+    ): List<MemoryFactItem> {
+        if (pool.isEmpty()) return emptyList()
+        val limit = count.coerceIn(1, pool.size)
+        if (ordered) {
+            return pool.take(limit)
+        }
         val scored = pool.mapIndexed { idx, item ->
             val rec = progressMap[item.key]
             val priority = when {
@@ -176,7 +250,7 @@ object MemoryCatalog {
         }
         return scored
             .sortedWith(compareBy<Triple<Int, Int, MemoryFactItem>> { it.first }.thenBy { it.second })
-            .take(count.coerceAtMost(pool.size))
+            .take(limit)
             .map { it.third }
             .shuffled()
     }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -62,7 +63,9 @@ import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
 import com.example.ui.components.ObsidianHeroCard
+import com.example.ui.components.ResultMetric
 import com.example.ui.components.SegmentedControl
+import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
@@ -146,6 +149,44 @@ fun MistakeNotebookScreen(
         }
     }
 
+    if (screenMode == MistakeScreenMode.DONE) {
+        val acc = if (drillQueue.isNotEmpty()) ((correctInRun * 100) / drillQueue.size) else 0
+        UnifiedResultSummaryScaffold(
+            kicker = "REDEMPTION DRILL",
+            headline = if (clearedInRun > 0) "Weak Spots Cleared!" else "Drill Complete",
+            heroGlow = if (correctInRun > 0) palette.success else palette.coral,
+            heroValue = "$correctInRun/${drillQueue.size}",
+            heroValueLabel = "SOLVED",
+            leadingBadge = {
+                Icon(
+                    imageVector = Icons.Rounded.Verified,
+                    contentDescription = null,
+                    tint = palette.success,
+                    modifier = Modifier.size(30.dp)
+                )
+            },
+            metrics = listOf(
+                ResultMetric("ACC", "$acc%"),
+                ResultMetric("MASTERED", "$clearedInRun"),
+                ResultMetric("LEFT", "${activeMistakes.size}")
+            ),
+            primaryActionLabel = if (activeMistakes.isNotEmpty()) "Drill Again" else "Done",
+            primaryActionIcon = if (activeMistakes.isNotEmpty()) Icons.Rounded.PlayArrow else Icons.Rounded.CheckCircle,
+            primaryActionColor = palette.emerald,
+            primaryActionContentColor = palette.onAccent,
+            onPrimaryAction = {
+                if (activeMistakes.isNotEmpty()) startRedemptionDrill()
+                else screenMode = MistakeScreenMode.LIST
+            },
+            secondaryActionLabel = "Notebook",
+            onSecondaryAction = { screenMode = MistakeScreenMode.LIST },
+            showConfetti = clearedInRun > 0 || acc >= 75,
+            confettiKey = correctInRun + clearedInRun + 1,
+            modifier = modifier
+        )
+        return
+    }
+
     AtmosphericScreenCanvas(modifier = modifier, auraColor = palette.coral) {
         when (screenMode) {
             MistakeScreenMode.LIST -> {
@@ -154,9 +195,10 @@ fun MistakeNotebookScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 580.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
                         .testTag("mistake_notebook_screen"),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
@@ -408,6 +450,7 @@ fun MistakeNotebookScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 580.dp)
+                            .statusBarsPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -569,58 +612,7 @@ fun MistakeNotebookScreen(
                 }
             }
 
-            MistakeScreenMode.DONE -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 580.dp)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    ObsidianHeroCard(
-                        glowColor = palette.success,
-                        contentPadding = PaddingValues(26.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Verified,
-                                contentDescription = null,
-                                tint = palette.success,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Text(
-                                text = "Redemption Complete",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = BricolageFontFamily
-                                ),
-                                color = palette.heroInk
-                            )
-                            Text(
-                                text = "$correctInRun/${drillQueue.size} solved · $clearedInRun permanently mastered",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = JetBrainsMonoFontFamily
-                                ),
-                                color = palette.heroMutedInk,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            ChunkyButton(
-                                text = "Back to Notebook",
-                                containerColor = palette.heroAccent,
-                                contentColor = palette.onHeroAccent,
-                                onClick = { screenMode = MistakeScreenMode.LIST },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
+            MistakeScreenMode.DONE -> Unit
         }
     }
 }

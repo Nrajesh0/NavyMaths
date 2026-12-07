@@ -137,12 +137,28 @@ data class QuestNode(
     val tableRange: IntRange? = null,
     val cubeRange: IntRange? = null,
     val squareRange: IntRange? = null,
-    val drillFocus: QuestDrillFocus? = null
+    val drillFocus: QuestDrillFocus? = null,
+    val assistEligible: Boolean = false,
+    val assistActive: Boolean = false
 ) {
     val twoStarTarget: Int get() = (targetCorrect * 1.12).roundToInt().coerceAtLeast(targetCorrect + 1)
-    val threeStarTarget: Int get() = (targetCorrect * 1.28).roundToInt().coerceAtLeast(twoStarTarget + 1)
-    val twoStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 2, 87), 96)
-    val threeStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 4, 92), 98)
+    val threeStarTarget: Int get() = (targetCorrect * 1.24).roundToInt().coerceAtLeast(twoStarTarget + 1)
+    val twoStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 2, 87), 95)
+    val threeStarAccuracy: Int get() = minOf(maxOf(targetAccuracy + 4, 91), 96)
+
+    fun withAdaptiveAssist(enabled: Boolean): QuestNode {
+        if (!enabled || !assistEligible) return this
+        val reduction = maxOf(2, (targetCorrect * 0.15).roundToInt())
+        val easedCorrect = (targetCorrect - reduction).coerceAtLeast(8)
+        val easedAcc = (targetAccuracy - 3).coerceAtLeast(80)
+        val easedCombo = if (targetCombo > 0) (targetCombo - 2).coerceAtLeast(5) else 0
+        return copy(
+            targetCorrect = easedCorrect,
+            targetAccuracy = easedAcc,
+            targetCombo = easedCombo,
+            assistActive = true
+        )
+    }
 
     fun evaluateStars(correctCount: Int, accuracyPercent: Int, maxCombo: Int): Int {
         val passedCount = correctCount >= targetCorrect
@@ -174,7 +190,10 @@ data class MascotDefinition(
     val perkLabel: String,
     val costCoins: Int,
     val defaultColorHex: Long,
-    val accentHex: Long
+    val accentHex: Long,
+    val isLimitedTime: Boolean = false,
+    val limitedDurationDays: Int = 0,
+    val limitedTagline: String = ""
 )
 
 enum class RewardCategory(val label: String) {
@@ -226,6 +245,8 @@ data class SessionSummaryResult(
     val questNodeId: String? = null,
     val questStarsEarned: Int = 0,
     val questCleared: Boolean = false,
+    val questAssistActive: Boolean = false,
+    val questAssistNextRun: Boolean = false,
     val botName: String? = null,
     val botScore: Int = 0,
     val wonBotMatch: Boolean = false,

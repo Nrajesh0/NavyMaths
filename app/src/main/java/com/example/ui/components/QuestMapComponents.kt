@@ -1,11 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -34,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -53,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,6 +72,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -357,7 +363,9 @@ fun StickyChapterNavigatorBar(
 
 /**
  * Curved S-path connector linking stage N-1's offset to stage N's offset inside a chapter.
- * Uses drawWithCache to avoid allocating Path/PathEffect on scroll frames.
+ * Renders crisp rounded dots when locked, a luminous filled rail when unlocked, and supports
+ * an animated dotted-line fill (`fillProgress` 0f..1f) with a travelling glow spark when
+ * advancing from a newly cleared quest to the next stage.
  */
 @Composable
 fun QuestPathConnector(
@@ -365,46 +373,90 @@ fun QuestPathConnector(
     toOffset: Dp,
     activeColor: Color,
     isLit: Boolean,
+    fillProgress: Float = if (isLit) 1f else 0f,
+    showTravellingSpark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
-    val unlitColor = palette.border.copy(alpha = 0.85f)
+    val unlitColor = palette.border.copy(alpha = if (palette.isDark) 0.92f else 0.95f)
+    val clampedFill = fillProgress.coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(38.dp)
             .drawWithCache {
                 val centerX = size.width / 2f
                 val startX = centerX + fromOffset.toPx()
                 val endX = centerX + toOffset.toPx()
                 val h = size.height
 
-                val path = Path().apply {
+                val fullPath = Path().apply {
                     moveTo(startX, 0f)
                     cubicTo(
-                        startX, h * 0.55f,
-                        endX, h * 0.45f,
+                        startX, h * 0.56f,
+                        endX, h * 0.44f,
                         endX, h
                     )
                 }
+                val pathMeasure = PathMeasure().apply { setPath(fullPath, false) }
+                val totalLen = pathMeasure.length
+                val partialPath = Path()
 
-                val glowStroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                val mainStroke = Stroke(
-                    width = if (isLit) 4.5.dp.toPx() else 3.2.dp.toPx(),
+                val dotStroke = Stroke(
+                    width = 3.8.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = if (isLit) null else PathEffect.dashPathEffect(
-                        floatArrayOf(7.dp.toPx(), 6.dp.toPx()),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(1.5.dp.toPx(), 8.5.dp.toPx()),
                         0f
                     )
                 )
-                val glowColor = activeColor.copy(alpha = 0.22f)
-                val lineColor = if (isLit) activeColor.copy(alpha = 0.78f) else unlitColor
+                val glowStroke = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                val mainStroke = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round)
+                val coreStroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                val glowColor = activeColor.copy(alpha = 0.24f)
+                val lineColor = activeColor.copy(alpha = 0.88f)
+                val coreHighlight = Color.White.copy(alpha = 0.34f)
+                val sparkOuterR = 10.dp.toPx()
+                val sparkMidR = 5.dp.toPx()
+                val sparkCoreR = 2.6.dp.toPx()
 
                 onDrawBehind {
-                    if (isLit) {
-                        drawPath(path = path, color = glowColor, style = glowStroke)
+                    // Always draw the crisp dotted track beneath when not yet 100% filled
+                    if (clampedFill < 0.995f) {
+                        drawPath(path = fullPath, color = unlitColor, style = dotStroke)
                     }
-                    drawPath(path = path, color = lineColor, style = mainStroke)
+
+                    if (clampedFill >= 0.995f) {
+                        drawPath(path = fullPath, color = glowColor, style = glowStroke)
+                        drawPath(path = fullPath, color = lineColor, style = mainStroke)
+                        drawPath(path = fullPath, color = coreHighlight, style = coreStroke)
+                    } else if (clampedFill > 0.01f && totalLen > 0f) {
+                        val stopDist = totalLen * clampedFill
+                        partialPath.reset()
+                        pathMeasure.getSegment(0f, stopDist, partialPath, true)
+                        drawPath(path = partialPath, color = glowColor, style = glowStroke)
+                        drawPath(path = partialPath, color = lineColor, style = mainStroke)
+                        drawPath(path = partialPath, color = coreHighlight, style = coreStroke)
+
+                        if (showTravellingSpark) {
+                            val tip = pathMeasure.getPosition(stopDist)
+                            drawCircle(
+                                color = activeColor.copy(alpha = 0.34f),
+                                radius = sparkOuterR,
+                                center = tip
+                            )
+                            drawCircle(
+                                color = activeColor,
+                                radius = sparkMidR,
+                                center = tip
+                            )
+                            drawCircle(
+                                color = Color.White,
+                                radius = sparkCoreR,
+                                center = tip
+                            )
+                        }
+                    }
                 }
             }
     )
@@ -561,6 +613,7 @@ fun QuestChapterHeaderBanner(
     } else {
         CleanCard(
             modifier = modifier.fillMaxWidth(),
+            borderColor = if (palette.isDark) Color.Unspecified else palette.border.copy(alpha = 0.85f),
             cornerRadius = 24.dp,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
             onClick = clickHandler
@@ -658,10 +711,23 @@ fun QuestStageNodeRow(
     equippedColorId: String,
     equippedFxId: String,
     onSelect: () -> Unit,
+    justCleared: Boolean = false,
+    unlockPopScale: Float = 1f,
+    unlockBurstProgress: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
     val isStarted = rememberIsLifecycleStarted()
+    val clearedPop = remember(node.id, justCleared) { Animatable(if (justCleared) 0.78f else 1f) }
+    LaunchedEffect(justCleared) {
+        if (justCleared) {
+            clearedPop.snapTo(0.80f)
+            clearedPop.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
+    }
     val pulseScale by if (isCurrentFrontier && isStarted) {
         val inf = rememberInfiniteTransition(label = "frontier_halo_${node.id}")
         inf.animateFloat(
@@ -753,10 +819,32 @@ fun QuestStageNodeRow(
             }
             val discIconTint = palette.contentColorFor(faceColor)
 
+            val combinedScale = (if (justCleared) clearedPop.value else 1f) * unlockPopScale
             Box(
-                modifier = Modifier.size(discSize + 14.dp, discSize + lipDepth + 8.dp),
+                modifier = Modifier
+                    .size(discSize + 14.dp, discSize + lipDepth + 8.dp)
+                    .graphicsLayer {
+                        scaleX = combinedScale
+                        scaleY = combinedScale
+                    },
                 contentAlignment = Alignment.Center
             ) {
+                // One-shot expanding unlock bloom ring when path spark reaches this newly unlocked node
+                if (unlockBurstProgress > 0.01f && unlockBurstProgress < 0.99f) {
+                    Box(
+                        modifier = Modifier
+                            .size(discSize + 8.dp)
+                            .graphicsLayer {
+                                val bs = 0.85f + unlockBurstProgress * 0.82f
+                                scaleX = bs
+                                scaleY = bs
+                                alpha = (1f - unlockBurstProgress) * 0.65f
+                            }
+                            .clip(CircleShape)
+                            .background(faceColor)
+                    )
+                }
+
                 // Frontier breathing pulse ring OR 3★ golden halo
                 if (isCurrentFrontier) {
                     Box(
@@ -1252,6 +1340,10 @@ fun QuestStageBriefingSheet(
     onStart: (QuestNode) -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val assistActive = node.assistEligible &&
+        (previousProgress?.starsEarned ?: 0) == 0 &&
+        (previousProgress?.consecutiveFailures ?: 0) >= 3
+    val displayNode = remember(node, assistActive) { node.withAdaptiveAssist(assistActive) }
     val threeStarTarget = node.threeStarTarget
     val threeStarAcc = node.threeStarAccuracy
     val accent = if (node.isBoss) palette.amber else chapterFill
@@ -1434,6 +1526,34 @@ fun QuestStageBriefingSheet(
 
             // ZONE 3: Single Clean 3-Column Target Bar + Quiet 3★ Footnote
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (assistActive) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.skySoft,
+                        border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("briefing_adaptive_assist_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = palette.skyDeep,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Adaptive Assist Active · Targets & pace eased after 3 tries",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.skyDeep
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = palette.subtleSurface,
@@ -1446,12 +1566,24 @@ fun QuestStageBriefingSheet(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StageBriefSpec("GOAL", "${node.targetCorrect} solved", MaterialTheme.colorScheme.onSurface)
-                        StageBriefSpec("ACCURACY", "≥${node.targetAccuracy}%", MaterialTheme.colorScheme.onSurface)
-                        if (node.targetCombo > 0) {
-                            StageBriefSpec("STREAK", "${node.targetCombo}×", palette.amberDeep)
+                        StageBriefSpec(
+                            "GOAL",
+                            "${displayNode.targetCorrect} solved",
+                            if (assistActive) palette.skyDeep else MaterialTheme.colorScheme.onSurface
+                        )
+                        StageBriefSpec(
+                            "ACCURACY",
+                            "≥${displayNode.targetAccuracy}%",
+                            if (assistActive) palette.skyDeep else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (displayNode.targetCombo > 0) {
+                            StageBriefSpec(
+                                "STREAK",
+                                "${displayNode.targetCombo}×",
+                                if (assistActive) palette.skyDeep else palette.amberDeep
+                            )
                         } else {
-                            val reward = if (previousProgress != null) "+${node.rewardCoins / 3}c" else "+${node.rewardCoins}c"
+                            val reward = if ((previousProgress?.starsEarned ?: 0) > 0) "+${node.rewardCoins / 3}c" else "+${node.rewardCoins}c"
                             StageBriefSpec("REWARD", reward, palette.emeraldDeep)
                         }
                     }

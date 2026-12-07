@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bolt
@@ -289,8 +293,10 @@ fun DailyWarmupScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 580.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 4.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)
                         .testTag("daily_warmup_screen"),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -381,6 +387,7 @@ fun DailyWarmupScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 580.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -395,7 +402,8 @@ fun DailyWarmupScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surface
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, palette.border)
                         ) {
                             Text(
                                 text = "${stageRemaining}s · Phase ${stage.stepNum}/3",

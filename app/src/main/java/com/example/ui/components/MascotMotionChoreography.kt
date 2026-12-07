@@ -666,6 +666,257 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
+        // =========================================================================
+        // 7. FREYA (Frost Sovereign) — 8 Flagship Limited-Edition Tap Animations!
+        // =========================================================================
+        "mascot_frost_queen" -> when (trickIndex % 8) {
+            0 -> {
+                // 1. Glacial Spiral Twirl: graceful ascending 360° ice-skater pirouette with cape billow!
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(820, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+                        delay(420)
+                        rig.extraPoseAnim.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(1.25f, tween(260, easing = FastOutSlowInEasing))
+                        delay(200)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(360f, tween(560, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.snapTo(0f)
+                    }
+                }
+            }
+            1 -> {
+                // 2. Aurora Levitation Flourish: serene float lift + blazing crystalline mandala bloom!
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(880, easing = LinearEasing)) }
+                    launch {
+                        rig.scaleXAnim.animateTo(0.92f, tween(140, easing = FastOutSlowInEasing))
+                        rig.scaleXAnim.animateTo(1.06f, tween(220, easing = FastOutSlowInEasing))
+                        delay(180)
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(1.08f, tween(140, easing = FastOutSlowInEasing))
+                        rig.scaleYAnim.animateTo(0.96f, tween(220, easing = FastOutSlowInEasing))
+                        delay(180)
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.40f, tween(300, easing = FastOutSlowInEasing))
+                        delay(240)
+                        onMoodChange(PipMood.CHEER)
+                        rig.extraPoseAnim.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.70f, stiffness = Spring.StiffnessLow))
+                    }
+                }
+            }
+            2 -> {
+                // 3. Diamond Frost Waltz: silky sweeping figure-8 glacial glide with trailing crystals!
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(860, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(0.95f, tween(160))
+                        delay(460)
+                        rig.extraPoseAnim.animateTo(0f, tween(200))
+                    }
+                    launch {
+                        rig.shiftXAnim.animateTo(-0.14f, tween(220, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0.14f, tween(290, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(0.92f, tween(220, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0.45f, tween(140, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.08f, tween(150, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-14f, tween(220, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(14f, tween(290, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+                    }
+                }
+            }
+            3 -> {
+                // 4. Snowstorm Finale: graceful gather -> radiant snowflake shockwave!
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch { rig.scaleXAnim.animateTo(1.12f, tween(130, easing = FastOutSlowInEasing)) }
+                    launch { rig.scaleYAnim.animateTo(0.88f, tween(130, easing = FastOutSlowInEasing)) }
+                }
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(820, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(150))
+                        delay(380)
+                        rig.extraPoseAnim.animateTo(0f, tween(220))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(0.92f, tween(140))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(1.12f, tween(140))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(1.32f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessMediumLow))
+                        onMoodChange(PipMood.CHEER)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
+                    }
+                }
+            }
+            4 -> {
+                // 5. Twin Ice-Spire Summon: regal conjure dip -> soaring spire rise!
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch { rig.scaleYAnim.animateTo(0.86f, tween(120, easing = FastOutSlowInEasing)) }
+                    launch { rig.scaleXAnim.animateTo(1.09f, tween(120, easing = FastOutSlowInEasing)) }
+                }
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(860, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(110, easing = FastOutSlowInEasing))
+                        delay(470)
+                        rig.extraPoseAnim.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(1.14f, tween(160, easing = FastOutSlowInEasing))
+                        delay(200)
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.64f))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(0.93f, tween(160, easing = FastOutSlowInEasing))
+                        delay(200)
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.64f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(1.18f, tween(220, easing = FastOutSlowInEasing))
+                        delay(240)
+                        onMoodChange(PipMood.CHEER)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.66f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-7f, tween(150))
+                        rig.tiltAnim.animateTo(7f, tween(190))
+                        rig.tiltAnim.animateTo(0f, tween(220))
+                    }
+                }
+            }
+            5 -> {
+                // 6. Borealis Curtain Sweep: rhythmic overhead northern-lights weave left -> zenith -> right!
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(920, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(150))
+                        delay(520)
+                        rig.extraPoseAnim.animateTo(0f, tween(220))
+                    }
+                    launch {
+                        rig.shiftXAnim.animateTo(-0.11f, tween(210, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0.11f, tween(280, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(-0.05f, tween(180, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(16f, tween(210, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(-16f, tween(280, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(6f, tween(180, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(0.85f, tween(260, easing = FastOutSlowInEasing))
+                        delay(260)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
+                    }
+                }
+            }
+            6 -> {
+                // 7. Royal Frost Curtsy & Star Shower: graceful royal dip followed by joyful starlit hop!
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(900, easing = LinearEasing)) }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.87f, tween(200, easing = FastOutSlowInEasing))
+                        rig.scaleYAnim.animateTo(1.08f, tween(180, easing = FastOutSlowInEasing))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.10f, tween(200, easing = FastOutSlowInEasing))
+                        rig.scaleXAnim.animateTo(0.95f, tween(180, easing = FastOutSlowInEasing))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-13f, tween(200, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(12f, tween(220, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(0f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        delay(190)
+                        rig.extraPoseAnim.animateTo(0.95f, tween(150))
+                        rig.jumpAnim.animateTo(1.12f, spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMediumLow))
+                        delay(140)
+                        rig.extraPoseAnim.animateTo(0f, tween(200))
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.70f))
+                    }
+                }
+            }
+            else -> {
+                // 8. Crystal Prism Supernova: double frost heartbeat -> radiant zenith lattice shatter!
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch {
+                        rig.scaleXAnim.animateTo(1.08f, tween(95))
+                        rig.scaleXAnim.animateTo(0.94f, tween(95))
+                        rig.scaleXAnim.animateTo(1.11f, tween(105))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.92f, tween(95))
+                        rig.scaleYAnim.animateTo(1.06f, tween(95))
+                        rig.scaleYAnim.animateTo(0.89f, tween(105))
+                    }
+                }
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(920, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(130))
+                        delay(480)
+                        rig.extraPoseAnim.animateTo(0f, tween(240))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(0.92f, tween(140))
+                        rig.scaleXAnim.animateTo(1.04f, tween(200))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(1.13f, tween(140))
+                        rig.scaleYAnim.animateTo(0.98f, tween(200))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(1.44f, tween(260, easing = FastOutSlowInEasing))
+                        delay(260)
+                        onMoodChange(PipMood.CHEER)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-360f, tween(600, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.snapTo(0f)
+                    }
+                }
+            }
+        }
+
         else -> {
             // Safe fallback
             onMoodChange(PipMood.CHEER)
@@ -876,6 +1127,237 @@ internal fun DrawScope.drawMascotTrickBurst(
                     )
                 } else {
                     drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, glowCols[i % glowCols.size].copy(alpha = alpha))
+                }
+            }
+        }
+
+        "mascot_frost_queen" -> {
+            // Freya (Frost Sovereign): 8 bespoke frost-magic FX signatures — one for each tap animation!
+            val center = Offset(cx, h * 0.48f)
+            val frostCols = listOf(Color.White, Color(0xFF67E8F9), Color(0xFF5EEAD4), Color(0xFFC4B5FD))
+            when (trickIndex % 8) {
+                0 -> {
+                    // 1. Glacial Pirouette: twin spinning aurora ribbon arcs + orbiting snow crystals
+                    for (arm in 0..1) {
+                        val sweepStart = (bp * 360f + arm * 180f) % 360f
+                        val r = w * (0.24f + bp * 0.24f)
+                        drawArc(
+                            color = (if (arm == 0) Color(0xFF67E8F9) else Color(0xFF5EEAD4)).copy(alpha = alpha * 0.85f),
+                            startAngle = sweepStart,
+                            sweepAngle = 120f,
+                            useCenter = false,
+                            topLeft = Offset(cx - r, center.y - r * 0.86f),
+                            size = Size(r * 2f, r * 1.72f),
+                            style = Stroke(width = (w * 0.024f * alpha).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+                        )
+                    }
+                    for (i in 0 until 6) {
+                        val a = (i / 6.0) * 2.0 * PI + bp * 3.8
+                        val dist = w * (0.21f + bp * 0.27f)
+                        drawFractalSnowflake(
+                            center = Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist * 0.86f).toFloat()),
+                            radius = w * 0.052f * alpha,
+                            rotationDeg = (bp * 220f + i * 60f) % 360f,
+                            color = frostCols[i % frostCols.size].copy(alpha = alpha),
+                            strokeWidth = (w * 0.011f * alpha).coerceAtLeast(0.85f),
+                            detailed = false
+                        )
+                    }
+                }
+                1 -> {
+                    // 2. Aurora Levitation Bloom: counter-rotating crystalline mandala + radiant sunbeam rays
+                    val mandalaR = w * (0.18f + bp * 0.30f)
+                    drawFractalSnowflake(
+                        center = center,
+                        radius = mandalaR,
+                        rotationDeg = bp * 90f,
+                        color = Color(0xFFA5F3FC).copy(alpha = alpha * 0.62f),
+                        strokeWidth = (w * 0.014f * alpha).coerceAtLeast(0.9f),
+                        detailed = true
+                    )
+                    drawCircle(
+                        color = Color(0xFF5EEAD4).copy(alpha = alpha * 0.72f),
+                        radius = mandalaR * 0.92f,
+                        center = center,
+                        style = Stroke(width = (w * 0.016f * alpha).coerceAtLeast(1f))
+                    )
+                    for (i in 0 until 8) {
+                        val a = i * (PI / 4.0) - bp * 0.7
+                        val sx = cx + (cos(a) * mandalaR * 1.05f).toFloat()
+                        val sy = center.y + (sin(a) * mandalaR * 1.05f).toFloat()
+                        drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, frostCols[i % frostCols.size].copy(alpha = alpha))
+                    }
+                }
+                2 -> {
+                    // 3. Diamond Frost Waltz: figure-8 crystal trail + floating faceted diamond gems
+                    for (i in 0 until 10) {
+                        val t = (bp * 1.4f - i * 0.08f).coerceIn(0f, 1f)
+                        val figA = t * 2.0 * PI
+                        val sx = cx + (sin(figA) * w * 0.36f).toFloat()
+                        val sy = center.y + (sin(figA * 2.0) * h * 0.16f).toFloat()
+                        val r = w * 0.036f * alpha * (1f - i * 0.06f).coerceAtLeast(0.35f)
+                        val diamond = choreographyScratchPath.apply {
+                            reset()
+                            moveTo(sx, sy - r * 1.4f)
+                            lineTo(sx + r * 0.85f, sy)
+                            lineTo(sx, sy + r * 1.4f)
+                            lineTo(sx - r * 0.85f, sy)
+                            close()
+                        }
+                        drawPath(diamond, frostCols[i % frostCols.size].copy(alpha = alpha * 0.88f))
+                    }
+                }
+                3 -> {
+                    // 4. Snowstorm Finale: expanding blizzard shockwave + 8 giant detailed fractal snowflakes
+                    val ringR = w * (0.20f + bp * 0.32f)
+                    drawCircle(
+                        color = Color(0xFF67E8F9).copy(alpha = alpha * 0.88f),
+                        radius = ringR,
+                        center = center,
+                        style = Stroke(width = (w * 0.024f * alpha).coerceAtLeast(1.1f))
+                    )
+                    drawCircle(
+                        color = Color(0xFFA78BFA).copy(alpha = alpha * 0.58f),
+                        radius = w * (0.13f + bp * 0.24f),
+                        center = center,
+                        style = Stroke(width = (w * 0.015f * alpha).coerceAtLeast(0.9f))
+                    )
+                    for (i in 0 until 8) {
+                        val a = (i / 8.0) * 2.0 * PI + bp * 0.9
+                        val dist = w * (0.19f + bp * 0.31f)
+                        val sx = cx + (cos(a) * dist).toFloat()
+                        val sy = center.y + (sin(a) * dist * 0.88f).toFloat()
+                        drawFractalSnowflake(
+                            center = Offset(sx, sy),
+                            radius = w * 0.060f * (0.45f + alpha * 0.65f),
+                            rotationDeg = (bp * 170f + i * 45f) % 360f,
+                            color = frostCols[i % frostCols.size].copy(alpha = alpha),
+                            strokeWidth = (w * 0.012f * alpha).coerceAtLeast(0.85f),
+                            detailed = true
+                        )
+                    }
+                }
+                4 -> {
+                    // 5. Twin Ice-Spire Summon: symmetrical crystalline ice-pillars shooting up on both sides!
+                    val rise = (bp * 2.1f).coerceAtMost(1f)
+                    val baseY = h * 0.84f
+                    val spireH = h * 0.52f * rise
+                    val spireW = w * 0.11f * (0.5f + alpha * 0.5f)
+                    listOf(w * 0.18f, w * 0.82f).forEachIndexed { idx, xPos ->
+                        val spire = choreographyScratchPath.apply {
+                            reset()
+                            moveTo(xPos, baseY - spireH)
+                            lineTo(xPos + spireW, baseY - spireH * 0.25f)
+                            lineTo(xPos + spireW * 0.65f, baseY)
+                            lineTo(xPos - spireW * 0.65f, baseY)
+                            lineTo(xPos - spireW, baseY - spireH * 0.25f)
+                            close()
+                        }
+                        drawPath(spire, Color(0xFF67E8F9).copy(alpha = alpha * 0.72f))
+                        drawPath(
+                            spire,
+                            Color.White.copy(alpha = alpha * 0.90f),
+                            style = Stroke(width = (w * 0.012f * alpha).coerceAtLeast(0.9f))
+                        )
+                        // Tip crystal sparkle
+                        drawStarSpark(
+                            Offset(xPos, baseY - spireH),
+                            w * 0.056f * alpha,
+                            if (idx == 0) Color.White.copy(alpha = alpha) else Color(0xFF5EEAD4).copy(alpha = alpha)
+                        )
+                    }
+                    // Rising frost dust between spires
+                    for (k in 0 until 4) {
+                        val dx = if (k % 2 == 0) -0.26f else 0.26f
+                        val sy = baseY - spireH * (0.45f + (k * 0.16f)) - bp * h * 0.14f
+                        drawCircle(Color(0xFFE0F2FE).copy(alpha = alpha * 0.85f), w * 0.022f * alpha, Offset(cx + w * dx, sy))
+                    }
+                }
+                5 -> {
+                    // 6. Borealis Curtain Sweep: 3 flowing emerald-cyan-violet Northern Lights wave ribbons!
+                    val ribbonCols = listOf(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFFA78BFA))
+                    ribbonCols.forEachIndexed { rIdx, col ->
+                        val yBase = h * (0.16f + rIdx * 0.09f)
+                        val wavePath = choreographyScratchPath.apply {
+                            reset()
+                            moveTo(w * 0.08f, yBase + sin((bp * 4f + rIdx).toDouble()).toFloat() * h * 0.05f)
+                            cubicTo(
+                                w * 0.34f, yBase - h * 0.10f * sin((bp * 3.5f + rIdx).toDouble()).toFloat(),
+                                w * 0.66f, yBase + h * 0.10f * cos((bp * 3.5f + rIdx).toDouble()).toFloat(),
+                                w * 0.92f, yBase - sin((bp * 4f + rIdx).toDouble()).toFloat() * h * 0.05f
+                            )
+                        }
+                        drawPath(
+                            path = wavePath,
+                            color = col.copy(alpha = alpha * 0.78f),
+                            style = Stroke(width = (w * 0.030f * alpha).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+                        )
+                    }
+                    for (i in 0 until 6) {
+                        val sx = w * (0.16f + i * 0.135f)
+                        val sy = h * (0.14f + ((i % 3) * 0.08f) + bp * 0.10f)
+                        drawStarSpark(Offset(sx, sy), w * 0.044f * alpha, Color.White.copy(alpha = alpha * 0.9f))
+                    }
+                }
+                6 -> {
+                    // 7. Royal Frost Curtsy & Star Shower: cascading snowfall & frost stars raining from above!
+                    for (i in 0 until 9) {
+                        val xFrac = 0.14f + (i / 8f) * 0.72f
+                        val fallOffset = (i % 3) * 0.10f
+                        val sy = h * (0.08f + fallOffset + bp * 0.64f)
+                        val sway = sin((bp * 6.0 + i * 1.1)).toFloat() * w * 0.045f
+                        val pt = Offset(w * xFrac + sway, sy)
+                        if (i % 2 == 0) {
+                            drawStarSpark(pt, w * 0.048f * alpha, frostCols[i % frostCols.size].copy(alpha = alpha))
+                        } else {
+                            drawFractalSnowflake(
+                                center = pt,
+                                radius = w * 0.044f * alpha,
+                                rotationDeg = bp * 190f + i * 40f,
+                                color = Color.White.copy(alpha = alpha * 0.92f),
+                                strokeWidth = (w * 0.010f * alpha).coerceAtLeast(0.8f),
+                                detailed = false
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    // 8. Crystal Prism Supernova: giant rotating hexagonal lattice + 12 exploding prismatic shards!
+                    val hexR = w * (0.16f + bp * 0.34f)
+                    val hexPath = choreographyScratchPath.apply {
+                        reset()
+                        for (k in 0 until 6) {
+                            val a = k * (PI / 3.0) + bp * 1.25
+                            val px = cx + (cos(a) * hexR).toFloat()
+                            val py = center.y + (sin(a) * hexR).toFloat()
+                            if (k == 0) moveTo(px, py) else lineTo(px, py)
+                        }
+                        close()
+                    }
+                    drawPath(
+                        path = hexPath,
+                        color = Color(0xFFBAE6FD).copy(alpha = alpha * 0.90f),
+                        style = Stroke(width = (w * 0.022f * alpha).coerceAtLeast(1.1f))
+                    )
+                    drawFractalSnowflake(
+                        center = center,
+                        radius = hexR * 0.88f,
+                        rotationDeg = (bp * 120f) % 360f,
+                        color = Color(0xFF5EEAD4).copy(alpha = alpha * 0.70f),
+                        strokeWidth = (w * 0.013f * alpha).coerceAtLeast(0.9f),
+                        detailed = true
+                    )
+                    for (i in 0 until 12) {
+                        val a = (i / 12.0) * 2.0 * PI + bp * 0.75
+                        val dist = w * (0.18f + bp * 0.35f)
+                        val sx = cx + (cos(a) * dist).toFloat()
+                        val sy = center.y + (sin(a) * dist).toFloat()
+                        if (i % 3 == 0) {
+                            drawStarSpark(Offset(sx, sy), w * 0.056f * alpha, Color(0xFFFDE68A).copy(alpha = alpha))
+                        } else {
+                            drawCircle(frostCols[i % frostCols.size].copy(alpha = alpha), w * 0.026f * alpha, Offset(sx, sy))
+                        }
+                    }
                 }
             }
         }

@@ -2,6 +2,11 @@ package com.example.data.model
 
 object GameCatalog {
 
+    const val FROST_QUEEN_MASCOT_ID = "mascot_frost_queen"
+    const val FROST_EVENT_DURATION_DAYS = 30
+    const val FROST_PROMO_MAX_POPUPS = 3
+    const val FROST_PROMO_CODE = "GETFREYA"
+
     val timedDurationsSeconds = listOf(60, 120, 300) // 1 min, 2 min, 5 min
 
     val mascots: List<MascotDefinition> = listOf(
@@ -64,6 +69,19 @@ object GameCatalog {
             costCoins = 4200,
             defaultColorHex = 0xFFDC2626,
             accentHex = 0xFFDC2626
+        ),
+        MascotDefinition(
+            id = FROST_QUEEN_MASCOT_ID,
+            name = "Freya",
+            speciesLabel = "Frost Sovereign",
+            personality = "Regal glacial princess commanding aurora frost, crystal weaves & starlit blizzards",
+            perkLabel = "+25% All Rewards",
+            costCoins = 6000,
+            defaultColorHex = 0xFF38BDF8,
+            accentHex = 0xFF38BDF8,
+            isLimitedTime = true,
+            limitedDurationDays = FROST_EVENT_DURATION_DAYS,
+            limitedTagline = "30-Day Limited Event · Keep Forever Once Unlocked"
         )
     )
 
@@ -190,6 +208,7 @@ object GameCatalog {
         RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 750, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
         RewardItem("hat_bloop_tiara", "Pixel Crown", "Byte Exclusive · 8-bit golden arcade crown", RewardCategory.HAT, 950, 0xFF0891B2, "tiara", exclusiveMascotId = "mascot_bloop"),
         RewardItem("hat_pebble_chef", "Holo HUD Crest", "Aero Exclusive · Holographic cyan HUD & golden ear-fins", RewardCategory.HAT, 1600, 0xFFDC2626, "chef", exclusiveMascotId = "mascot_pebble"),
+        RewardItem("hat_frost_tiara", "Glacier Diadem", "Freya Exclusive · Sculpted diamond-ice crown with hovering crystal prism", RewardCategory.HAT, 1800, 0xFF38BDF8, "frost_tiara", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),
@@ -198,6 +217,7 @@ object GameCatalog {
         RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 780, 0xFF6366F1, "orbit"),
         RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 1150, 0xFF18B86A, "lightning"),
         RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 1850, 0xFFEC4899, "aurora"),
+        RewardItem("fx_frost_blizzard", "Borealis Snowfall", "Freya Exclusive · Swirling aurora ribbons & 6-point crystal snowfall", RewardCategory.FX, 2200, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
@@ -253,6 +273,79 @@ object GameCatalog {
     fun getBotById(id: String): BotOpponent = bots.firstOrNull { it.id == id } ?: bots.first()
     fun getQuestById(id: String): QuestNode = questNodes.firstOrNull { it.id == id } ?: questNodes.first()
     fun getMascotById(id: String): MascotDefinition = mascots.firstOrNull { it.id == id } ?: mascots.first()
+
+    /**
+     * Returns how many days remain in the 30-day limited-time mascot window starting from
+     * the day the user first updated to v3.7+ ([firstSeenEpochDay]).
+     */
+    fun limitedEventDaysRemaining(
+        firstSeenEpochDay: Long,
+        todayEpochDay: Long,
+        durationDays: Int = FROST_EVENT_DURATION_DAYS
+    ): Int {
+        if (durationDays <= 0) return 0
+        if (firstSeenEpochDay <= 0L) return durationDays
+        val elapsedDays = (todayEpochDay - firstSeenEpochDay).coerceAtLeast(0L)
+        return (durationDays.toLong() - elapsedDays).coerceIn(0L, durationDays.toLong()).toInt()
+    }
+
+    /**
+     * Limited-time mascots remain permanently available if unlocked, and remain purchasable
+     * while days remain in their 30-day window. After 30 days, unowned limited mascots leave the shop.
+     */
+    fun isMascotVisibleInShop(
+        mascot: MascotDefinition,
+        isOwned: Boolean,
+        firstSeenEpochDay: Long,
+        todayEpochDay: Long
+    ): Boolean {
+        if (!mascot.isLimitedTime) return true
+        if (isOwned) return true
+        return limitedEventDaysRemaining(firstSeenEpochDay, todayEpochDay, mascot.limitedDurationDays) > 0
+    }
+
+    /**
+     * Exclusive gear for a limited-time mascot disappears with that mascot after 30 days
+     * if unowned, but remains permanently available for owners.
+     */
+    fun isRewardVisibleInShop(
+        item: RewardItem,
+        unlockedRewardIds: Set<String>,
+        firstSeenEpochDay: Long,
+        todayEpochDay: Long
+    ): Boolean {
+        val requiredMascotId = item.exclusiveMascotId ?: return true
+        if (unlockedRewardIds.contains(item.id)) return true
+        val mascot = mascots.firstOrNull { it.id == requiredMascotId } ?: return true
+        val ownsMascot = unlockedRewardIds.contains(requiredMascotId)
+        return isMascotVisibleInShop(mascot, ownsMascot, firstSeenEpochDay, todayEpochDay)
+    }
+
+    /**
+     * Launch promotional popup banner for the 30-day limited-time Freya mascot:
+     * - Shown on app open at most [FROST_PROMO_MAX_POPUPS] (3) times after updating.
+     * - Immediately hidden once Freya is owned.
+     * - Never shown once the 30-day event window has expired.
+     */
+    fun shouldShowFrostPromoPopup(
+        isOwned: Boolean,
+        shownCount: Int,
+        firstSeenEpochDay: Long,
+        todayEpochDay: Long
+    ): Boolean {
+        if (isOwned) return false
+        if (shownCount >= FROST_PROMO_MAX_POPUPS) return false
+        return limitedEventDaysRemaining(firstSeenEpochDay, todayEpochDay) > 0
+    }
+
+    /**
+     * Promo code [FROST_PROMO_CODE] ("GETFREYA") can unlock Freya for free
+     * strictly while the 30-day limited-time window is active.
+     */
+    fun canRedeemFrostGiveaway(
+        firstSeenEpochDay: Long,
+        todayEpochDay: Long
+    ): Boolean = limitedEventDaysRemaining(firstSeenEpochDay, todayEpochDay) > 0
 
     fun xpForLevel(level: Int): Int = 120 + (level - 1) * 80
 

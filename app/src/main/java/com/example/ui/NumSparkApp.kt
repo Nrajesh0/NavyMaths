@@ -84,6 +84,7 @@ import com.example.data.model.MemoryCatalog
 import com.example.data.model.OperationType
 import com.example.data.repository.NumSparkRepository
 import com.example.ui.components.GuidedAppTourOverlay
+import com.example.ui.components.LimitedFrostPromoDialog
 import com.example.ui.components.LocalCalculatorNumpadLayout
 import com.example.ui.components.UnlockCelebrationOverlay
 import com.example.ui.screens.BotArenaScreen
@@ -175,6 +176,14 @@ fun NumSparkApp(
     val unlockEvent by appViewModel.unlockEvent.collectAsStateWithLifecycle()
     val showStreakBanner by appViewModel.showStreakBannerThisSession.collectAsStateWithLifecycle()
     val showAppTour by appViewModel.showAppTour.collectAsStateWithLifecycle()
+    val recentQuestClearId by appViewModel.recentQuestClearId.collectAsStateWithLifecycle()
+    val showFrostPromoPopup by appViewModel.showFrostPromoPopup.collectAsStateWithLifecycle()
+
+    LaunchedEffect(loadedProfile?.onboardingCompleted, showAppTour) {
+        if (loadedProfile?.onboardingCompleted == true && !showAppTour) {
+            appViewModel.checkFrostPromoPopupOnLaunch()
+        }
+    }
 
     val activeSurfacePreset = SurfaceThemePreset.fromId(
         id = profile.surfaceThemeId,
@@ -431,9 +440,11 @@ fun NumSparkApp(
                                 onOpenExamDojo = { navController.navigate(ROUTE_EXAM_DOJO) },
                                 onOpenCustomLab = { navController.navigate(ROUTE_CUSTOM_LAB) },
                                 onOpenGamesTab = { navigateTab(ROUTE_GAMES) },
+                                onOpenStudioTab = { navigateTab(ROUTE_VAULT) },
                                 onOpenMemoryVault = { navController.navigate(ROUTE_MEMORY_VAULT) },
                                 onOpenMistakeNotebook = { navController.navigate(ROUTE_MISTAKE_NOTEBOOK) },
                                 onStartDailyWarmup = { navController.navigate(ROUTE_DAILY_WARMUP) },
+                                unlockedRewardIds = unlockedRewards,
                                 masteredMemoryCount = masteredMemoryCount,
                                 activeMistakeCount = activeMistakeCount,
                                 onClaimDailyChest = appViewModel::claimDailyMilestoneChest,
@@ -535,7 +546,9 @@ fun NumSparkApp(
                                     )
                                 },
                                 onClaimChest = appViewModel::claimChapterChest,
-                                onOpenSettings = openSettings
+                                onOpenSettings = openSettings,
+                                recentQuestClearId = recentQuestClearId,
+                                onConsumeRecentQuestClear = appViewModel::consumeRecentQuestClear
                             )
                         }
 
@@ -698,6 +711,7 @@ fun NumSparkApp(
                             VaultProfileScreen(
                                 profile = profile,
                                 unlockedRewardIds = unlockedRewards,
+                                todayEpochDay = appViewModel.todayEpochDay,
                                 onBuyOrEquipMascot = appViewModel::buyOrEquipMascot,
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
                                 onBuyStreakFreeze = appViewModel::buyStreakFreeze,
@@ -761,6 +775,8 @@ fun NumSparkApp(
                             )
 
                             LaunchedEffect(entry.id) {
+                                val assistActive = mode == GameMode.QUEST && resolvedParam != null &&
+                                    questProgress[resolvedParam]?.let { it.starsEarned == 0 && it.consecutiveFailures >= 3 } == true
                                 sessionVm.startSession(
                                     mode = mode,
                                     difficulty = diff,
@@ -768,6 +784,7 @@ fun NumSparkApp(
                                     operation = op,
                                     autoSubmit = profile.autoSubmitEnabled,
                                     questNodeId = if (mode == GameMode.QUEST) resolvedParam else null,
+                                    questAssistActive = assistActive,
                                     botId = if (mode == GameMode.BOT_DUEL) resolvedParam else null
                                 )
                             }
@@ -785,6 +802,10 @@ fun NumSparkApp(
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onExit = { navController.popBackStack() },
                                 onPlayAgain = {
+                                    val assistActive = mode == GameMode.QUEST && resolvedParam != null && (
+                                        sessionVm.uiState.value.summary?.questAssistNextRun == true ||
+                                            questProgress[resolvedParam]?.let { it.starsEarned == 0 && it.consecutiveFailures >= 3 } == true
+                                        )
                                     sessionVm.startSession(
                                         mode = mode,
                                         difficulty = diff,
@@ -792,6 +813,7 @@ fun NumSparkApp(
                                         operation = op,
                                         autoSubmit = profile.autoSubmitEnabled,
                                         questNodeId = if (mode == GameMode.QUEST) resolvedParam else null,
+                                        questAssistActive = assistActive,
                                         botId = if (mode == GameMode.BOT_DUEL) resolvedParam else null
                                     )
                                 },
@@ -809,7 +831,8 @@ fun NumSparkApp(
                                     navController.navigate(ROUTE_MISTAKE_NOTEBOOK) {
                                         popUpTo(ROUTE_PLAY_PATTERN) { inclusive = true }
                                     }
-                                }
+                                },
+                                onQuestCleared = appViewModel::notifyQuestCleared
                             )
                         }
                     }
@@ -871,6 +894,27 @@ fun NumSparkApp(
                 profile = profile,
                 onNavigateTab = ::navigateTab,
                 onFinish = appViewModel::dismissAppTour
+            )
+
+            // Limited-Time Freya Launch Popup Banner (first 3 opens after update, hidden once owned)
+            val frostDaysLeft = GameCatalog.limitedEventDaysRemaining(
+                firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                todayEpochDay = appViewModel.todayEpochDay
+            )
+            LimitedFrostPromoDialog(
+                visible = showFrostPromoPopup &&
+                    !unlockedRewards.contains(GameCatalog.FROST_QUEEN_MASCOT_ID) &&
+                    frostDaysLeft > 0 &&
+                    !showAppTour &&
+                    (loadedProfile?.onboardingCompleted == true) &&
+                    unlockEvent == null,
+                daysLeft = frostDaysLeft,
+                hapticsEnabled = profile.hapticsEnabled,
+                onOpenStudio = {
+                    appViewModel.dismissFrostPromoPopup()
+                    navigateTab(ROUTE_VAULT)
+                },
+                onDismiss = appViewModel::dismissFrostPromoPopup
             )
 
             // Full-Screen Celebratory Unlock Showcase Overlay (Sunburst + Confetti + Fanfare)

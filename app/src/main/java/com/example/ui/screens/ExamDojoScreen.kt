@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Icon
@@ -74,14 +75,15 @@ import com.example.data.local.UserProfileEntity
 import com.example.data.model.ExamPracticeProblem
 import com.example.data.model.ExamTrickLesson
 import com.example.data.model.ExamTricksCatalog
+import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
-import com.example.ui.theme.NunitoFontFamily
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -169,12 +171,9 @@ fun ExamDojoScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .testTag("exam_dojo_screen"),
-        contentAlignment = Alignment.TopCenter
+    AtmosphericScreenCanvas(
+        modifier = modifier.testTag("exam_dojo_screen"),
+        auraColor = palette.emerald
     ) {
         Column(
             modifier = Modifier
@@ -187,7 +186,7 @@ fun ExamDojoScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(start = 6.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -223,8 +222,8 @@ fun ExamDojoScreen(
                                 DojoStage.PRACTICE -> "Lock-In Drill · ${practiceIndex + 1}/$practiceTotal"
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = NunitoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
+                                fontFamily = BricolageFontFamily,
+                                fontWeight = FontWeight.Bold
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
@@ -313,8 +312,8 @@ fun ExamDojoScreen(
                                                 Text(
                                                     text = "Competitive Speed Vault",
                                                     style = MaterialTheme.typography.titleMedium.copy(
-                                                        fontFamily = NunitoFontFamily,
-                                                        fontWeight = FontWeight.ExtraBold
+                                                        fontFamily = BricolageFontFamily,
+                                                        fontWeight = FontWeight.Bold
                                                     ),
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
@@ -350,15 +349,19 @@ fun ExamDojoScreen(
                                             SoundEffectEngine.playTap()
                                             selectedTag = tag
                                         },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isSel) palette.emerald else palette.subtleSurface,
+                                        shape = RoundedCornerShape(50),
+                                        color = if (isSel) palette.heroSurface else MaterialTheme.colorScheme.surface,
+                                        border = if (isSel) null else BorderStroke(1.dp, palette.border),
+                                        shadowElevation = if (palette.isDark || isSel) 0.dp else 1.dp,
                                         modifier = Modifier.testTag("dojo_filter_${tag.lowercase().replace(" ", "_")}")
                                     ) {
                                         Text(
                                             text = tag,
-                                            color = if (isSel) palette.onAccent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                                            color = if (isSel) palette.heroInk else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp)
                                         )
                                     }
                                 }
@@ -431,22 +434,33 @@ fun ExamDojoScreen(
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         } else {
-                                            Text(
-                                                text = "+${lesson.rewardCoins} 🪙",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = JetBrainsMonoFontFamily,
-                                                    fontWeight = FontWeight.ExtraBold
-                                                ),
-                                                color = palette.amberDeep
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.MonetizationOn,
+                                                    contentDescription = null,
+                                                    tint = palette.amber,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = "+${lesson.rewardCoins}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold
+                                                    ),
+                                                    color = palette.amberDeep
+                                                )
+                                            }
                                         }
                                     }
 
                                     Text(
                                         text = lesson.title,
                                         style = MaterialTheme.typography.titleMedium.copy(
-                                            fontFamily = NunitoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontFamily = BricolageFontFamily,
+                                            fontWeight = FontWeight.Bold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -585,8 +599,8 @@ fun ExamDojoScreen(
                                     Text(
                                         text = s.stepTitle,
                                         style = MaterialTheme.typography.headlineSmall.copy(
-                                            fontFamily = NunitoFontFamily,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontFamily = BricolageFontFamily,
+                                            fontWeight = FontWeight.Bold
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )

@@ -24,12 +24,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -278,8 +281,10 @@ fun ExamEliminationScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 560.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 4.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp)
                         .testTag("exam_elimination_screen"),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -418,6 +423,8 @@ fun ExamEliminationScreen(
                                     },
                                     shape = RoundedCornerShape(50),
                                     color = if (isSel) palette.heroSurface else MaterialTheme.colorScheme.surface,
+                                    border = if (isSel) null else BorderStroke(1.dp, palette.border),
+                                    shadowElevation = if (palette.isDark || isSel) 0.dp else 1.dp,
                                     modifier = Modifier.testTag("elim_topic_${topic.name.lowercase()}")
                                 ) {
                                     Text(
@@ -453,6 +460,7 @@ fun ExamEliminationScreen(
                             .fillMaxSize()
                             .widthIn(max = 560.dp)
                             .align(Alignment.Center)
+                            .statusBarsPadding()
                             .navigationBarsPadding()
                             .padding(horizontal = 18.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -479,7 +487,8 @@ fun ExamEliminationScreen(
                             val isUrgent = selectedFormat.questionCap == null && remainingSec <= 10
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = if (isUrgent) palette.coralSoft else MaterialTheme.colorScheme.surface
+                                color = if (isUrgent) palette.coralSoft else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, if (isUrgent) palette.coral else palette.border)
                             ) {
                                 Text(
                                     text = if (selectedFormat.questionCap != null) {
@@ -686,7 +695,7 @@ fun ExamEliminationScreen(
                                         val border = when {
                                             isAnswered && isRight -> BorderStroke(1.5.dp, palette.success)
                                             isAnswered && isChosen && !isRight -> BorderStroke(1.5.dp, palette.coral)
-                                            else -> null
+                                            else -> BorderStroke(1.dp, palette.border)
                                         }
                                         val ink = when {
                                             isAnswered && isRight -> palette.successDeep

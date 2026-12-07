@@ -475,4 +475,179 @@ class MathQuestionGeneratorTest {
             assertTrue("Expected bracketed chain, got ${q.expression}", q.expression.startsWith("(") && q.expression.contains(") × "))
         }
     }
+
+    @Test
+    fun `all 170 quests stay within human-doable pace accuracy and streak bounds and assist is selective`() {
+        val nodes = GameCatalog.questNodes
+        nodes.forEach { n ->
+            val spq = n.durationSeconds.toDouble() / n.targetCorrect.toDouble()
+            val minDoableSpq = when {
+                n.difficulty == Difficulty.EXPERT && n.operation in setOf(
+                    OperationType.MUL, OperationType.DIV, OperationType.PERCENT, OperationType.CHAINS
+                ) -> 5.8
+                n.difficulty == Difficulty.EXPERT && n.operation == OperationType.MISSING -> 5.2
+                n.difficulty == Difficulty.EXPERT -> 4.3
+                n.difficulty == Difficulty.HARD -> 4.1
+                else -> 3.8
+            }
+            assertTrue(
+                "Stage ${n.stageNumber} (${n.title}) pace too tight: ${"%.2f".format(spq)}s/q < ${minDoableSpq}s/q",
+                spq >= minDoableSpq
+            )
+            assertTrue(
+                "Stage ${n.stageNumber} (${n.title}) accuracy target ${n.targetAccuracy}% exceeds 92% ceiling",
+                n.targetAccuracy <= 92
+            )
+            if (n.targetCombo > 0) {
+                assertTrue(
+                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds targetCorrect ${n.targetCorrect}",
+                    n.targetCombo <= n.targetCorrect
+                )
+                val maxDoableCombo = if (n.difficulty == Difficulty.EXPERT) 14 else 15
+                assertTrue(
+                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds doable ceiling $maxDoableCombo",
+                    n.targetCombo <= maxDoableCombo
+                )
+            }
+        }
+
+        // Selective countermeasure: only a curated subset of tough bottleneck quests, NOT all 170
+        val assistNodes = nodes.filter { it.assistEligible }
+        assertTrue(
+            "Expected selective subset of assist-eligible quests (15..35), got ${assistNodes.size}",
+            assistNodes.size in 15..35
+        )
+        // Early warmups and final Grandmaster boss stay pure
+        assertFalse("Stage 1 should not use adaptive assist", nodes.first().assistEligible)
+        assertFalse("Final boss Omega Potato should remain pure", nodes.last().assistEligible)
+
+        // Verify withAdaptiveAssist eases eligible stages and leaves ineligible stages untouched
+        val eligible = assistNodes.first()
+        val assisted = eligible.withAdaptiveAssist(true)
+        assertTrue(assisted.assistActive)
+        assertTrue(assisted.targetCorrect < eligible.targetCorrect)
+        assertTrue(assisted.targetAccuracy <= eligible.targetAccuracy)
+        assertEquals(1, assisted.evaluateStars(assisted.targetCorrect, assisted.targetAccuracy, assisted.targetCombo))
+
+        val pure = nodes.first()
+        val pureUnchanged = pure.withAdaptiveAssist(true)
+        assertFalse(pureUnchanged.assistActive)
+        assertEquals(pure.targetCorrect, pureUnchanged.targetCorrect)
+        assertEquals(pure.targetAccuracy, pureUnchanged.targetAccuracy)
+
+        // Verify non-destructive Room migrations through 12 -> 13 are registered
+        assertTrue(com.example.data.local.NumSparkDatabase.ALL_MIGRATIONS.size >= 6)
+    }
+
+    @Test
+    fun `limited time frost mascot lasts 30 days costs 6000c and stays permanently if owned`() {
+        val freya = GameCatalog.mascots.first { it.id == GameCatalog.FROST_QUEEN_MASCOT_ID }
+        assertEquals(6000, freya.costCoins)
+        assertTrue(freya.isLimitedTime)
+        assertEquals(30, freya.limitedDurationDays)
+        assertEquals("GETFREYA", GameCatalog.FROST_PROMO_CODE)
+        assertEquals(3, GameCatalog.FROST_PROMO_MAX_POPUPS)
+
+        val tiara = GameCatalog.rewards.first { it.id == "hat_frost_tiara" }
+        val blizzard = GameCatalog.rewards.first { it.id == "fx_frost_blizzard" }
+        assertEquals(GameCatalog.FROST_QUEEN_MASCOT_ID, tiara.exclusiveMascotId)
+        assertEquals(GameCatalog.FROST_QUEEN_MASCOT_ID, blizzard.exclusiveMascotId)
+
+        val firstSeen = 20_000L
+        assertEquals(30, GameCatalog.limitedEventDaysRemaining(firstSeen, firstSeen))
+        assertEquals(15, GameCatalog.limitedEventDaysRemaining(firstSeen, firstSeen + 15))
+        assertEquals(1, GameCatalog.limitedEventDaysRemaining(firstSeen, firstSeen + 29))
+        assertEquals(0, GameCatalog.limitedEventDaysRemaining(firstSeen, firstSeen + 30))
+        assertEquals(0, GameCatalog.limitedEventDaysRemaining(firstSeen, firstSeen + 45))
+
+        // Unowned: visible during 30-day window, hidden once expired
+        assertTrue(GameCatalog.isMascotVisibleInShop(freya, isOwned = false, firstSeen, firstSeen))
+        assertTrue(GameCatalog.isMascotVisibleInShop(freya, isOwned = false, firstSeen, firstSeen + 29))
+        assertFalse(GameCatalog.isMascotVisibleInShop(freya, isOwned = false, firstSeen, firstSeen + 30))
+        assertFalse(GameCatalog.isRewardVisibleInShop(tiara, emptySet(), firstSeen, firstSeen + 30))
+        assertFalse(GameCatalog.isRewardVisibleInShop(blizzard, emptySet(), firstSeen, firstSeen + 30))
+
+        // Owned: Freya AND her exclusive gear stay permanently available forever even after 30 days / 1 year
+        val ownedMascotOnly = setOf(GameCatalog.FROST_QUEEN_MASCOT_ID)
+        val ownedWithGear = setOf(GameCatalog.FROST_QUEEN_MASCOT_ID, "hat_frost_tiara", "fx_frost_blizzard")
+        assertTrue(GameCatalog.isMascotVisibleInShop(freya, isOwned = true, firstSeen, firstSeen + 30))
+        assertTrue(GameCatalog.isMascotVisibleInShop(freya, isOwned = true, firstSeen, firstSeen + 365))
+        assertTrue(GameCatalog.isRewardVisibleInShop(tiara, ownedMascotOnly, firstSeen, firstSeen + 365))
+        assertTrue(GameCatalog.isRewardVisibleInShop(blizzard, ownedMascotOnly, firstSeen, firstSeen + 365))
+        assertTrue(GameCatalog.isRewardVisibleInShop(tiara, ownedWithGear, firstSeen, firstSeen + 365))
+        assertTrue(GameCatalog.isRewardVisibleInShop(blizzard, ownedWithGear, firstSeen, firstSeen + 365))
+
+        // Launch popup banner: shown only on first 3 opens (counts 0, 1, 2), never at 3+, never once owned, never after 30d
+        assertTrue(GameCatalog.shouldShowFrostPromoPopup(isOwned = false, shownCount = 0, firstSeen, firstSeen))
+        assertTrue(GameCatalog.shouldShowFrostPromoPopup(isOwned = false, shownCount = 1, firstSeen, firstSeen + 5))
+        assertTrue(GameCatalog.shouldShowFrostPromoPopup(isOwned = false, shownCount = 2, firstSeen, firstSeen + 29))
+        assertFalse(GameCatalog.shouldShowFrostPromoPopup(isOwned = false, shownCount = 3, firstSeen, firstSeen))
+        assertFalse(GameCatalog.shouldShowFrostPromoPopup(isOwned = true, shownCount = 0, firstSeen, firstSeen))
+        assertFalse(GameCatalog.shouldShowFrostPromoPopup(isOwned = false, shownCount = 0, firstSeen, firstSeen + 30))
+
+        // GETFREYA promo code: valid within 30 days, expired from day 30 onward
+        assertTrue(GameCatalog.canRedeemFrostGiveaway(firstSeen, firstSeen))
+        assertTrue(GameCatalog.canRedeemFrostGiveaway(firstSeen, firstSeen + 29))
+        assertFalse(GameCatalog.canRedeemFrostGiveaway(firstSeen, firstSeen + 30))
+        assertFalse(GameCatalog.canRedeemFrostGiveaway(firstSeen, firstSeen + 90))
+
+        // Freya custom dialogue suite: 8 unique tap lines + bespoke exclusive gear reactions
+        val tapReplies = (1..8).map {
+            com.example.data.model.CompanionVoice.playfulReply(GameCatalog.FROST_QUEEN_MASCOT_ID, "Alex", it)
+        }.toSet()
+        assertEquals(8, tapReplies.size)
+        val crownLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Diadem", 0)
+        val snowLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Borealis Snowfall", 0)
+        assertTrue(crownLine.contains("crown", ignoreCase = true))
+        assertTrue(snowLine.contains("snowfall", ignoreCase = true))
+    }
+
+    @Test
+    fun `memory vault individual tables cover 2 to 25 cleanly and support custom ordered or shuffled practice`() {
+        val groupedBases = com.example.data.model.TableTierGroup.entries.flatMap { it.bases }
+        assertEquals((2..25).toList(), groupedBases)
+        assertEquals(groupedBases.size, groupedBases.toSet().size)
+
+        // Single table full glance list (×1..×10) and core list (×2..×9)
+        for (base in 2..25) {
+            val full = com.example.data.model.MemoryCatalog.factsForTable(base, includeTrivial = true)
+            assertEquals(10, full.size)
+            full.forEachIndexed { idx, item ->
+                val mult = idx + 1
+                assertEquals("tbl_${base}_$mult", item.key)
+                assertEquals(base * mult, item.numericAnswer)
+                assertTrue("Expected cue for ${item.key}", item.memoryCue.isNotBlank())
+            }
+            val core = com.example.data.model.MemoryCatalog.factsForTable(base, includeTrivial = false)
+            assertEquals(8, core.size)
+            assertEquals("tbl_${base}_2", core.first().key)
+            assertEquals("tbl_${base}_9", core.last().key)
+        }
+
+        // Ordered single-table practice preserves ascending 1..10 sequence
+        val ordered17 = com.example.data.model.MemoryCatalog.buildCustomTablesDrillQueue(
+            selectedBases = setOf(17),
+            progressMap = emptyMap(),
+            count = 10,
+            ordered = true,
+            includeTrivialEnds = true
+        )
+        assertEquals(10, ordered17.size)
+        assertEquals((1..10).map { "tbl_17_$it" }, ordered17.map { it.key })
+
+        // Custom multi-table practice restricts strictly to selected bases and respects count
+        val customMix = com.example.data.model.MemoryCatalog.buildCustomTablesDrillQueue(
+            selectedBases = setOf(7, 13, 19),
+            progressMap = emptyMap(),
+            count = 12,
+            ordered = false,
+            includeTrivialEnds = false
+        )
+        assertEquals(12, customMix.size)
+        assertTrue(customMix.all { item ->
+            val base = item.key.removePrefix("tbl_").substringBefore('_').toInt()
+            val mult = item.key.substringAfterLast('_').toInt()
+            base in setOf(7, 13, 19) && mult in 2..9
+        })
+    }
 }

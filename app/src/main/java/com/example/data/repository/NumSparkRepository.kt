@@ -34,6 +34,12 @@ data class OperationAttemptRecord(
     val responseMs: Long
 )
 
+sealed class RedeemCodeResult {
+    data class CoinsGranted(val code: String, val message: String) : RedeemCodeResult()
+    data class MascotUnlocked(val mascot: MascotDefinition, val alreadyOwned: Boolean) : RedeemCodeResult()
+    data class Failed(val message: String) : RedeemCodeResult()
+}
+
 class NumSparkRepository(private val dao: NumSparkDao) {
 
     fun currentEpochDay(): Long {
@@ -84,22 +90,56 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun ensureInitialized() {
+        val today = currentEpochDay()
         val existing = dao.getProfileOnce()
         if (existing == null) {
-            dao.upsertProfile(UserProfileEntity())
+            dao.upsertProfile(UserProfileEntity(frostEventFirstSeenEpochDay = today))
         } else {
             val removedMascots = setOf("mascot_nyx", "mascot_shen", "mascot_kuro")
             val removedHats = setOf("hat_nyx_eclipse", "hat_shen_celestial", "hat_kuro_kitsune")
             val cleanMascot = if (existing.equippedMascotId in removedMascots) "mascot_pip" else existing.equippedMascotId
             val cleanHat = if (existing.equippedHatId in removedHats) "hat_none" else existing.equippedHatId
-            if (cleanMascot != existing.equippedMascotId || cleanHat != existing.equippedHatId) {
-                dao.upsertProfile(existing.copy(equippedMascotId = cleanMascot, equippedHatId = cleanHat))
+            val firstSeenFrost = if (existing.frostEventFirstSeenEpochDay <= 0L) today else existing.frostEventFirstSeenEpochDay
+            if (cleanMascot != existing.equippedMascotId ||
+                cleanHat != existing.equippedHatId ||
+                firstSeenFrost != existing.frostEventFirstSeenEpochDay
+            ) {
+                dao.upsertProfile(
+                    existing.copy(
+                        equippedMascotId = cleanMascot,
+                        equippedHatId = cleanHat,
+                        frostEventFirstSeenEpochDay = firstSeenFrost
+                    )
+                )
             }
         }
         listOf("mascot_pip", "title_spark", "hat_none", "color_default", "color_sky", "fx_none").forEach {
             dao.insertUnlockedReward(UnlockedRewardEntity(it))
         }
         ensureMissions()
+    }
+
+    /**
+     * Checks whether the limited-time Freya launch popup should appear on this app open.
+     * Shows at most [GameCatalog.FROST_PROMO_MAX_POPUPS] (3) times after updating,
+     * never once Freya is owned, and never after the 30-day window expires.
+     */
+    suspend fun consumeFrostPromoPopupIfEligible(): Boolean {
+        ensureInitialized()
+        val profile = dao.getProfileOnce() ?: return false
+        if (!profile.onboardingCompleted) return false
+        val isOwned = dao.isRewardUnlocked(GameCatalog.FROST_QUEEN_MASCOT_ID)
+        val eligible = GameCatalog.shouldShowFrostPromoPopup(
+            isOwned = isOwned,
+            shownCount = profile.frostPromoPopupShownCount,
+            firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+            todayEpochDay = currentEpochDay()
+        )
+        if (!eligible) return false
+        dao.upsertProfile(
+            profile.copy(frostPromoPopupShownCount = profile.frostPromoPopupShownCount + 1)
+        )
+        return true
     }
 
     suspend fun ensureMissions() {
@@ -192,6 +232,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         peakTier: Int,
         attempts: List<OperationAttemptRecord>,
         questNodeId: String? = null,
+        questAssistApplied: Boolean = false,
         botId: String? = null,
         botScore: Int = 0,
         missedQuestions: List<MissedQuestionReview> = emptyList()
@@ -252,35 +293,69 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
+            GameCatalog.FROST_QUEEN_MASCOT_ID -> {
+                xpEarned = (xpEarned * 1.25).roundToInt()
+                coinsEarned = (coinsEarned * 1.25).roundToInt()
+            }
         }
 
-        // Quest progression (respecting precision, combo, squares, speed, boss rules!)
+        // Quest progression (respecting precision, combo, squares, speed, boss, and 3-fail adaptive assist rules)
         var questStars = 0
         var questCleared = false
+        var questAssistActive = false
+        var questAssistNextRun = false
         if (mode == GameMode.QUEST && questNodeId != null) {
-            val node = GameCatalog.getQuestById(questNodeId)
-            val earnedStars = node.evaluateStars(
+            val baseNode = GameCatalog.getQuestById(questNodeId)
+            val prev = dao.getQuestProgressOnce(questNodeId)
+            val previouslyCleared = (prev?.starsEarned ?: 0) > 0
+            val assistActiveNow = baseNode.assistEligible && !previouslyCleared &&
+                (questAssistApplied || (prev?.consecutiveFailures ?: 0) >= 3)
+            questAssistActive = assistActiveNow
+            val effectiveNode = baseNode.withAdaptiveAssist(assistActiveNow)
+
+            val normalStars = baseNode.evaluateStars(
                 correctCount = correctCount,
                 accuracyPercent = accuracy,
                 maxCombo = maxCombo
             )
+            val assistedStars = if (assistActiveNow) {
+                effectiveNode.evaluateStars(
+                    correctCount = correctCount,
+                    accuracyPercent = accuracy,
+                    maxCombo = maxCombo
+                ).coerceAtMost(1)
+            } else 0
+            val earnedStars = maxOf(normalStars, assistedStars)
+
             if (earnedStars > 0) {
                 questCleared = true
                 questStars = earnedStars
-                val prev = dao.getQuestProgressOnce(questNodeId)
-                if (prev == null) {
-                    xpEarned += node.rewardXp
-                    coinsEarned += node.rewardCoins
+                if (!previouslyCleared) {
+                    xpEarned += baseNode.rewardXp
+                    coinsEarned += baseNode.rewardCoins
                 } else {
-                    xpEarned += node.rewardXp / 3
-                    coinsEarned += node.rewardCoins / 3
+                    xpEarned += baseNode.rewardXp / 3
+                    coinsEarned += baseNode.rewardCoins / 3
                 }
                 dao.upsertQuestProgress(
                     QuestProgressEntity(
                         nodeId = questNodeId,
                         starsEarned = maxOf(prev?.starsEarned ?: 0, questStars),
                         bestScore = maxOf(prev?.bestScore ?: 0, score),
-                        bestAccuracy = maxOf(prev?.bestAccuracy ?: 0, accuracy)
+                        bestAccuracy = maxOf(prev?.bestAccuracy ?: 0, accuracy),
+                        consecutiveFailures = 0
+                    )
+                )
+            } else if (!previouslyCleared && baseNode.assistEligible) {
+                val nextFailures = (prev?.consecutiveFailures ?: 0) + 1
+                questAssistNextRun = nextFailures >= 3
+                dao.upsertQuestProgress(
+                    QuestProgressEntity(
+                        nodeId = questNodeId,
+                        starsEarned = 0,
+                        bestScore = maxOf(prev?.bestScore ?: 0, score),
+                        bestAccuracy = maxOf(prev?.bestAccuracy ?: 0, accuracy),
+                        consecutiveFailures = nextFailures
                     )
                 )
             }
@@ -522,6 +597,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             questNodeId = questNodeId,
             questStarsEarned = questStars,
             questCleared = questCleared,
+            questAssistActive = questAssistActive,
+            questAssistNextRun = questAssistNextRun,
             botName = botName,
             botScore = botScore,
             wonBotMatch = wonBot,
@@ -569,6 +646,14 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(mascot.id)
         if (!isOwnedInDb) {
+            if (mascot.isLimitedTime) {
+                val daysLeft = GameCatalog.limitedEventDaysRemaining(
+                    firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                    todayEpochDay = currentEpochDay(),
+                    durationDays = mascot.limitedDurationDays
+                )
+                if (daysLeft <= 0) return false
+            }
             if (mascot.costCoins > 0 && profile.sparkCoins < mascot.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
             if (inserted == -1L) {
@@ -864,20 +949,46 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     /**
-     * Developer / Tester Redeem Code:
-     * "FRENCHFRIES" grants Spark Coins without bypassing mascot, gear, or quest unlocks.
+     * Promo & Tester Redeem Codes:
+     * - "FRENCHFRIES": grants Spark Coins without bypassing unlocks.
+     * - "GETFREYA": unlocks the limited-time Freya mascot permanently if redeemed within 30 days.
      */
-    suspend fun redeemCode(rawCode: String): String? {
+    suspend fun redeemCode(rawCode: String): RedeemCodeResult {
         ensureInitialized()
         val normalized = rawCode.trim().replace(" ", "").uppercase()
-        if (normalized != "FRENCHFRIES") return null
-
         val p = dao.getProfileOnce() ?: UserProfileEntity()
-        val grantedCoins = if (p.sparkCoins < 99_999) 99_999 else p.sparkCoins + 10_000
-        dao.upsertProfile(
-            p.copy(sparkCoins = grantedCoins)
-        )
-        return "FRENCHFRIES redeemed! Coins added to your balance."
+        return when (normalized) {
+            "FRENCHFRIES" -> {
+                val grantedCoins = if (p.sparkCoins < 99_999) 99_999 else p.sparkCoins + 10_000
+                dao.upsertProfile(
+                    p.copy(sparkCoins = grantedCoins)
+                )
+                RedeemCodeResult.CoinsGranted(
+                    code = normalized,
+                    message = "FRENCHFRIES redeemed! Coins added to your balance."
+                )
+            }
+            GameCatalog.FROST_PROMO_CODE -> {
+                val freya = GameCatalog.getMascotById(GameCatalog.FROST_QUEEN_MASCOT_ID)
+                val alreadyOwned = dao.isRewardUnlocked(freya.id)
+                if (alreadyOwned) {
+                    dao.upsertProfile(p.copy(equippedMascotId = freya.id))
+                    return RedeemCodeResult.MascotUnlocked(mascot = freya, alreadyOwned = true)
+                }
+                if (!GameCatalog.canRedeemFrostGiveaway(p.frostEventFirstSeenEpochDay, currentEpochDay())) {
+                    return RedeemCodeResult.Failed("GETFREYA has expired — Freya's 30-day event has ended.")
+                }
+                dao.insertUnlockedReward(UnlockedRewardEntity(freya.id))
+                dao.upsertProfile(
+                    p.copy(
+                        equippedMascotId = freya.id,
+                        equippedColorId = "color_default"
+                    )
+                )
+                RedeemCodeResult.MascotUnlocked(mascot = freya, alreadyOwned = false)
+            }
+            else -> RedeemCodeResult.Failed("Invalid code.")
+        }
     }
 
     suspend fun updateNumpadCalculatorLayout(calculatorLayout: Boolean) {

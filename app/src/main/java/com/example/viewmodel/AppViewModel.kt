@@ -150,6 +150,36 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
     private val _showAppTour = MutableStateFlow(false)
     val showAppTour: StateFlow<Boolean> = _showAppTour.asStateFlow()
 
+    private val _recentQuestClearId = MutableStateFlow<String?>(null)
+    val recentQuestClearId: StateFlow<String?> = _recentQuestClearId.asStateFlow()
+
+    private val _showFrostPromoPopup = MutableStateFlow(false)
+    val showFrostPromoPopup: StateFlow<Boolean> = _showFrostPromoPopup.asStateFlow()
+    private var checkedFrostPromoThisLaunch = false
+
+    fun checkFrostPromoPopupOnLaunch() {
+        if (checkedFrostPromoThisLaunch) return
+        checkedFrostPromoThisLaunch = true
+        viewModelScope.launch {
+            val shouldShow = repository.consumeFrostPromoPopupIfEligible()
+            if (shouldShow) {
+                _showFrostPromoPopup.value = true
+            }
+        }
+    }
+
+    fun dismissFrostPromoPopup() {
+        _showFrostPromoPopup.value = false
+    }
+
+    fun notifyQuestCleared(questNodeId: String) {
+        _recentQuestClearId.value = questNodeId
+    }
+
+    fun consumeRecentQuestClear() {
+        _recentQuestClearId.value = null
+    }
+
     val todayEpochDay: Long get() = repository.currentEpochDay()
 
     init {
@@ -195,10 +225,26 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
             val alreadyUnlocked = unlockedRewardIds.value.contains(mascot.id)
             val ok = repository.buyOrEquipMascot(mascot, alreadyUnlocked)
             when {
-                !ok -> _toastMessage.value = "Need ${mascot.costCoins} coins to unlock ${mascot.name}"
+                !ok -> {
+                    val expired = mascot.isLimitedTime && !alreadyUnlocked &&
+                        com.example.data.model.GameCatalog.limitedEventDaysRemaining(
+                            firstSeenEpochDay = profile.value.frostEventFirstSeenEpochDay,
+                            todayEpochDay = todayEpochDay,
+                            durationDays = mascot.limitedDurationDays
+                        ) <= 0
+                    _toastMessage.value = if (expired) {
+                        "${mascot.name}'s 30-day limited event has ended"
+                    } else {
+                        "Need ${mascot.costCoins} coins to unlock ${mascot.name}"
+                    }
+                }
                 !alreadyUnlocked -> {
+                    if (mascot.id == com.example.data.model.GameCatalog.FROST_QUEEN_MASCOT_ID) {
+                        _showFrostPromoPopup.value = false
+                    }
                     SoundEffectEngine.playMascotUnlockFanfare(mascot.id)
                     val rarity = when {
+                        mascot.isLimitedTime -> "LIMITED EDITION SOVEREIGN"
                         mascot.costCoins >= 1400 -> "LEGENDARY COMPANION"
                         mascot.costCoins >= 700 -> "EPIC COMPANION"
                         else -> "NEW COMPANION"
@@ -416,27 +462,53 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
 
     fun redeemCode(code: String) {
         viewModelScope.launch {
-            val msg = repository.redeemCode(code)
-            if (msg != null) {
-                SoundEffectEngine.playUnlockFanfare()
-                val p = profile.value
-                _unlockEvent.value = UnlockCelebrationEvent(
-                    id = "redeem_${code.trim().uppercase()}_${System.currentTimeMillis()}",
-                    title = "99,999 Coins",
-                    subtitle = "Code ${code.trim().uppercase()} redeemed",
-                    rarityLabel = "COIN DROP",
-                    perkLabel = null,
-                    mascotId = p.equippedMascotId,
-                    hatId = p.equippedHatId,
-                    colorId = p.equippedColorId,
-                    fxId = p.equippedFxId,
-                    accentHex = 0xFF38BDF8,
-                    isMascot = false,
-                    ctaLabel = "Awesome!"
-                )
-            } else {
-                SoundEffectEngine.playTap()
-                _toastMessage.value = "Invalid code."
+            when (val result = repository.redeemCode(code)) {
+                is com.example.data.repository.RedeemCodeResult.CoinsGranted -> {
+                    SoundEffectEngine.playUnlockFanfare()
+                    val p = profile.value
+                    _unlockEvent.value = UnlockCelebrationEvent(
+                        id = "redeem_${result.code}_${System.currentTimeMillis()}",
+                        title = "99,999 Coins",
+                        subtitle = "Code ${result.code} redeemed",
+                        rarityLabel = "COIN DROP",
+                        perkLabel = null,
+                        mascotId = p.equippedMascotId,
+                        hatId = p.equippedHatId,
+                        colorId = p.equippedColorId,
+                        fxId = p.equippedFxId,
+                        accentHex = 0xFF38BDF8,
+                        isMascot = false,
+                        ctaLabel = "Awesome!"
+                    )
+                }
+                is com.example.data.repository.RedeemCodeResult.MascotUnlocked -> {
+                    _showFrostPromoPopup.value = false
+                    if (result.alreadyOwned) {
+                        SoundEffectEngine.playMascotJoy(variant = 0, mascotId = result.mascot.id)
+                        _toastMessage.value = "You already own ${result.mascot.name}! Equipped as your buddy."
+                    } else {
+                        SoundEffectEngine.playMascotUnlockFanfare(result.mascot.id)
+                        val p = profile.value
+                        _unlockEvent.value = UnlockCelebrationEvent(
+                            id = result.mascot.id,
+                            title = result.mascot.name,
+                            subtitle = "${result.mascot.speciesLabel} · ${result.mascot.personality}",
+                            rarityLabel = "LIMITED EDITION GIVEAWAY",
+                            perkLabel = result.mascot.perkLabel,
+                            mascotId = result.mascot.id,
+                            hatId = p.equippedHatId,
+                            colorId = "color_default",
+                            fxId = p.equippedFxId,
+                            accentHex = result.mascot.accentHex,
+                            isMascot = true,
+                            customNote = "Unlocked via GETFREYA · Keep Freya & her exclusive Studio ice gear forever!"
+                        )
+                    }
+                }
+                is com.example.data.repository.RedeemCodeResult.Failed -> {
+                    SoundEffectEngine.playTap()
+                    _toastMessage.value = result.message
+                }
             }
         }
     }

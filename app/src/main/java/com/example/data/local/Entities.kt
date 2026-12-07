@@ -52,7 +52,9 @@ data class UserProfileEntity(
     val dailyWorkoutEpochDay: Long = 0L,
     val dailyWorkoutStepsMask: Int = 0,
     val completedLessonIds: String = "",
-    val numpadCalculatorLayout: Boolean = false
+    val numpadCalculatorLayout: Boolean = false,
+    val frostEventFirstSeenEpochDay: Long = 0L,
+    val frostPromoPopupShownCount: Int = 0
 )
 
 @Entity(tableName = "session_history")
@@ -85,7 +87,8 @@ data class QuestProgressEntity(
     val starsEarned: Int,
     val bestScore: Int,
     val bestAccuracy: Int,
-    val completedAtMillis: Long = System.currentTimeMillis()
+    val completedAtMillis: Long = System.currentTimeMillis(),
+    val consecutiveFailures: Int = 0
 )
 
 @Entity(tableName = "unlocked_rewards")

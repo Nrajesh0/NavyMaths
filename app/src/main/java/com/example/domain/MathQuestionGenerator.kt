@@ -491,10 +491,10 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
                     else -> pickNonRound(13, 32) to pickNonRound(12, 27)
                 }
                 Difficulty.EXPERT -> when (tier) {
-                    1 -> pickNonRound(14, 42) to pickNonRound(12, 26)
-                    2 -> pickNonRound(18, 58) to pickNonRound(13, 34)
-                    3 -> pickNonRound(23, 78) to pickNonRound(14, 40)
-                    else -> pickNonRound(27, 96) to pickNonRound(16, 49)
+                    1 -> pickNonRound(14, 38) to pickNonRound(12, 24)
+                    2 -> pickNonRound(17, 52) to pickNonRound(13, 30)
+                    3 -> pickNonRound(21, 68) to pickNonRound(13, 36)
+                    else -> pickNonRound(24, 84) to pickNonRound(15, 42)
                 }
             }
         }
@@ -550,10 +550,10 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
                 else -> random.nextInt(11, 31) to random.nextInt(16, 52)
             }
             Difficulty.EXPERT -> when (tier) {
-                1 -> random.nextInt(11, 29) to random.nextInt(15, 48)
-                2 -> random.nextInt(12, 35) to random.nextInt(18, 60)
-                3 -> random.nextInt(13, 41) to random.nextInt(21, 72)
-                else -> random.nextInt(15, 48) to random.nextInt(24, 86)
+                1 -> random.nextInt(11, 26) to random.nextInt(14, 42)
+                2 -> random.nextInt(12, 30) to random.nextInt(16, 50)
+                3 -> random.nextInt(12, 34) to random.nextInt(18, 58)
+                else -> random.nextInt(13, 38) to random.nextInt(21, 68)
             }
         }
         val dividend = divisor * quotient
@@ -667,7 +667,7 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         if (drillFocus == QuestDrillFocus.PERCENT_EIGHTHS) {
             val eighths = listOf(1 to "12.5", 3 to "37.5", 5 to "62.5", 7 to "87.5")
             val (num, pctLabel) = eighths[random.nextInt(eighths.size)]
-            val mult = random.nextInt(4, 24 + tier * 6)
+            val mult = random.nextInt(3, 18 + tier * 4)
             val base = 8 * mult
             val ans = num * mult
             val hint = if (num == 1) {

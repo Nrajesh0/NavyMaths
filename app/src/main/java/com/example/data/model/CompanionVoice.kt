@@ -11,6 +11,7 @@ import java.util.Calendar
  * - Aero (Arc-Suit Hero): Confident, witty crimson-and-gold jet-suit ace powered by a cyan arc core
  * - Byte (8-Bit Bot): Chaotic retro arcade gamer
  * - Lumi (Starlight Axolotl): Neon bioluminescent axolotl with effortless main-character energy
+ * - Freya (Frost Sovereign): Regal glacial princess commanding aurora frost & crystal serenity
  */
 object CompanionVoice {
 
@@ -37,6 +38,7 @@ object CompanionVoice {
                 "mascot_pebble" -> "$streak days at Mach speed, $firstName! Arc core at 100%!"
                 "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
                 "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
+                "mascot_frost_queen" -> "$streak days of glacial poise, $firstName. Unstoppable grace!"
                 else -> "$streak-day streak, $firstName! Feet barely touching the ground!"
             }
         }
@@ -66,6 +68,12 @@ object CompanionVoice {
                 in 20..23, in 0..4 -> "Neon glow hours, $firstName! Let's cook a new PB~"
                 else -> "Heyyy $firstName! Gills glowing, brain flowing!"
             }
+            "mascot_frost_queen" -> when (hour) {
+                in 5..11 -> "Crisp morning frost, $firstName. Let clarity guide every answer."
+                in 12..16 -> "Welcome back, $firstName. Poise, precision, and crystal speed."
+                in 17..20 -> "Twilight frost settles in, $firstName. Ready for a radiant run?"
+                else -> "The aurora dances bright tonight, $firstName. Shall we begin?"
+            }
             else -> when (hour) {
                 in 5..11 -> "Up already, $firstName?! Let's race the sunrise!"
                 in 22..23, in 0..4 -> "Still awake, $firstName? Quick blitz before sleep!"
@@ -86,6 +94,11 @@ object CompanionVoice {
             "mascot_pebble" -> "Armor bay open, $firstName! Which paint job are we flying?"
             "mascot_bloop" -> "CHARACTER SELECT!! PICK MY SKIN, ${firstName.uppercase()}!"
             "mascot_astro" -> "Glow-up check, $firstName! Let's pick an iconic look~"
+            "mascot_frost_queen" -> when (hour) {
+                in 5..11 -> "Morning light in the ice atelier, $firstName. Shall we weave a new look?"
+                in 20..23, in 0..4 -> "Starlight shimmers across the crystal hall, $firstName. Pick our regalia."
+                else -> "The ice palace atelier awaits, $firstName. Ready for frost couture?"
+            }
             else -> if (hour in 5..11) "Morning makeover, $firstName! Make me look fast!"
             else "Ooh, gear swap! Pick something electric, $firstName!"
         }
@@ -130,6 +143,16 @@ object CompanionVoice {
                     "Wait, this color combo is actually iconic, $firstName!",
                     "Bubble check: immaculate."
                 )
+                "mascot_frost_queen" -> listOf(
+                    "Every snowflake is pure symmetry — just like clean math.",
+                    "Crystal clarity turns hard numbers effortless, $firstName.",
+                    "Aurora shimmer suits a true grandmaster.",
+                    "Let the cold sharpen your focus to diamond brilliance.",
+                    "Glacier Diadem + Borealis Snowfall? Pure northern majesty~",
+                    "Not a single snowflake rushes, yet every crystal lands right on time.",
+                    "You unlocked a 30-day sovereign, $firstName — let's shine forever!",
+                    "Tap me again if you want to see another frost spell!"
+                )
                 else -> listOf(
                     "Wait — does a visor make me 10% faster?",
                     "18 × 5 = 90! Bet I said it first!",
@@ -168,6 +191,18 @@ object CompanionVoice {
                     "Catch the wave and let the combos stack, $firstName!",
                     "Every tricky number has a shortcut hiding inside.",
                     "Your brain is literally glowing right now!"
+                )
+                "mascot_frost_queen" -> listOf(
+                    "Breathe in stillness, strike with glacial speed, $firstName.",
+                    "Freeze the noise — let every answer crystallize instantly.",
+                    "25² = 625. Effortless as drifting snow.",
+                    "Even the tallest peak falls one crisp step at a time.",
+                    "Cool nerves win tight timers — I've got your back, $firstName!",
+                    "Let's paint the leaderboard in frost and starlight!",
+                    "12.5% is simply dividing by 8 — clean as cut diamond.",
+                    "A calm mind calculates twice as fast as a rushed one.",
+                    "Your +25% sovereign blessing is active — go claim those coins!",
+                    "Ready for a flurry of perfect streaks, $firstName?"
                 )
                 else -> listOf(
                     "17 × 4 = 68! Boom! Your turn!",
@@ -217,6 +252,16 @@ object CompanionVoice {
                 "Certified main-character boop!",
                 "Let's go make the leaderboard sparkle!"
             )
+            "mascot_frost_queen" -> listOf(
+                "A glacial pirouette — sparkling just for you, $firstName!",
+                "Feel the aurora rise! Clarity makes every problem weightless.",
+                "Care to waltz on frost? Watch the diamond trails shimmer!",
+                "Snowstorm finale! *crystalline snowflakes burst into starlight*",
+                "Twin ice spires — summoned at your command, $firstName!",
+                "Look up — I wove the northern lights across the sky!",
+                "A sovereign's curtsy for my favorite speedster~",
+                "Crystal supernova! Not even the fastest clock can melt our focus!"
+            )
             else -> listOf(
                 "Whoa!! Fast reflexes, $firstName!",
                 "Tag! You're it — race you to 30 QPM!",
@@ -258,6 +303,18 @@ object CompanionVoice {
                 "Wait, $itemName goes crazy with my gills!",
                 "10/10 glow-up!"
             )[Math.floorMod(nonce, 3)]
+            "mascot_frost_queen" -> when (itemName) {
+                "Glacier Diadem" -> "My true crown returns! Look how the diamond prism catches the aurora."
+                "Borealis Snowfall" -> "Let the northern winds dance — my signature snowfall is complete!"
+                else -> listOf(
+                    "$itemName shimmers like freshly spun frost!",
+                    "Regal perfection — $itemName catches the aurora beautifully.",
+                    "Enchanting choice! $itemName feels sculpted from starlight.",
+                    "Crisp, luminous, and unmistakably sovereign — $itemName fits right in.",
+                    "Ooh, $itemName brings out my glacial sparkle!",
+                    "Now this is palace-worthy styling with $itemName!"
+                )[Math.floorMod(nonce, 6)]
+            }
             else -> listOf(
                 "$itemName looks FAST!",
                 "Whoa, $itemName gives me sprint energy!",
@@ -272,6 +329,7 @@ object CompanionVoice {
         "mascot_pebble" -> "\"Arc core online — let's fly past every limit!\""
         "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
         "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
+        "mascot_frost_queen" -> "\"Let the frost awaken — crystal clarity is ours!\""
         else -> "\"Clock's ticking — let's fly!\""
     }
 }

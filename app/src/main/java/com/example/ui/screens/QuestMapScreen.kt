@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +91,7 @@ import com.example.ui.components.StickyChapterNavigatorBar
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -99,6 +105,8 @@ fun QuestMapScreen(
     onStartQuest: (QuestNode) -> Unit,
     onClaimChest: (ChapterChest) -> Unit,
     onOpenSettings: () -> Unit,
+    recentQuestClearId: String? = null,
+    onConsumeRecentQuestClear: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
@@ -240,15 +248,87 @@ fun QuestMapScreen(
         }
     }
 
+    // Post-quest map progression animation state (dotted line fill + spark -> next node unlock bloom)
+    var animatingClearedIndex by remember { mutableIntStateOf(-1) }
+    var animatingNextIndex by remember { mutableIntStateOf(-1) }
+    val pathFillAnim = remember { Animatable(1f) }
+    val nextUnlockScale = remember { Animatable(1f) }
+    val nextUnlockBurst = remember { Animatable(0f) }
+
     // Scroll straight to the player's active frontier on first visit if they've progressed past Ch 1
     var didInitialAutoScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!didInitialAutoScroll && frontierIndex >= 4) {
+        if (!didInitialAutoScroll && recentQuestClearId == null && frontierIndex >= 4) {
             didInitialAutoScroll = true
             listState.scrollToItem((1 + frontierIndex - 1).coerceAtLeast(1))
         } else {
             didInitialAutoScroll = true
         }
+    }
+
+    // Choreographed map advance when returning after clearing a quest stage
+    LaunchedEffect(recentQuestClearId) {
+        val clearedId = recentQuestClearId ?: return@LaunchedEffect
+        val clearedIdx = nodes.indexOfFirst { it.id == clearedId }
+        if (clearedIdx < 0) {
+            onConsumeRecentQuestClear()
+            return@LaunchedEffect
+        }
+        val nextIdx = (clearedIdx + 1).takeIf { it < nodes.size } ?: -1
+
+        animatingClearedIndex = clearedIdx
+        animatingNextIndex = nextIdx
+        pathFillAnim.snapTo(0f)
+        nextUnlockScale.snapTo(if (nextIdx >= 0) 0.84f else 1f)
+        nextUnlockBurst.snapTo(0f)
+
+        // Step 1: Frame cleared node and next node cleanly in view
+        val targetScrollIdx = (1 + clearedIdx).coerceAtLeast(1)
+        val dist = kotlin.math.abs(listState.firstVisibleItemIndex - targetScrollIdx)
+        if (dist > 10) {
+            listState.scrollToItem((targetScrollIdx - 1).coerceAtLeast(0))
+        }
+        listState.animateScrollToItem((targetScrollIdx - 1).coerceAtLeast(0))
+
+        // Step 2: Brief beat on newly cleared node before launching travelling spark
+        delay(220L)
+
+        // Step 3: Fill up the dotted S-curve path with a glowing travelling spark into the next node
+        if (nextIdx >= 0) {
+            pathFillAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing)
+            )
+            // Step 4: Unlock bloom + spring pop on the next stage as the spark arrives
+            SoundEffectEngine.playTierUp()
+            launch {
+                nextUnlockScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                )
+            }
+            launch {
+                nextUnlockBurst.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing)
+                )
+            }
+            delay(180L)
+            // Gently glide down to center the newly unlocked next stage
+            if (nodes[nextIdx].chapter != nodes[clearedIdx].chapter) {
+                listState.animateScrollToItem((1 + nextIdx).coerceAtLeast(1))
+            }
+            delay(460L)
+        } else {
+            delay(300L)
+        }
+
+        animatingClearedIndex = -1
+        animatingNextIndex = -1
+        onConsumeRecentQuestClear()
     }
 
     AtmosphericScreenCanvas(modifier = modifier) {
@@ -278,6 +358,7 @@ fun QuestMapScreen(
                                 },
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, palette.border),
                                 shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 38.dp)
@@ -405,15 +486,23 @@ fun QuestMapScreen(
                         Spacer(Modifier.height(18.dp))
                     } else {
                         val prevOffset = offsetForStage(index - 1)
+                        val isAnimatingConnector = index == animatingNextIndex
                         QuestPathConnector(
                             fromOffset = prevOffset,
                             toOffset = offsetDp,
                             activeColor = chapterFill,
-                            isLit = unlocked
+                            isLit = unlocked,
+                            fillProgress = when {
+                                isAnimatingConnector -> pathFillAnim.value
+                                unlocked -> 1f
+                                else -> 0f
+                            },
+                            showTravellingSpark = isAnimatingConnector
                         )
                         Spacer(Modifier.height(4.dp))
                     }
 
+                    val isAnimatingNext = index == animatingNextIndex
                     QuestStageNodeRow(
                         node = node,
                         unlocked = unlocked,
@@ -425,6 +514,9 @@ fun QuestMapScreen(
                         equippedHatId = equippedHatId,
                         equippedColorId = equippedColorId,
                         equippedFxId = equippedFxId,
+                        justCleared = index == animatingClearedIndex,
+                        unlockPopScale = if (isAnimatingNext) nextUnlockScale.value else 1f,
+                        unlockBurstProgress = if (isAnimatingNext) nextUnlockBurst.value else 0f,
                         onSelect = {
                             SoundEffectEngine.playTap()
                             selectedNode = node

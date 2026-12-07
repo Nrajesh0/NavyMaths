@@ -145,7 +145,8 @@ fun GamePlayScreen(
     onPlayAgain: () -> Unit,
     onNextQuestStage: ((QuestNode) -> Unit)? = null,
     personalBestQpm: Double = 0.0,
-    onOpenMistakeNotebook: (() -> Unit)? = null
+    onOpenMistakeNotebook: (() -> Unit)? = null,
+    onQuestCleared: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalNumSparkPalette.current
@@ -166,6 +167,11 @@ fun GamePlayScreen(
     }
 
     val summary = state.summary
+    LaunchedEffect(summary?.questNodeId, summary?.questCleared) {
+        if (summary != null && summary.mode == GameMode.QUEST && summary.questCleared && summary.questNodeId != null) {
+            onQuestCleared(summary.questNodeId)
+        }
+    }
     if (state.isFinished && summary != null) {
         SessionSummaryView(
             summary = summary,
@@ -772,14 +778,37 @@ private fun MinimalModeStrip(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Stage ${node.stageNumber} · ${node.title}",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Stage ${node.stageNumber} · ${node.title}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (node.assistActive) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = palette.skySoft,
+                                modifier = Modifier.testTag("quest_hud_assist_badge")
+                            ) {
+                                Text(
+                                    text = "Assist",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.skyDeep,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -990,10 +1019,13 @@ private fun SessionSummaryView(
 ) {
     val palette = LocalNumSparkPalette.current
     val context = LocalContext.current
-    val questNode = remember(summary.questNodeId) {
+    val baseQuestNode = remember(summary.questNodeId) {
         if (summary.mode == GameMode.QUEST && summary.questNodeId != null) {
             GameCatalog.getQuestById(summary.questNodeId)
         } else null
+    }
+    val questNode = remember(baseQuestNode, summary.questAssistActive) {
+        baseQuestNode?.withAdaptiveAssist(summary.questAssistActive)
     }
     val nextQuestNode = remember(summary.questNodeId) {
         if (summary.mode == GameMode.QUEST && summary.questNodeId != null) {
@@ -1055,11 +1087,13 @@ private fun SessionSummaryView(
 
     val bannerText = when {
         summary.leveledUp -> "Level Up · Welcome to Level ${summary.newLevel} (+50c)"
-        summary.mode == GameMode.QUEST && questNode != null && summary.questCleared && summary.questStarsEarned < 3 -> {
+        summary.mode == GameMode.QUEST && !summary.questCleared && summary.questAssistNextRun ->
+            "Adaptive Assist Ready · Next try eases targets & pace slightly"
+        summary.mode == GameMode.QUEST && baseQuestNode != null && summary.questCleared && summary.questStarsEarned < 3 -> {
             if (summary.questStarsEarned == 1) {
-                "Next: 2★ at ${questNode.twoStarTarget} solved · ${questNode.twoStarAccuracy}% acc"
+                "Next: 2★ at ${baseQuestNode.twoStarTarget} solved · ${baseQuestNode.twoStarAccuracy}% acc"
             } else {
-                "Next: 3★ Master at ${questNode.threeStarTarget} solved · ${questNode.threeStarAccuracy}% acc"
+                "Next: 3★ Master at ${baseQuestNode.threeStarTarget} solved · ${baseQuestNode.threeStarAccuracy}% acc"
             }
         }
         summary.streakFreezeUsed -> "Streak Freeze saved your daily streak"
@@ -1118,7 +1152,7 @@ private fun SessionSummaryView(
         heroValueLabel = "SCORE",
         starsEarned = if (summary.mode == GameMode.QUEST) summary.questStarsEarned else null,
         bannerText = bannerText,
-        bannerColor = if (summary.streakFreezeUsed && !summary.leveledUp) palette.sky else palette.amber,
+        bannerColor = if ((summary.streakFreezeUsed || summary.questAssistNextRun) && !summary.leveledUp) palette.sky else palette.amber,
         rewards = rewards,
         leadingBadge = {
             MascotAvatar2D(

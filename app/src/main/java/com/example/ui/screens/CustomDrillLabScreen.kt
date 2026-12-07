@@ -1,8 +1,13 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,17 +28,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,19 +80,22 @@ import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.CustomDrillConfig
 import com.example.domain.CustomDrillGenerator
 import com.example.domain.CustomDrillSession
+import com.example.ui.components.AtmosphericScreenCanvas
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
 import com.example.ui.components.CleanSpeedNumpad
-import com.example.ui.components.ConfettiBurstOverlay
 import com.example.ui.components.GamePauseOverlay
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
+import com.example.ui.components.ResultMetric
+import com.example.ui.components.ResultRewardPill
 import com.example.ui.components.SegmentedControl
+import com.example.ui.components.UnifiedResultSummaryScaffold
+import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
-import com.example.ui.theme.NunitoFontFamily
 import com.example.util.ShareResultHelper
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -214,12 +222,9 @@ fun CustomDrillLabScreen(
             val previews = remember(config) { CustomDrillGenerator.generatePreview(config, 3) }
             val durations = listOf(30, 60, 120, 180, 300)
 
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .testTag("custom_lab_screen"),
-                contentAlignment = Alignment.TopCenter
+            AtmosphericScreenCanvas(
+                modifier = modifier.testTag("custom_lab_screen"),
+                auraColor = palette.emerald
             ) {
                 Column(
                     modifier = Modifier
@@ -232,7 +237,7 @@ fun CustomDrillLabScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(start = 6.dp, end = 18.dp, top = 8.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
@@ -253,17 +258,20 @@ fun CustomDrillLabScreen(
                         Spacer(Modifier.width(4.dp))
                         Column {
                             Text(
-                                text = "Custom Drill Lab",
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = NunitoFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
+                                text = "CUSTOM BUILDER",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    letterSpacing = 0.8.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onBackground
+                                color = palette.emeraldDeep
                             )
                             Text(
-                                text = "Custom ranges & presets",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "Custom Drill Lab",
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = BricolageFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground
                             )
                         }
                     }
@@ -279,8 +287,8 @@ fun CustomDrillLabScreen(
                                 Text(
                                     text = "1-Tap Quant Presets",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = NunitoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontFamily = BricolageFontFamily,
+                                        fontWeight = FontWeight.Bold
                                     ),
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
@@ -834,168 +842,130 @@ fun CustomDrillLabScreen(
             val total = (correctCount + wrongCount).coerceAtLeast(1)
             val accuracy = ((correctCount * 100f) / total).roundToInt()
             val qpm = (correctCount * 60.0) / config.durationSeconds.coerceAtLeast(1)
+            var mistakesExpanded by remember(runNonce) { mutableStateOf(false) }
 
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 560.dp)
-                        .align(Alignment.Center)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
+            val rewards = buildList {
+                summary?.let { s ->
+                    if (s.xpEarned > 0) add(ResultRewardPill("+${s.xpEarned}", Icons.Rounded.Bolt, palette.sky))
+                    if (s.coinsEarned > 0) add(ResultRewardPill("+${s.coinsEarned}", Icons.Rounded.MonetizationOn, palette.amber))
+                }
+            }
+
+            UnifiedResultSummaryScaffold(
+                kicker = "CUSTOM DRILL LAB",
+                headline = "${config.title} Done",
+                heroGlow = if (correctCount > 0) palette.emerald else palette.coral,
+                heroValue = "$score",
+                heroValueLabel = "SCORE",
+                rewards = rewards,
+                leadingBadge = {
                     MascotAvatar2D(
                         mascotId = profile.equippedMascotId,
                         mood = if (correctCount > 0) PipMood.VICTORY else PipMood.IDLE,
                         hatId = profile.equippedHatId,
                         colorId = profile.equippedColorId,
                         fxId = profile.equippedFxId,
-                        size = 112.dp
+                        size = 54.dp
                     )
-                    Text(
-                        text = "${config.title} Done!",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = NunitoFontFamily,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center
-                    )
-
-                    CleanCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                },
+                metrics = listOf(
+                    ResultMetric("SPEED", String.format(Locale.US, "%.1f QPM", qpm)),
+                    ResultMetric("ACC", "$accuracy%"),
+                    ResultMetric("SOLVED", "$correctCount")
+                ),
+                supportingContent = if (missed.isNotEmpty()) {
+                    {
+                        CleanCard(
+                            onClick = {
+                                SoundEffectEngine.playTap()
+                                mistakesExpanded = !mistakesExpanded
+                            },
+                            borderColor = palette.coral.copy(alpha = 0.28f),
+                            contentPadding = PaddingValues(16.dp)
                         ) {
-                            CustomStatCol("Score", "$score", palette.emeraldDeep)
-                            CustomStatCol("Speed", String.format(Locale.US, "%.1f QPM", qpm), palette.skyDeep)
-                            CustomStatCol("Accuracy", "$accuracy%", palette.amberDeep)
-                        }
-                        if (summary != null) {
-                            Spacer(Modifier.height(12.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CustomStatCol("Solved", "$correctCount", MaterialTheme.colorScheme.onSurface)
-                                CustomStatCol("XP", "+${summary!!.xpEarned}", palette.indigoDeep)
-                                CustomStatCol("Coins", "+${summary!!.coinsEarned}", palette.amberDeep)
-                            }
-                        }
-                    }
-
-                    if (missed.isNotEmpty()) {
-                        CleanCard(
-                            borderColor = palette.coral.copy(alpha = 0.28f),
-                            contentPadding = PaddingValues(15.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Icon(Icons.Rounded.Lightbulb, null, tint = palette.amber, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Mistake Coach",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lightbulb, null, tint = palette.amber, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        text = "Review ${missed.size} Mistake${if (missed.size == 1) "" else "s"}",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Icon(
+                                    imageVector = if (mistakesExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = if (mistakesExpanded) "Collapse mistakes" else "Expand mistakes",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            missed.take(5).forEachIndexed { i, item ->
-                                Text(
-                                    text = "${item.expression} = ${item.correctAnswer}  ·  ${item.hint}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (i < missed.take(5).lastIndex) {
-                                    HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 6.dp))
+                            AnimatedVisibility(
+                                visible = mistakesExpanded,
+                                enter = expandVertically(tween(180)) + fadeIn(tween(150)),
+                                exit = shrinkVertically(tween(150)) + fadeOut(tween(120))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(top = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    missed.take(5).forEachIndexed { i, item ->
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = "${item.expression} = ${item.correctAnswer}",
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (item.hint.isNotBlank()) {
+                                                Text(
+                                                    text = item.hint,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (i < missed.take(5).lastIndex) {
+                                            HorizontalDivider(color = palette.border)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ChunkyButton(
-                            text = "Run Again",
-                            leadingIcon = Icons.Rounded.Refresh,
-                            onClick = {
-                                SoundEffectEngine.playTap()
-                                launchDrill()
-                            },
-                            testTag = "custom_summary_again",
-                            modifier = Modifier.weight(1f)
-                        )
-                        ChunkyButton(
-                            text = "Share",
-                            leadingIcon = Icons.Rounded.Share,
-                            containerColor = palette.sky,
-                            lipColor = palette.skyDeep,
-                            onClick = {
-                                SoundEffectEngine.playTap()
-                                ShareResultHelper.shareScoreCard(
-                                    context = context,
-                                    modeLabel = config.title,
-                                    score = score,
-                                    accuracyPercent = accuracy,
-                                    solvedCount = correctCount,
-                                    qpm = qpm,
-                                    maxCombo = maxCombo
-                                )
-                            },
-                            testTag = "custom_summary_share",
-                            modifier = Modifier.weight(0.7f)
-                        )
-                    }
-
-                    ChunkyButton(
-                        text = "Edit Drill Settings",
-                        leadingIcon = Icons.Rounded.Tune,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        lipColor = palette.border,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = {
-                            SoundEffectEngine.playTap()
-                            stage = CustomLabStage.BUILDER
-                        },
-                        testTag = "custom_summary_edit",
-                        modifier = Modifier.fillMaxWidth()
+                } else null,
+                primaryActionLabel = "Run Again",
+                primaryActionIcon = Icons.Rounded.Refresh,
+                primaryActionColor = palette.emerald,
+                primaryActionContentColor = palette.onAccent,
+                primaryActionTag = "custom_summary_again",
+                onPrimaryAction = { launchDrill() },
+                secondaryActionLabel = "Edit",
+                secondaryActionTag = "custom_summary_edit",
+                onSecondaryAction = { stage = CustomLabStage.BUILDER },
+                onShare = {
+                    ShareResultHelper.shareScoreCard(
+                        context = context,
+                        modeLabel = config.title,
+                        score = score,
+                        accuracyPercent = accuracy,
+                        solvedCount = correctCount,
+                        qpm = qpm,
+                        maxCombo = maxCombo
                     )
-                }
-
-                if (correctCount > 0) {
-                    ConfettiBurstOverlay(triggerKey = score + 1)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CustomStatCol(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            color = color,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.ExtraBold
+                },
+                shareTag = "custom_summary_share",
+                showConfetti = correctCount > 0,
+                confettiKey = score + 1,
+                modifier = modifier
             )
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
+        }
     }
 }

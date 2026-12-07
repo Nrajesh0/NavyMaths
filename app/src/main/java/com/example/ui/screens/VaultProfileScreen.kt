@@ -100,6 +100,7 @@ import kotlinx.coroutines.delay
 fun VaultProfileScreen(
     profile: UserProfileEntity,
     unlockedRewardIds: Set<String>,
+    todayEpochDay: Long = 0L,
     onBuyOrEquipMascot: (MascotDefinition) -> Unit,
     onBuyOrEquipReward: (RewardItem) -> Unit,
     onBuyStreakFreeze: () -> Unit,
@@ -145,7 +146,24 @@ fun VaultProfileScreen(
     val rawMascotAccent = Color(activeMascot.accentHex)
     val (bondLevel, _) = GameCatalog.calculateMascotBond(profile.mascotBondXp)
     val equippedTitle = GameCatalog.rewards.firstOrNull { it.id == profile.equippedTitleId }?.name ?: "Spark Rookie"
-    val filteredRewards = GameCatalog.rewards.filter { it.category == selectedCategory }
+    val visibleMascots = GameCatalog.mascots.filter { mascot ->
+        GameCatalog.isMascotVisibleInShop(
+            mascot = mascot,
+            isOwned = unlockedRewardIds.contains(mascot.id),
+            firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+            todayEpochDay = todayEpochDay
+        )
+    }
+    val promoLimitedMascots = visibleMascots.filter { it.isLimitedTime && !unlockedRewardIds.contains(it.id) }
+    val gridMascots = visibleMascots.filterNot { it.isLimitedTime && !unlockedRewardIds.contains(it.id) }
+    val filteredRewards = GameCatalog.rewards.filter { reward ->
+        reward.category == selectedCategory && GameCatalog.isRewardVisibleInShop(
+            item = reward,
+            unlockedRewardIds = unlockedRewardIds,
+            firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+            todayEpochDay = todayEpochDay
+        )
+    }
 
     var ambientSeed by remember { mutableIntStateOf(profile.totalSolved % 5) }
     var studioSpeech by remember(activeMascot.id, profile.displayName) {
@@ -452,9 +470,35 @@ fun VaultProfileScreen(
                 }
             }
 
-            // 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
+            // FEATURED LIMITED-TIME SHOWCASE + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
             if (selectedCategory == RewardCategory.MASCOT) {
-                items(GameCatalog.mascots.chunked(2)) { pair ->
+                items(promoLimitedMascots, key = { "limited_${it.id}" }) { mascot ->
+                    val unlocked = unlockedRewardIds.contains(mascot.id)
+                    val equipped = profile.equippedMascotId == mascot.id
+                    val daysLeft = GameCatalog.limitedEventDaysRemaining(
+                        firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                        todayEpochDay = todayEpochDay,
+                        durationDays = mascot.limitedDurationDays
+                    )
+                    LimitedFrostShowcaseCard(
+                        mascot = mascot,
+                        unlocked = unlocked,
+                        equipped = equipped,
+                        daysLeft = daysLeft,
+                        sparkCoins = profile.sparkCoins,
+                        hapticsEnabled = profile.hapticsEnabled,
+                        onBuyOrEquip = {
+                            val canProceed = unlocked || profile.sparkCoins >= mascot.costCoins || mascot.costCoins == 0
+                            if (canProceed) {
+                                lastEquippedLabel = mascot.name
+                                equipNonce++
+                            }
+                            onBuyOrEquipMascot(mascot)
+                        }
+                    )
+                }
+
+                items(gridMascots.chunked(2)) { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -693,12 +737,15 @@ fun VaultProfileScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    val isFrostExclusive = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(80.dp)
                                             .clip(RoundedCornerShape(18.dp))
-                                            .background(palette.subtleSurface),
+                                            .background(
+                                                if (isFrostExclusive) Color(0xFF0A203A) else palette.subtleSurface
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (item.category == RewardCategory.HAT || item.category == RewardCategory.FX || item.category == RewardCategory.COLOR) {
@@ -709,7 +756,7 @@ fun VaultProfileScreen(
                                                 colorId = if (item.category == RewardCategory.COLOR) item.id else "color_default",
                                                 fxId = if (item.category == RewardCategory.FX) item.id else "fx_none",
                                                 size = 64.dp,
-                                                animated = false
+                                                animated = isFrostExclusive
                                             )
                                         } else {
                                             Box(
@@ -856,6 +903,284 @@ private fun ActiveTag(modifier: Modifier = Modifier) {
                 color = palette.emeraldDeep,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
             )
+        }
+    }
+}
+
+@Composable
+private fun LimitedFrostShowcaseCard(
+    mascot: MascotDefinition,
+    unlocked: Boolean,
+    equipped: Boolean,
+    daysLeft: Int,
+    sparkCoins: Int,
+    hapticsEnabled: Boolean,
+    onBuyOrEquip: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var previewTrickNonce by remember { mutableIntStateOf(0) }
+    val canAfford = sparkCoins >= mascot.costCoins
+
+    val borderColor = when {
+        equipped -> Color(0xFF67E8F9)
+        unlocked -> Color(0xFF38BDF8).copy(alpha = 0.72f)
+        else -> Color(0xFF7DD3FC).copy(alpha = 0.58f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF07162A),
+        border = BorderStroke(if (equipped) 1.6.dp else 1.1.dp, borderColor),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("limited_showcase_${mascot.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithCache {
+                    val bgGradient = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF071529),
+                            Color(0xFF0D2745),
+                            Color(0xFF14385A)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+                    val auroraGlow = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF38BDF8).copy(alpha = 0.28f),
+                            Color(0xFF2DD4BF).copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.24f, size.height * 0.54f),
+                        radius = size.width * 0.56f
+                    )
+                    val topRightShimmer = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFA5F3FC).copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.92f, size.height * 0.14f),
+                        radius = size.width * 0.42f
+                    )
+                    onDrawBehind {
+                        drawRect(brush = bgGradient)
+                        drawRect(brush = auroraGlow)
+                        drawRect(brush = topRightShimmer)
+                    }
+                }
+                .padding(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Top Event Countdown + Perk Badges
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF0E3456),
+                        border = BorderStroke(0.8.dp, Color(0xFF67E8F9).copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AcUnit,
+                                contentDescription = null,
+                                tint = Color(0xFF67E8F9),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (unlocked) "LIMITED · OWNED FOREVER" else "LIMITED · ${daysLeft}D LEFT",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                color = Color(0xFFE0F2FE),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF0F3C4C),
+                        border = BorderStroke(0.8.dp, Color(0xFF2DD4BF).copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            text = mascot.perkLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color(0xFF5EEAD4),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Live Interactive Frost Stage + Details
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF081B33))
+                                .drawWithCache {
+                                    val halo = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFF67E8F9).copy(alpha = 0.34f),
+                                            Color(0xFF38BDF8).copy(alpha = 0.10f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                    onDrawBehind {
+                                        drawCircle(brush = halo)
+                                    }
+                                }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    previewTrickNonce++
+                                    if (hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    SoundEffectEngine.playMascotJoy(previewTrickNonce, mascot.id)
+                                }
+                                .testTag("limited_preview_tap_${mascot.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MascotAvatar2D(
+                                mascotId = mascot.id,
+                                mood = PipMood.IDLE,
+                                hatId = "hat_frost_tiara",
+                                colorId = "color_default",
+                                fxId = "fx_frost_blizzard",
+                                size = 108.dp,
+                                animated = true,
+                                trickNonce = previewTrickNonce
+                            )
+                        }
+                        Text(
+                            text = "Tap to cast",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF7DD3FC).copy(alpha = 0.85f)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = mascot.name,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = BricolageFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = mascot.speciesLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = Color(0xFF67E8F9),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = if (unlocked) {
+                                "Yours forever · Unlock Glacier Diadem & Borealis Snowfall in Hats & FX."
+                            } else {
+                                "30-day event · Keep forever once unlocked. Exclusive ice gear in Studio."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFBAE6FD).copy(alpha = 0.88f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(Modifier.height(2.dp))
+
+                        when {
+                            equipped -> {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF0E475B),
+                                    border = BorderStroke(1.dp, Color(0xFF67E8F9).copy(alpha = 0.7f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFF67E8F9),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Active Companion",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                }
+                            }
+                            unlocked -> {
+                                ChunkyButton(
+                                    text = "Select ${mascot.name}",
+                                    containerColor = Color(0xFF38BDF8),
+                                    contentColor = Color(0xFF041426),
+                                    height = 40.dp,
+                                    onClick = onBuyOrEquip,
+                                    testTag = "equip_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            else -> {
+                                ChunkyButton(
+                                    text = "Unlock · 6,000c",
+                                    containerColor = if (canAfford) Color(0xFF67E8F9) else Color(0xFF173654),
+                                    contentColor = if (canAfford) Color(0xFF041629) else Color(0xFFBAE6FD),
+                                    height = 40.dp,
+                                    onClick = onBuyOrEquip,
+                                    testTag = "buy_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
