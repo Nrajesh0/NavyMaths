@@ -123,40 +123,41 @@ fun QuestMapScreen(
     val scope = rememberCoroutineScope()
     val currentRank = remember(totalStars) { QuestCampaignCatalog.rankForStars(totalStars) }
 
-    fun isNodeUnlocked(index: Int): Boolean {
-        if (index == 0) return true
-        val curStars = questProgress[nodes[index].id]?.starsEarned ?: 0
-        val prevStars = questProgress[nodes[index - 1].id]?.starsEarned ?: 0
-        return curStars >= 1 || prevStars >= 1
+    val starsByNodeId = remember(questProgress) {
+        questProgress.mapValues { it.value.starsEarned }
+    }
+    val unlockedChapters = remember(starsByNodeId) {
+        QuestCampaignCatalog.computeUnlockedChapters(starsByNodeId)
     }
 
-    val frontierIndex = remember(nodes, questProgress) {
-        var found = nodes.lastIndex
-        for (i in nodes.indices) {
-            val unlocked = i == 0 ||
-                (questProgress[nodes[i].id]?.starsEarned ?: 0) >= 1 ||
-                (questProgress[nodes[i - 1].id]?.starsEarned ?: 0) >= 1
-            val cleared = (questProgress[nodes[i].id]?.starsEarned ?: 0) > 0
-            if (unlocked && !cleared) {
-                found = i
-                break
-            }
+    fun isNodeUnlocked(index: Int): Boolean = nodes[index].chapter in unlockedChapters
+
+    val frontierIndex = remember(nodes, questProgress, unlockedChapters) {
+        val highestUnlockedCh = unlockedChapters.maxOrNull() ?: 1
+        val inHighest = nodes.indexOfFirst { n ->
+            n.chapter == highestUnlockedCh && (questProgress[n.id]?.starsEarned ?: 0) == 0
         }
-        found
+        if (inHighest >= 0) {
+            inHighest
+        } else {
+            val anyOpenUncleared = nodes.indexOfFirst { n ->
+                n.chapter in unlockedChapters && (questProgress[n.id]?.starsEarned ?: 0) == 0
+            }
+            if (anyOpenUncleared >= 0) anyOpenUncleared else nodes.lastIndex
+        }
     }
     val frontierNode = nodes[frontierIndex]
 
-    val chapterMetas = remember(nodes, questProgress, claimedChestIds) {
+    val chapterMetas = remember(nodes, questProgress, claimedChestIds, unlockedChapters) {
         val grouped = nodes.withIndex().groupBy { it.value.chapter }
+        val starsByChapter = grouped.mapValues { (_, indexedNodes) ->
+            indexedNodes.sumOf { questProgress[it.value.id]?.starsEarned ?: 0 }
+        }
         grouped.entries.sortedBy { it.key }.map { (ch, indexedNodes) ->
             val first = indexedNodes.first()
-            val earned = indexedNodes.sumOf { questProgress[it.value.id]?.starsEarned ?: 0 }
+            val earned = starsByChapter[ch] ?: 0
             val cleared = indexedNodes.count { (questProgress[it.value.id]?.starsEarned ?: 0) > 0 }
-            val unlocked = indexedNodes.any { (idx, n) ->
-                idx == 0 ||
-                    (questProgress[n.id]?.starsEarned ?: 0) >= 1 ||
-                    (questProgress[nodes[idx - 1].id]?.starsEarned ?: 0) >= 1
-            }
+            val unlocked = ch in unlockedChapters
             val chestId = chestsByChapter[ch]?.chestId
             QuestChapterMeta(
                 chapter = ch,
@@ -169,7 +170,12 @@ fun QuestMapScreen(
                 earnedStars = earned,
                 maxStars = indexedNodes.size * 3,
                 unlocked = unlocked,
-                chestClaimed = chestId != null && claimedChestIds.contains(chestId)
+                chestClaimed = chestId != null && claimedChestIds.contains(chestId),
+                unlockStarsRequired = QuestCampaignCatalog.starsRequiredForChapter(ch),
+                prevChapterStars = starsByChapter[ch - 1] ?: 0,
+                prevChapterUnlocked = ch == 1 || (ch - 1) in unlockedChapters,
+                nextChapterStarsRequired = QuestCampaignCatalog.starsToUnlockNextChapter(ch),
+                nextChapterUnlocked = (ch + 1) in unlockedChapters
             )
         }
     }
@@ -274,7 +280,9 @@ fun QuestMapScreen(
             onConsumeRecentQuestClear()
             return@LaunchedEffect
         }
-        val nextIdx = (clearedIdx + 1).takeIf { it < nodes.size } ?: -1
+        val nextIdx = (clearedIdx + 1).takeIf {
+            it < nodes.size && nodes[it].chapter in unlockedChapters
+        } ?: -1
 
         animatingClearedIndex = clearedIdx
         animatingNextIndex = nextIdx
@@ -487,14 +495,16 @@ fun QuestMapScreen(
                     } else {
                         val prevOffset = offsetForStage(index - 1)
                         val isAnimatingConnector = index == animatingNextIndex
+                        val prevStageCleared = (questProgress[nodes[index - 1].id]?.starsEarned ?: 0) > 0
+                        val connectorLit = unlocked && prevStageCleared
                         QuestPathConnector(
                             fromOffset = prevOffset,
                             toOffset = offsetDp,
                             activeColor = chapterFill,
-                            isLit = unlocked,
+                            isLit = connectorLit,
                             fillProgress = when {
                                 isAnimatingConnector -> pathFillAnim.value
-                                unlocked -> 1f
+                                connectorLit -> 1f
                                 else -> 0f
                             },
                             showTravellingSpark = isAnimatingConnector
@@ -830,10 +840,20 @@ fun QuestMapScreen(
     if (active != null) {
         val (chFill, chDeep) = chapterThemes[(active.chapter - 1) % chapterThemes.size]
         val activeIndex = nodes.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
+        val activeUnlocked = isNodeUnlocked(activeIndex)
+        val activeMeta = chapterMetas[(active.chapter - 1).coerceIn(0, chapterMetas.lastIndex)]
+        val lockedReason = if (!activeUnlocked && activeMeta.unlockStarsRequired > 0) {
+            if (activeMeta.prevChapterUnlocked) {
+                "Earn ${activeMeta.unlockStarsRequired}★ in Ch ${active.chapter - 1} (${activeMeta.prevChapterStars}/${activeMeta.unlockStarsRequired}★)"
+            } else {
+                "Earn ${activeMeta.unlockStarsRequired}★ in Ch ${active.chapter - 1} to unlock Ch ${active.chapter}"
+            }
+        } else null
         QuestStageBriefingSheet(
             node = active,
             previousProgress = questProgress[active.id],
-            isUnlocked = isNodeUnlocked(activeIndex),
+            isUnlocked = activeUnlocked,
+            lockedReason = lockedReason,
             chapterFill = chFill,
             chapterDeep = chDeep,
             onDismiss = { selectedNode = null },

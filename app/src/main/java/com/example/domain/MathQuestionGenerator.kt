@@ -96,9 +96,9 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
      * Duration-aware tier thresholds shared by both tier escalation and the HUD progress bar.
      */
     private fun tierThresholds(durationSeconds: Int): IntArray = when {
-        durationSeconds in 1..75 -> intArrayOf(0, 6, 13, 21)
-        durationSeconds in 76..150 -> intArrayOf(0, 8, 17, 27)
-        else -> intArrayOf(0, 10, 22, 35)
+        durationSeconds in 1..75 -> intArrayOf(0, 5, 11, 18)
+        durationSeconds in 76..150 -> intArrayOf(0, 7, 15, 24)
+        else -> intArrayOf(0, 9, 20, 32)
     }
 
     fun computeDynamicTier(
@@ -348,14 +348,14 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
     private fun generateAdd(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
         val (rawA, rawB) = when (difficulty) {
             Difficulty.EASY -> when (tier) {
-                1 -> random.nextInt(2, 14) to random.nextInt(2, 12)
-                2 -> pickNonRound(6, 25) to pickNonRound(4, 19)
-                3 -> pickNonRound(11, 43) to pickNonRound(7, 29)
-                else -> pickNonRound(16, 59) to pickNonRound(11, 40)
+                1 -> random.nextInt(3, 19) to random.nextInt(2, 16)
+                2 -> pickNonRound(8, 33) to pickNonRound(5, 25)
+                3 -> pickNonRound(13, 53) to pickNonRound(9, 37)
+                else -> pickNonRound(18, 69) to pickNonRound(13, 49)
             }
             Difficulty.MEDIUM -> when (tier) {
-                1 -> pickNonRound(15, 64) to pickNonRound(11, 48)
-                2 -> pickNonRound(32, 126) to pickNonRound(21, 96)
+                1 -> pickNonRound(18, 76) to pickNonRound(13, 56)
+                2 -> pickNonRound(35, 134) to pickNonRound(22, 102)
                 3 -> pickNonRound(54, 194) to pickNonRound(33, 148)
                 else -> pickNonRound(76, 268) to pickNonRound(47, 196)
             }
@@ -419,14 +419,14 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         val useTightGap = random.nextFloat() < 0.24f
         val (a, b) = if (useTightGap) {
             val high = when (difficulty) {
-                Difficulty.EASY -> pickNonRound(11 + tier * 7, 23 + tier * 11)
-                Difficulty.MEDIUM -> pickNonRound(38 + tier * 22, 98 + tier * 40)
+                Difficulty.EASY -> pickNonRound(14 + tier * 8, 28 + tier * 12)
+                Difficulty.MEDIUM -> pickNonRound(42 + tier * 23, 106 + tier * 41)
                 Difficulty.HARD -> pickNonRound(145 + tier * 65, 360 + tier * 140)
                 Difficulty.EXPERT -> pickNonRound(420 + tier * 160, 980 + tier * 320)
             }
             val gap = when (difficulty) {
-                Difficulty.EASY -> random.nextInt(2, 8 + tier * 2)
-                Difficulty.MEDIUM -> random.nextInt(6, 26)
+                Difficulty.EASY -> random.nextInt(3, 10 + tier * 2)
+                Difficulty.MEDIUM -> random.nextInt(7, 27)
                 Difficulty.HARD -> random.nextInt(13, 64)
                 Difficulty.EXPERT -> random.nextInt(24, 125)
             }
@@ -434,14 +434,14 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         } else {
             val (rawA, rawB) = when (difficulty) {
                 Difficulty.EASY -> when (tier) {
-                    1 -> random.nextInt(7, 20) to random.nextInt(2, 12)
-                    2 -> pickNonRound(14, 35) to pickNonRound(4, 19)
-                    3 -> pickNonRound(21, 53) to pickNonRound(7, 29)
-                    else -> pickNonRound(28, 69) to pickNonRound(11, 39)
+                    1 -> random.nextInt(9, 26) to random.nextInt(2, 15)
+                    2 -> pickNonRound(16, 43) to pickNonRound(5, 25)
+                    3 -> pickNonRound(24, 63) to pickNonRound(9, 36)
+                    else -> pickNonRound(32, 79) to pickNonRound(13, 47)
                 }
                 Difficulty.MEDIUM -> when (tier) {
-                    1 -> pickNonRound(28, 88) to pickNonRound(9, 52)
-                    2 -> pickNonRound(58, 162) to pickNonRound(22, 96)
+                    1 -> pickNonRound(32, 102) to pickNonRound(11, 60)
+                    2 -> pickNonRound(62, 170) to pickNonRound(24, 102)
                     3 -> pickNonRound(94, 238) to pickNonRound(37, 154)
                     else -> pickNonRound(128, 315) to pickNonRound(49, 198)
                 }
@@ -494,10 +494,10 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         } else {
             when (difficulty) {
                 Difficulty.EASY -> when (tier) {
-                    1 -> random.nextInt(2, 9) to random.nextInt(2, 8)
-                    2 -> random.nextInt(3, 11) to random.nextInt(2, 10)
-                    3 -> random.nextInt(3, 13) to random.nextInt(3, 11)
-                    else -> random.nextInt(4, 15) to random.nextInt(3, 12)
+                    1 -> random.nextInt(2, 10) to random.nextInt(2, 9)
+                    2 -> random.nextInt(3, 13) to random.nextInt(2, 11)
+                    3 -> random.nextInt(4, 15) to random.nextInt(3, 12)
+                    else -> random.nextInt(5, 17) to random.nextInt(3, 13)
                 }
                 Difficulty.MEDIUM -> when (tier) {
                     1 -> random.nextInt(5, 16) to random.nextInt(4, 13)
@@ -553,10 +553,10 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
     private fun generateDiv(id: Int, difficulty: Difficulty, tier: Int): GeneratedTriple {
         val (divisor, quotient) = when (difficulty) {
             Difficulty.EASY -> when (tier) {
-                1 -> random.nextInt(2, 8) to random.nextInt(2, 9)
-                2 -> random.nextInt(2, 10) to random.nextInt(3, 11)
-                3 -> random.nextInt(3, 11) to random.nextInt(4, 13)
-                else -> random.nextInt(3, 13) to random.nextInt(5, 15)
+                1 -> random.nextInt(2, 9) to random.nextInt(2, 10)
+                2 -> random.nextInt(3, 11) to random.nextInt(3, 13)
+                3 -> random.nextInt(3, 13) to random.nextInt(4, 15)
+                else -> random.nextInt(4, 14) to random.nextInt(5, 17)
             }
             Difficulty.MEDIUM -> when (tier) {
                 1 -> random.nextInt(4, 14) to random.nextInt(5, 16)
@@ -611,10 +611,10 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
             squareRange != null -> random.nextInt(squareRange.first, squareRange.last + 1)
             else -> when (difficulty) {
                 Difficulty.EASY -> when (tier) {
-                    1 -> random.nextInt(2, 11)   // 2²..10²
-                    2 -> random.nextInt(3, 14)   // 3²..13²
-                    3 -> random.nextInt(4, 17)   // 4²..16²
-                    else -> random.nextInt(6, 21) // 6²..20²
+                    1 -> random.nextInt(2, 13)   // 2²..12²
+                    2 -> random.nextInt(3, 17)   // 3²..16²
+                    3 -> random.nextInt(5, 20)   // 5²..19²
+                    else -> random.nextInt(7, 24) // 7²..23²
                 }
                 Difficulty.MEDIUM -> when (tier) {
                     1 -> random.nextInt(6, 25)   // 19 unique

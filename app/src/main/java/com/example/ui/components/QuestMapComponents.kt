@@ -105,7 +105,12 @@ data class QuestChapterMeta(
     val earnedStars: Int,
     val maxStars: Int,
     val unlocked: Boolean,
-    val chestClaimed: Boolean
+    val chestClaimed: Boolean,
+    val unlockStarsRequired: Int = 0,
+    val prevChapterStars: Int = 0,
+    val prevChapterUnlocked: Boolean = true,
+    val nextChapterStarsRequired: Int = 0,
+    val nextChapterUnlocked: Boolean = false
 )
 
 /**
@@ -474,8 +479,16 @@ fun QuestChapterHeaderBanner(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val showNextGateBar = meta.unlocked && !meta.nextChapterUnlocked && meta.nextChapterStarsRequired > 0
+    val barTargetFraction = when {
+        showNextGateBar -> (meta.earnedStars.toFloat() / meta.nextChapterStarsRequired.coerceAtLeast(1)).coerceIn(0f, 1f)
+        meta.unlocked -> (meta.earnedStars.toFloat() / meta.maxStars.coerceAtLeast(1)).coerceIn(0f, 1f)
+        meta.prevChapterUnlocked && meta.unlockStarsRequired > 0 ->
+            (meta.prevChapterStars.toFloat() / meta.unlockStarsRequired.coerceAtLeast(1)).coerceIn(0f, 1f)
+        else -> 0f
+    }
     val masteryFraction by animateFloatAsState(
-        targetValue = (meta.earnedStars.toFloat() / meta.maxStars.coerceAtLeast(1)).coerceIn(0f, 1f),
+        targetValue = barTargetFraction,
         animationSpec = tween(420),
         label = "ch_mastery_${meta.chapter}"
     )
@@ -510,7 +523,7 @@ fun QuestChapterHeaderBanner(
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -579,32 +592,57 @@ fun QuestChapterHeaderBanner(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color.White.copy(alpha = 0.14f))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(masteryFraction)
+                                    .weight(1f)
+                                    .height(6.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(fillColor)
+                                    .background(Color.White.copy(alpha = 0.14f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(masteryFraction)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (showNextGateBar) palette.amber else fillColor)
+                                )
+                            }
+                            Text(
+                                text = if (showNextGateBar) {
+                                    "${meta.earnedStars}/${meta.nextChapterStarsRequired}★"
+                                } else {
+                                    "${meta.clearedStages}/${meta.stageCount} cleared"
+                                },
+                                color = if (showNextGateBar) palette.amber else palette.heroMutedInk,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = if (showNextGateBar) FontWeight.Bold else FontWeight.Medium
+                                )
                             )
                         }
+
+                        val gateCaption = when {
+                            showNextGateBar -> {
+                                val remaining = (meta.nextChapterStarsRequired - meta.earnedStars).coerceAtLeast(0)
+                                "All ${meta.stageCount} stages open · $remaining★ more to unlock Ch ${meta.chapter + 1}"
+                            }
+                            meta.nextChapterStarsRequired > 0 && meta.nextChapterUnlocked ->
+                                "All ${meta.stageCount} stages open · Ch ${meta.chapter + 1} unlocked"
+                            else ->
+                                "All ${meta.stageCount} stages open · Play in any order"
+                        }
                         Text(
-                            text = "${meta.clearedStages}/${meta.stageCount} stages",
-                            color = palette.heroMutedInk,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily
-                            )
+                            text = gateCaption,
+                            color = if (showNextGateBar) palette.heroInk.copy(alpha = 0.88f) else palette.heroMutedInk,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -618,76 +656,122 @@ fun QuestChapterHeaderBanner(
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
             onClick = clickHandler
         ) {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.subtleSurface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = chapterNumLabel,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            )
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "${meta.arcName.uppercase()} · ${meta.difficultyLabel.uppercase()}",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                letterSpacing = 0.5.sp
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = meta.name,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.subtleSurface
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Locked chapter",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${meta.stageCount} stages",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.subtleSurface),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = chapterNumLabel,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "${meta.arcName.uppercase()} · ${meta.difficultyLabel.uppercase()}",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = meta.name,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (meta.prevChapterUnlocked) palette.amberSoft else palette.subtleSurface
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = "Locked chapter",
+                                tint = if (meta.prevChapterUnlocked) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (meta.prevChapterUnlocked) {
+                                    "${meta.prevChapterStars}/${meta.unlockStarsRequired}★"
+                                } else {
+                                    "${meta.unlockStarsRequired}★ Ch ${meta.chapter - 1}"
+                                },
+                                color = if (meta.prevChapterUnlocked) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+
+                if (meta.prevChapterUnlocked && meta.unlockStarsRequired > 0) {
+                    val remaining = (meta.unlockStarsRequired - meta.prevChapterStars).coerceAtLeast(0)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.subtleSurface)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(masteryFraction)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.amber)
+                            )
+                        }
+                        Text(
+                            text = "Earn $remaining more ★ in Ch ${meta.chapter - 1} to unlock all ${meta.stageCount} stages",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                } else if (meta.unlockStarsRequired > 0) {
+                    Text(
+                        text = "Earn ${meta.unlockStarsRequired}★ in Ch ${meta.chapter - 1} to unlock all ${meta.stageCount} stages",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -1277,8 +1361,20 @@ fun ChapterAtlasModalSheet(
                                             }
                                         }
                                     }
+                                    val atlasSubtitle = when {
+                                        meta.unlocked && !meta.nextChapterUnlocked && meta.nextChapterStarsRequired > 0 ->
+                                            "${meta.arcName} · ${meta.earnedStars}/${meta.nextChapterStarsRequired}★ for Ch ${meta.chapter + 1}"
+                                        meta.unlocked ->
+                                            "${meta.arcName} · ${meta.clearedStages}/${meta.stageCount} stages"
+                                        meta.prevChapterUnlocked && meta.unlockStarsRequired > 0 ->
+                                            "${meta.arcName} · ${meta.prevChapterStars}/${meta.unlockStarsRequired}★ in Ch ${meta.chapter - 1}"
+                                        meta.unlockStarsRequired > 0 ->
+                                            "${meta.arcName} · Need ${meta.unlockStarsRequired}★ in Ch ${meta.chapter - 1}"
+                                        else ->
+                                            "${meta.arcName} · ${meta.stageCount} stages"
+                                    }
                                     Text(
-                                        text = "${meta.arcName} · ${meta.clearedStages}/${meta.stageCount} stages",
+                                        text = atlasSubtitle,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -1334,6 +1430,7 @@ fun QuestStageBriefingSheet(
     node: QuestNode,
     previousProgress: QuestProgressEntity?,
     isUnlocked: Boolean = true,
+    lockedReason: String? = null,
     chapterFill: Color,
     chapterDeep: Color,
     onDismiss: () -> Unit,
@@ -1637,7 +1734,8 @@ fun QuestStageBriefingSheet(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Clear Stage ${(node.stageNumber - 1).coerceAtLeast(1)} to unlock",
+                            text = lockedReason
+                                ?: "Earn ${QuestCampaignCatalog.starsRequiredForChapter(node.chapter)}★ in Ch ${(node.chapter - 1).coerceAtLeast(1)} to unlock",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

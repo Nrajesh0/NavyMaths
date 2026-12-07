@@ -332,7 +332,7 @@ class GameSessionViewModel(
             val maxAllowedTier = when {
                 state.mode == GameMode.QUEST && qNode?.assistActive == true ->
                     if (state.difficulty == Difficulty.EASY) 1 else 2
-                state.mode == GameMode.QUEST && qNode != null && qNode.stageNumber <= 2 -> 1
+                state.mode == GameMode.QUEST && qNode != null && qNode.stageNumber == 1 -> 1
                 state.mode == GameMode.QUEST && qNode != null && (qNode.chapter == 1 || (qNode.chapter == 2 && !qNode.isBoss)) -> 2
                 else -> 4
             }

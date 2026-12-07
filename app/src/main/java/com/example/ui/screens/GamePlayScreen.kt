@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.audio.SoundEffectEngine
+import com.example.data.local.QuestProgressEntity
 import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.QuestCampaignCatalog
@@ -118,6 +119,7 @@ import com.example.ui.components.ResultRewardPill
 import com.example.ui.components.UnifiedResultSummaryScaffold
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
+import com.example.ui.components.QuestStageBriefingSheet
 import com.example.ui.components.rememberIsLifecycleStarted
 import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -146,7 +148,8 @@ fun GamePlayScreen(
     onNextQuestStage: ((QuestNode) -> Unit)? = null,
     personalBestQpm: Double = 0.0,
     onOpenMistakeNotebook: (() -> Unit)? = null,
-    onQuestCleared: (String) -> Unit = {}
+    onQuestCleared: (String) -> Unit = {},
+    questProgress: Map<String, QuestProgressEntity> = emptyMap()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = LocalNumSparkPalette.current
@@ -179,6 +182,7 @@ fun GamePlayScreen(
             equippedHatId = equippedHatId,
             equippedColorId = equippedColorId,
             equippedFxId = equippedFxId,
+            questProgress = questProgress,
             onPlayAgain = onPlayAgain,
             onNextQuestStage = onNextQuestStage,
             onOpenMistakeNotebook = onOpenMistakeNotebook,
@@ -1012,6 +1016,7 @@ private fun SessionSummaryView(
     equippedHatId: String,
     equippedColorId: String,
     equippedFxId: String,
+    questProgress: Map<String, QuestProgressEntity> = emptyMap(),
     onPlayAgain: () -> Unit,
     onNextQuestStage: ((QuestNode) -> Unit)? = null,
     onOpenMistakeNotebook: (() -> Unit)? = null,
@@ -1027,17 +1032,63 @@ private fun SessionSummaryView(
     val questNode = remember(baseQuestNode, summary.questAssistActive) {
         baseQuestNode?.withAdaptiveAssist(summary.questAssistActive)
     }
-    val nextQuestNode = remember(summary.questNodeId) {
+    val sequentialNextQuest = remember(summary.questNodeId) {
         if (summary.mode == GameMode.QUEST && summary.questNodeId != null) {
             QuestCampaignCatalog.nextNodeAfter(summary.questNodeId)
         } else null
     }
+    val effectiveStarsById = remember(questProgress, summary.questNodeId, summary.questStarsEarned) {
+        val base = questProgress.mapValues { it.value.starsEarned }.toMutableMap()
+        val qId = summary.questNodeId
+        if (summary.mode == GameMode.QUEST && qId != null) {
+            base[qId] = maxOf(base[qId] ?: 0, summary.questStarsEarned)
+        }
+        base.toMap()
+    }
+    val unlockedChapters = remember(effectiveStarsById) {
+        QuestCampaignCatalog.computeUnlockedChapters(effectiveStarsById)
+    }
+    val currentChapter = baseQuestNode?.chapter ?: 1
+    val currentChapterStars = remember(currentChapter, effectiveStarsById) {
+        QuestCampaignCatalog.starsEarnedInChapter(currentChapter, effectiveStarsById)
+    }
+    val nextChapterReq = remember(currentChapter) {
+        QuestCampaignCatalog.starsToUnlockNextChapter(currentChapter)
+    }
+    val nextChapterUnlocked = (currentChapter + 1) in unlockedChapters
+    val nextQuestNode = remember(
+        summary.mode,
+        summary.questCleared,
+        baseQuestNode,
+        sequentialNextQuest,
+        unlockedChapters,
+        effectiveStarsById
+    ) {
+        if (summary.mode != GameMode.QUEST || !summary.questCleared || baseQuestNode == null) {
+            null
+        } else if (sequentialNextQuest != null && sequentialNextQuest.chapter in unlockedChapters) {
+            sequentialNextQuest
+        } else {
+            // Next chapter is still star-gated: route player to an unplayed stage in this chapter
+            GameCatalog.questNodes.firstOrNull { candidate ->
+                candidate.chapter == baseQuestNode.chapter &&
+                    candidate.id != baseQuestNode.id &&
+                    (effectiveStarsById[candidate.id] ?: 0) == 0
+            }
+        }
+    }
+    val justUnlockedNextChapter = summary.mode == GameMode.QUEST &&
+        summary.questCleared &&
+        nextChapterReq > 0 &&
+        nextChapterUnlocked &&
+        (currentChapterStars - summary.questStarsEarned) < nextChapterReq
     val isVictory = when (summary.mode) {
         GameMode.QUEST -> summary.questCleared
         GameMode.BOT_DUEL -> summary.wonBotMatch
         else -> summary.correctCount > 0
     }
     var mistakesExpanded by remember { mutableStateOf(false) }
+    var previewNextQuest by remember { mutableStateOf<QuestNode?>(null) }
 
     if (summary.mode == GameMode.QUEST) {
         LaunchedEffect(summary.questStarsEarned) {
@@ -1089,6 +1140,12 @@ private fun SessionSummaryView(
         summary.leveledUp -> "Level Up · Welcome to Level ${summary.newLevel} (+50c)"
         summary.mode == GameMode.QUEST && !summary.questCleared && summary.questAssistNextRun ->
             "Adaptive Assist Ready · Next try uses easier numbers & targets"
+        justUnlockedNextChapter ->
+            "Chapter ${currentChapter + 1} Unlocked! All stages open"
+        summary.mode == GameMode.QUEST && summary.questCleared && nextChapterReq > 0 && !nextChapterUnlocked -> {
+            val needed = (nextChapterReq - currentChapterStars).coerceAtLeast(0)
+            "Ch $currentChapter: $currentChapterStars/$nextChapterReq★ · Need $needed more ★ for Ch ${currentChapter + 1}"
+        }
         summary.mode == GameMode.QUEST && baseQuestNode != null && summary.questCleared && summary.questStarsEarned < 3 -> {
             if (summary.questStarsEarned == 1) {
                 "Next: 2★ at ${baseQuestNode.twoStarTarget} solved · ${baseQuestNode.twoStarAccuracy}% acc"
@@ -1152,7 +1209,11 @@ private fun SessionSummaryView(
         heroValueLabel = "SCORE",
         starsEarned = if (summary.mode == GameMode.QUEST) summary.questStarsEarned else null,
         bannerText = bannerText,
-        bannerColor = if ((summary.streakFreezeUsed || summary.questAssistNextRun) && !summary.leveledUp) palette.sky else palette.amber,
+        bannerColor = when {
+            justUnlockedNextChapter && !summary.leveledUp -> palette.emerald
+            (summary.streakFreezeUsed || summary.questAssistNextRun) && !summary.leveledUp -> palette.sky
+            else -> palette.amber
+        },
         rewards = rewards,
         leadingBadge = {
             MascotAvatar2D(
@@ -1398,16 +1459,24 @@ private fun SessionSummaryView(
             }
         },
         primaryActionLabel = when {
-            hasNextStage -> "Next · Stage ${nextQuestNode!!.stageNumber}"
+            hasNextStage && nextQuestNode != null && nextQuestNode.chapter > currentChapter ->
+                "Ch ${nextQuestNode.chapter} · Stage ${nextQuestNode.stageNumber}"
+            hasNextStage && nextQuestNode != null -> "Next · Stage ${nextQuestNode.stageNumber}"
+            summary.mode == GameMode.QUEST && summary.questCleared && nextChapterReq > 0 && !nextChapterUnlocked ->
+                "Replay for More ★"
             summary.mode == GameMode.QUEST && !summary.questCleared -> "Retry Stage"
             else -> "Play Again"
         },
         primaryActionIcon = if (hasNextStage) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Refresh,
-        primaryActionColor = if (hasNextStage && nextQuestNode!!.isBoss) palette.amber else palette.emerald,
-        primaryActionContentColor = if (hasNextStage && nextQuestNode!!.isBoss) palette.onAmber else palette.onAccent,
+        primaryActionColor = if (hasNextStage && nextQuestNode?.isBoss == true) palette.amber else palette.emerald,
+        primaryActionContentColor = if (hasNextStage && nextQuestNode?.isBoss == true) palette.onAmber else palette.onAccent,
         primaryActionTag = if (hasNextStage) "summary_next_quest_stage" else "summary_play_again",
         onPrimaryAction = {
-            if (hasNextStage) onNextQuestStage!!(nextQuestNode!!) else onPlayAgain()
+            if (hasNextStage) {
+                previewNextQuest = nextQuestNode
+            } else {
+                onPlayAgain()
+            }
         },
         secondaryActionLabel = if (summary.mode == GameMode.QUEST) "Map" else "Done",
         secondaryActionTag = "summary_continue",
@@ -1428,5 +1497,31 @@ private fun SessionSummaryView(
         showConfetti = isVictory,
         confettiKey = summary.score + summary.xpEarned + 1
     )
+
+    val previewNode = previewNextQuest
+    if (previewNode != null && onNextQuestStage != null) {
+        val chapterThemes = remember(palette) {
+            listOf(
+                palette.emerald to palette.emeraldDeep,
+                palette.sky to palette.skyDeep,
+                palette.indigo to palette.indigoDeep,
+                palette.amber to palette.amberDeep,
+                palette.coral to palette.coralDeep
+            )
+        }
+        val (chFill, chDeep) = chapterThemes[(previewNode.chapter - 1) % chapterThemes.size]
+        QuestStageBriefingSheet(
+            node = previewNode,
+            previousProgress = questProgress[previewNode.id],
+            isUnlocked = true,
+            chapterFill = chFill,
+            chapterDeep = chDeep,
+            onDismiss = { previewNextQuest = null },
+            onStart = { nodeToStart ->
+                previewNextQuest = null
+                onNextQuestStage(nodeToStart)
+            }
+        )
+    }
 }
 

@@ -249,7 +249,7 @@ class MathQuestionGeneratorTest {
                 assertTrue("Missing tip text on ${n.id}", n.learningTip.isNotBlank())
                 assertTrue("Missing recall/example line on ${n.id}", n.exampleWalkthrough.isNotBlank())
             }
-            assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 75..90)
+            assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 78..91)
             assertTrue("Target solved must be positive on ${n.id}", n.targetCorrect > 0)
             assertTrue("Rewards must be positive on ${n.id}", n.rewardCoins > 0 && n.rewardXp > 0)
             assertTrue("3-star target must exceed 2-star target on ${n.id}", n.threeStarTarget > n.twoStarTarget)
@@ -481,7 +481,7 @@ class MathQuestionGeneratorTest {
             assertTrue("Expected ADD or SUB only, got ${q.operation} (${q.expression})", q.operation == OperationType.ADD || q.operation == OperationType.SUB)
         }
 
-        // 9. Beginner EASY Tier 1 numbers stay genuinely small on a fresh Stage 1 run
+        // 9. Beginner EASY Tier 1 numbers stay approachable on a fresh Stage 1 run
         val beginnerAddGen = MathQuestionGenerator(Random(2026)).apply { resetHistory(seed = 101L) }
         val addRegex = Regex("""^(\d+) \+ (\d+)$""")
         repeat(25) {
@@ -489,7 +489,7 @@ class MathQuestionGeneratorTest {
             val m = addRegex.matchEntire(q.expression)!!
             val a = m.groupValues[1].toInt()
             val b = m.groupValues[2].toInt()
-            assertTrue("Expected small beginner addend <= 13 in '${q.expression}'", a <= 13 && b <= 13)
+            assertTrue("Expected approachable beginner addend <= 18 in '${q.expression}'", a <= 18 && b <= 18)
         }
         val beginnerMulGen = MathQuestionGenerator(Random(2026)).apply { resetHistory(seed = 202L) }
         val mulSmallRegex = Regex("""^(\d+) × (\d+)$""")
@@ -498,7 +498,7 @@ class MathQuestionGeneratorTest {
             val m = mulSmallRegex.matchEntire(q.expression)!!
             val a = m.groupValues[1].toInt()
             val b = m.groupValues[2].toInt()
-            assertTrue("Expected small beginner factors <= 8 in '${q.expression}'", a <= 8 && b <= 8)
+            assertTrue("Expected approachable beginner factors <= 9 in '${q.expression}'", a <= 9 && b <= 9)
         }
     }
 
@@ -510,19 +510,19 @@ class MathQuestionGeneratorTest {
             val minDoableSpq = when {
                 n.difficulty == Difficulty.EXPERT && n.operation in setOf(
                     OperationType.MUL, OperationType.DIV, OperationType.PERCENT, OperationType.CHAINS
-                ) -> 7.0
-                n.difficulty == Difficulty.EXPERT && n.operation == OperationType.MISSING -> 6.5
-                n.difficulty == Difficulty.EXPERT -> 5.5
-                n.difficulty == Difficulty.HARD -> 5.2
-                else -> 4.8
+                ) -> 5.8
+                n.difficulty == Difficulty.EXPERT && n.operation == OperationType.MISSING -> 5.5
+                n.difficulty == Difficulty.EXPERT -> 4.8
+                n.difficulty == Difficulty.HARD -> 4.5
+                else -> 4.2
             }
             assertTrue(
                 "Stage ${n.stageNumber} (${n.title}) pace too tight: ${"%.2f".format(spq)}s/q < ${minDoableSpq}s/q",
                 spq >= minDoableSpq
             )
             assertTrue(
-                "Stage ${n.stageNumber} (${n.title}) accuracy target ${n.targetAccuracy}% out of 75..90 range",
-                n.targetAccuracy in 75..90
+                "Stage ${n.stageNumber} (${n.title}) accuracy target ${n.targetAccuracy}% out of 78..91 range",
+                n.targetAccuracy in 78..91
             )
             if (n.targetCombo > 0) {
                 assertTrue(
@@ -530,8 +530,8 @@ class MathQuestionGeneratorTest {
                     n.targetCombo <= n.targetCorrect
                 )
                 assertTrue(
-                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds doable ceiling 12",
-                    n.targetCombo <= 12
+                    "Stage ${n.stageNumber} (${n.title}) combo ${n.targetCombo} exceeds doable ceiling 13",
+                    n.targetCombo <= 13
                 )
             }
 
@@ -549,10 +549,10 @@ class MathQuestionGeneratorTest {
             )
         }
 
-        // Verify beginning stages (Ch 1) are welcoming (8-13 solves, 75-85% acc)
+        // Verify beginning stages (Ch 1) are approachable yet engaging (9-15 solves, 78-86% acc)
         val stage1 = nodes.first()
-        assertEquals(8, stage1.targetCorrect)
-        assertEquals(75, stage1.targetAccuracy)
+        assertEquals(9, stage1.targetCorrect)
+        assertEquals(78, stage1.targetAccuracy)
 
         // Verify withAdaptiveAssist steps down difficulty AND eases targets on eligible stages
         val hardEligible = nodes.first { it.assistEligible && it.difficulty == Difficulty.HARD }
@@ -580,6 +580,61 @@ class MathQuestionGeneratorTest {
 
         // Verify non-destructive Room migrations through 12 -> 13 are registered
         assertTrue(com.example.data.local.NumSparkDatabase.ALL_MIGRATIONS.size >= 6)
+    }
+
+    @Test
+    fun `chapter wide stage unlocks and star gated chapter progression support flexible order and legacy saves`() {
+        val catalog = com.example.data.model.QuestCampaignCatalog
+        val nodes = GameCatalog.questNodes
+        val ch1Nodes = nodes.filter { it.chapter == 1 }
+        val ch2Nodes = nodes.filter { it.chapter == 2 }
+        val ch3Nodes = nodes.filter { it.chapter == 3 }
+        val ch4Nodes = nodes.filter { it.chapter == 4 }
+
+        // Star gate thresholds: 6★ for 4-stage Ch 1–2, 12★ for 9-stage Ch 3–19, 0 for Ch 20
+        assertEquals(6, catalog.starsToUnlockNextChapter(1))
+        assertEquals(6, catalog.starsToUnlockNextChapter(2))
+        assertEquals(12, catalog.starsToUnlockNextChapter(3))
+        assertEquals(12, catalog.starsToUnlockNextChapter(19))
+        assertEquals(0, catalog.starsToUnlockNextChapter(20))
+
+        // Fresh player: ALL 4 stages in Ch 1 are open immediately, Ch 2 is locked
+        val freshStars = emptyMap<String, Int>()
+        assertEquals(setOf(1), catalog.computeUnlockedChapters(freshStars))
+        assertTrue(ch1Nodes.all { catalog.isNodeUnlocked(it, freshStars) })
+        assertTrue(ch2Nodes.none { catalog.isNodeUnlocked(it, freshStars) })
+
+        // Flexible order: 5★ in Ch 1 (skipping stages 2 & 3) still keeps Ch 2 locked
+        val fiveStarsCh1 = mapOf("q_1_1" to 3, "q_1_4" to 2)
+        assertEquals(setOf(1), catalog.computeUnlockedChapters(fiveStarsCh1))
+        assertFalse(catalog.isChapterUnlocked(2, fiveStarsCh1))
+
+        // Earning 6★ in Ch 1 across any stages unlocks ALL stages of Ch 2
+        val sixStarsCh1 = mapOf("q_1_1" to 3, "q_1_4" to 3)
+        assertEquals(setOf(1, 2), catalog.computeUnlockedChapters(sixStarsCh1))
+        assertTrue(ch2Nodes.all { catalog.isNodeUnlocked(it, sixStarsCh1) })
+        assertTrue(ch3Nodes.none { catalog.isNodeUnlocked(it, sixStarsCh1) })
+
+        // 9-stage chapter star gate: 11★ in Ch 3 keeps Ch 4 locked, 12★ unlocks all 9 stages of Ch 4
+        val ch3Ids = ch3Nodes.map { it.id }
+        val elevenStarsCh3 = sixStarsCh1 + mapOf(
+            "q_2_1" to 3, "q_2_4" to 3,
+            ch3Ids[0] to 3, ch3Ids[2] to 3, ch3Ids[5] to 3, ch3Ids[8] to 2
+        )
+        assertEquals(setOf(1, 2, 3), catalog.computeUnlockedChapters(elevenStarsCh3))
+        assertFalse(catalog.isChapterUnlocked(4, elevenStarsCh3))
+
+        val twelveStarsCh3 = elevenStarsCh3 + (ch3Ids[8] to 3)
+        assertEquals(setOf(1, 2, 3, 4), catalog.computeUnlockedChapters(twelveStarsCh3))
+        assertTrue(ch4Nodes.all { catalog.isNodeUnlocked(it, twelveStarsCh3) })
+
+        // Update safety: existing player who reached Ch 2 under old 1★ sequential rules stays unlocked
+        val legacySave = mapOf(
+            "q_1_1" to 1, "q_1_2" to 1, "q_1_3" to 1, "q_1_4" to 1,
+            "q_2_1" to 1
+        )
+        assertEquals(setOf(1, 2), catalog.computeUnlockedChapters(legacySave))
+        assertTrue(ch2Nodes.all { catalog.isNodeUnlocked(it, legacySave) })
     }
 
     @Test

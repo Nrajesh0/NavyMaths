@@ -832,7 +832,8 @@ fun NumSparkApp(
                                         popUpTo(ROUTE_PLAY_PATTERN) { inclusive = true }
                                     }
                                 },
-                                onQuestCleared = appViewModel::notifyQuestCleared
+                                onQuestCleared = appViewModel::notifyQuestCleared,
+                                questProgress = questProgress
                             )
                         }
                     }
