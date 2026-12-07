@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -81,6 +82,7 @@ import com.example.data.local.QuestProgressEntity
 import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
 import com.example.data.model.QuestRuleType
+import com.example.data.model.QuestTipKind
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
@@ -1232,12 +1234,24 @@ fun QuestStageBriefingSheet(
                 textAlign = TextAlign.Center
             )
 
-            if (node.learningTip.isNotBlank()) {
+            if (node.tipKind != QuestTipKind.NONE && node.learningTip.isNotBlank()) {
+                val isRecall = node.tipKind == QuestTipKind.RECALL
+                val boxBg = if (isRecall) palette.indigoSoft else palette.skySoft
+                val boxBorder = if (isRecall) palette.indigo.copy(alpha = 0.28f) else palette.sky.copy(alpha = 0.25f)
+                val accentFg = if (isRecall) palette.indigoDeep else palette.skyDeep
+                val headerLabel = if (isRecall) {
+                    "Memorize & Recall"
+                } else if (node.conceptTag.isNotBlank()) {
+                    "Quick Shortcut · ${node.conceptTag}"
+                } else {
+                    "Quick Shortcut"
+                }
+
                 Spacer(Modifier.height(14.dp))
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = palette.skySoft,
-                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.25f)),
+                    color = boxBg,
+                    border = BorderStroke(1.dp, boxBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1246,18 +1260,16 @@ fun QuestStageBriefingSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = "Mental strategy tip",
-                            tint = palette.skyDeep,
+                            imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
+                            contentDescription = headerLabel,
+                            tint = accentFg,
                             modifier = Modifier.size(20.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (node.conceptTag.isNotBlank()) {
-                                    "Mental Strategy · ${node.conceptTag}"
-                                } else "Mental Strategy",
+                                text = headerLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = palette.skyDeep
+                                color = accentFg
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -1269,16 +1281,16 @@ fun QuestStageBriefingSheet(
                                 Spacer(Modifier.height(8.dp))
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                                    border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.20f))
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                    border = BorderStroke(1.dp, boxBorder)
                                 ) {
                                     Text(
-                                        text = "Example: ${node.exampleWalkthrough}",
+                                        text = if (isRecall) node.exampleWalkthrough else "Example: ${node.exampleWalkthrough}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
-                                        color = palette.skyDeep,
+                                        color = accentFg,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }

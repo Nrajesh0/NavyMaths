@@ -93,6 +93,12 @@ enum class QuestRuleType(val badge: String) {
     BOSS("Chapter Boss")
 }
 
+enum class QuestTipKind {
+    NONE,
+    SHORTCUT,
+    RECALL
+}
+
 data class QuestNode(
     val id: String,
     val chapter: Int,
@@ -113,7 +119,8 @@ data class QuestNode(
     val arcName: String = "",
     val conceptTag: String = "",
     val learningTip: String = "",
-    val exampleWalkthrough: String = ""
+    val exampleWalkthrough: String = "",
+    val tipKind: QuestTipKind = QuestTipKind.NONE
 ) {
     val twoStarTarget: Int get() = (targetCorrect * 1.12).roundToInt().coerceAtLeast(targetCorrect + 1)
     val threeStarTarget: Int get() = (targetCorrect * 1.28).roundToInt().coerceAtLeast(twoStarTarget + 1)

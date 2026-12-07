@@ -232,12 +232,22 @@ class MathQuestionGeneratorTest {
             assertTrue("Missing legacy quest ID $legacyId", legacyId in allIds)
         }
 
-        // Verify educational content, worked examples, and sane, achievable goals on every stage
+        // Verify focused recall sheets, genuinely useful shortcuts, and clean pure-speed drills
+        val recallStages = nodes.filter { it.tipKind == com.example.data.model.QuestTipKind.RECALL }
+        val shortcutStages = nodes.filter { it.tipKind == com.example.data.model.QuestTipKind.SHORTCUT }
+        val pureDrillStages = nodes.filter { it.tipKind == com.example.data.model.QuestTipKind.NONE }
+
+        assertTrue("Expected at least 10 recall sheets", recallStages.size >= 10)
+        assertTrue("Keep shortcuts focused and practical (10..20)", shortcutStages.size in 10..20)
+        assertTrue("Most stages should be pure speed/accuracy/streak drills", pureDrillStages.size >= 120)
+
         nodes.forEach { n ->
             assertTrue("Missing arcName on ${n.id}", n.arcName.isNotBlank())
-            assertTrue("Missing conceptTag on ${n.id}", n.conceptTag.isNotBlank())
-            assertTrue("Missing learningTip on ${n.id}", n.learningTip.isNotBlank())
-            assertTrue("Missing exampleWalkthrough on ${n.id}", n.exampleWalkthrough.isNotBlank())
+            assertTrue("Missing drill/concept tag on ${n.id}", n.conceptTag.isNotBlank())
+            if (n.tipKind != com.example.data.model.QuestTipKind.NONE) {
+                assertTrue("Missing tip text on ${n.id}", n.learningTip.isNotBlank())
+                assertTrue("Missing recall/example line on ${n.id}", n.exampleWalkthrough.isNotBlank())
+            }
             assertTrue("Accuracy target out of sane range on ${n.id}", n.targetAccuracy in 80..95)
             assertTrue("Target solved must be positive on ${n.id}", n.targetCorrect > 0)
             assertTrue("Rewards must be positive on ${n.id}", n.rewardCoins > 0 && n.rewardXp > 0)

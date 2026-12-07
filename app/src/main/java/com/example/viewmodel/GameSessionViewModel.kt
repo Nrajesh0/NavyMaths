@@ -13,6 +13,7 @@ import com.example.data.model.MathQuestion
 import com.example.data.model.MissedQuestionReview
 import com.example.data.model.OperationType
 import com.example.data.model.QuestNode
+import com.example.data.model.QuestTipKind
 import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.NumSparkRepository
 import com.example.data.repository.OperationAttemptRecord
@@ -407,8 +408,13 @@ class GameSessionViewModel(
                     currentTier = state.currentTier,
                     durationSeconds = state.totalDurationSeconds
                 )
-                val retryCue = if (state.mode == GameMode.QUEST && nextTries == 1 && !state.questNode?.conceptTag.isNullOrBlank()) {
-                    "Last try · Use ${state.questNode?.conceptTag}!"
+                val retryCue = if (
+                    state.mode == GameMode.QUEST &&
+                    nextTries == 1 &&
+                    state.questNode?.tipKind == QuestTipKind.SHORTCUT &&
+                    !state.questNode.conceptTag.isNullOrBlank()
+                ) {
+                    "Last try · ${state.questNode.conceptTag}!"
                 } else {
                     "Try again — you've got this!"
                 }

@@ -6,7 +6,7 @@
 
 **Offline mental math trainer, 20-chapter campaign, arcade mini-games, and companion studio for Android.**
 
-Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`2.4`
+Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`2.5`
 
 </div>
 
@@ -76,17 +76,17 @@ Configure custom lower/upper bounds (`minA..maxA`, `minB..maxB`), toggle **negat
 
 ## 20-Chapter Quest Campaign (`170 Stages` · `510 Stars`)
 
-A monotonic **Beginner → Pro** 20-chapter campaign divided into **5 Learning Arcs**. Chapters 1–2 contain 4 starter stages each (`8` stages total); Chapters 3–20 contain 9 stages each (including a mid-chapter mini-boss and a chapter boss), for **170 stages** and **20 Chapter Milestone Chests**. Every stage briefing teaches a **Mental Strategy** paired with a concrete **Worked Example** (`47+38 = 47+30+8 = 85`), and locked stages can be tapped to preview upcoming techniques.
+A monotonic **Beginner → Pro** 20-chapter campaign divided into **5 Arcs**. Chapters 1–2 contain 4 starter stages each (`8` stages total); Chapters 3–20 contain 9 stages each (including a mid-chapter mini-boss and a chapter boss), for **170 stages** and **20 Chapter Milestone Chests**. Instead of inventing lengthy formulas for every stage, the campaign focuses on what competitive exam and quant toppers actually use: **Memorize & Recall reference sheets** (teen tables, `11²–40²`, `1³–20³`, fraction↔% equivalents), ~15 genuinely fast **Quick Shortcuts**, and pure timed **Speed, Accuracy, Streak & Stamina** drills to build muscle memory.
 
 | Arc | Chapters | Difficulty | Focus |
 | :--- | :--- | :--- | :--- |
-| **Arc I · Core Foundations** | Ch 1–4 (`Spark Valley` → `Jade Basin`) | `Easy → Medium` | Left-to-right sums, count-up gaps, round-and-compensate, `10%`/`5%`/`1%` `%` foundations |
-| **Arc II · Mental Toolkit** | Ch 5–8 (`Amber Canyon` → `Frost Spire`) | `Easy/Med → Medium` | `×5`/`×9`/halve-double, `x²` up to `35²`, inverse algebra `?=`, `√` & `³√` roots |
-| **Arc III · Hard Acceleration** | Ch 9–12 (`Volt Harbor` → `Horizon Citadel`) | `Medium → Hard` | 2-step chains, `(50−d)²` & Hard sprints, `92–94%` snipers & `12×–15×` Fever, 3-digit stamina |
-| **Arc IV · Quant Mastery** | Ch 13–16 (`Nimbus Spire` → `Nova Summit`) | `Hard → Expert` | `2×2` products, `50²` Club & cubes, Hard/Expert algebra & chains, 5-min marathon & `Apex Singularity` |
-| **Arc V · Grandmaster Olympiad** | Ch 17–20 (`Eclipse Keep` → `Astral Crown`) | `Expert` | `14×–16×` Hyper-Fever, `94–95%` accuracy gates, 5-min Olympiad & **Omega Potato** boss |
+| **Arc I · Core Reflexes** | Ch 1–4 (`Spark Valley` → `Jade Basin`) | `Easy → Medium` | Left-to-right `+`, count-up `−`, round & adjust, core `%` fractions (`50%`, `25%`, `20%`, `10%`) |
+| **Arc II · Memory & Tables** | Ch 5–8 (`Amber Canyon` → `Frost Spire`) | `Easy/Med → Medium` | Teen tables & reverse `÷`, memorize `11²–30²` & ending-in-5, missing `?=`, memorize `1³–12³` & `√`/`³√` |
+| **Arc III · Speed & Accuracy** | Ch 9–12 (`Volt Harbor` → `Horizon Citadel`) | `Medium → Hard` | 2-step chains, Base-50 squares (`41²–50²`), `92%–93%` accuracy gates, 3-min stamina drills |
+| **Arc IV · Exam Pace** | Ch 13–16 (`Nimbus Spire` → `Nova Summit`) | `Hard → Expert` | Exam `%` eighths (`12.5%`–`87.5%`), `2×2` products, `31²–50²` & `13³–20³` recall, 5-min marathon |
+| **Arc V · Pro Gauntlet** | Ch 17–20 (`Eclipse Keep` → `Astral Crown`) | `Expert` | 3–5 min Expert endurance, `14×–18×` streaks, `94%–95%` accuracy gates & **Omega Potato** boss |
 
-Includes **Campaign Ranks** (*Spark Apprentice → Astral Legend*), an **Active Frontier** quick-continue card, a **Ready Chest** jump alert, a 20-chapter **Campaign Atlas**, live in-run star/accuracy HUD, post-run goal checklists, and **1-tap Next Stage** progression.
+Includes a clean top bar (`Ch X/20` Atlas switcher), **Sticky Chapter Bar** while scrolling, **5-Arc Campaign Atlas** (with **Campaign Ranks** and active-stage jump), live in-run star/accuracy HUD, post-run goal checklists, and **1-tap Next Stage** progression.
 
 ---
 

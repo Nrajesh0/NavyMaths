@@ -45,6 +45,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cancel
@@ -93,6 +94,7 @@ import com.example.data.model.GameCatalog
 import com.example.data.model.GameMode
 import com.example.data.model.QuestCampaignCatalog
 import com.example.data.model.QuestNode
+import com.example.data.model.QuestTipKind
 import com.example.data.model.SessionSummaryResult
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
@@ -1075,12 +1077,18 @@ private fun SessionSummaryView(
                         node = questNode,
                         summary = summary
                     )
-                    if (!summary.questCleared && questNode.learningTip.isNotBlank()) {
+                    if (!summary.questCleared && questNode.tipKind != QuestTipKind.NONE && questNode.learningTip.isNotBlank()) {
+                        val isRecall = questNode.tipKind == QuestTipKind.RECALL
+                        val boxBg = if (isRecall) palette.indigoSoft else palette.skySoft
+                        val boxBorder = if (isRecall) palette.indigo.copy(alpha = 0.28f) else palette.sky.copy(alpha = 0.28f)
+                        val accentFg = if (isRecall) palette.indigoDeep else palette.skyDeep
+                        val heading = if (isRecall) "Quick Recall Review" else "Quick Shortcut · ${questNode.conceptTag}"
+
                         Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = palette.skySoft,
-                            border = BorderStroke(1.dp, palette.sky.copy(alpha = 0.28f)),
+                            color = boxBg,
+                            border = BorderStroke(1.dp, boxBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("summary_quest_strategy_card")
@@ -1091,18 +1099,16 @@ private fun SessionSummaryView(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Lightbulb,
-                                    contentDescription = "Stage strategy tip",
-                                    tint = palette.skyDeep,
+                                    imageVector = if (isRecall) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Lightbulb,
+                                    contentDescription = heading,
+                                    tint = accentFg,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (questNode.conceptTag.isNotBlank()) {
-                                            "Key Technique · ${questNode.conceptTag}"
-                                        } else "Key Technique",
+                                        text = heading,
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = palette.skyDeep
+                                        color = accentFg
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
@@ -1114,7 +1120,7 @@ private fun SessionSummaryView(
                                         Spacer(Modifier.height(6.dp))
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
                                         ) {
                                             Text(
                                                 text = questNode.exampleWalkthrough,
@@ -1122,7 +1128,7 @@ private fun SessionSummaryView(
                                                     fontFamily = JetBrainsMonoFontFamily,
                                                     fontWeight = FontWeight.Bold
                                                 ),
-                                                color = palette.skyDeep,
+                                                color = accentFg,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                             )
                                         }
