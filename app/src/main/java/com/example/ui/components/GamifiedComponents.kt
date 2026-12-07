@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -104,14 +105,14 @@ fun AtmosphericScreenCanvas(
     val palette = LocalNumSparkPalette.current
     val resolvedAura = when (palette.atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF38BDF8)
-        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0EA5E9)
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF67E8F9)
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFFBBF24)
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFF9333EA)
         AppThemeAtmosphere.NONE -> auraColor
     }
     val auraAlpha = when (palette.atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> 0.17f
-        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> 0.11f
+        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> 0.20f
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> 0.17f
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> 0.11f
         AppThemeAtmosphere.NONE -> if (palette.isDark) 0.14f else 0.08f
@@ -195,7 +196,7 @@ fun ThemeAtmosphereBackdrop(
                 val h = size.height
                 val twoPi = (2.0 * PI).toFloat()
 
-                // Precompute static geometry & Brushes once per size/atmosphere change
+                // --- Restored Freya Borealis Night UI Brushes ---
                 val borealisTopLeftCenter = Offset(w * 0.16f, h * 0.14f)
                 val borealisTopLeftRadius = (w * 0.72f).coerceAtLeast(1f)
                 val borealisTopLeftBrush = Brush.radialGradient(
@@ -221,19 +222,36 @@ fun ThemeAtmosphereBackdrop(
                 )
                 val borealisAuroraStroke = Stroke(width = h * 0.11f, cap = StrokeCap.Round)
 
-                val palaceTopLeftCenter = Offset(w * 0.20f, h * 0.10f)
-                val palaceTopLeftRadius = (w * 0.74f).coerceAtLeast(1f)
-                val palaceTopLeftBrush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.12f), Color.Transparent),
-                    center = palaceTopLeftCenter,
-                    radius = palaceTopLeftRadius
+                // --- Modern 2026 Elsa Liquid Ice Glass Depth Lenses ---
+                val lightGlassLensRadiusA = (w * 0.76f).coerceAtLeast(1f)
+                val lightGlassLensBrushA = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFFFFF).copy(alpha = 0.82f),
+                        Color(0xFFBAE6FD).copy(alpha = 0.26f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = lightGlassLensRadiusA
                 )
-                val palaceBotRightCenter = Offset(w * 0.84f, h * 0.84f)
-                val palaceBotRightRadius = (w * 0.68f).coerceAtLeast(1f)
-                val palaceBotRightBrush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF67E8F9).copy(alpha = 0.10f), Color.Transparent),
-                    center = palaceBotRightCenter,
-                    radius = palaceBotRightRadius
+                val lightGlassLensRadiusB = (w * 0.68f).coerceAtLeast(1f)
+                val lightGlassLensBrushB = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF5EEAD4).copy(alpha = 0.20f),
+                        Color(0xFF38BDF8).copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = lightGlassLensRadiusB
+                )
+                val lightGlassLensRadiusC = (w * 0.56f).coerceAtLeast(1f)
+                val lightGlassLensBrushC = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFA78BFA).copy(alpha = 0.12f),
+                        Color(0xFF7DD3FC).copy(alpha = 0.10f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = lightGlassLensRadiusC
                 )
 
                 val lanternBotLeftCenter = Offset(w * 0.16f, h * 0.86f)
@@ -259,21 +277,15 @@ fun ThemeAtmosphereBackdrop(
                     radius = sundropBotRightRadius
                 )
 
-                val stroke10 = 1.0.dp.toPx()
                 val stroke11 = 1.1.dp.toPx()
                 val stroke14 = 1.4.dp.toPx()
-                val stroke15 = 1.5.dp.toPx()
                 val stroke16 = 1.6.dp.toPx()
                 val drift14 = 14.dp.toPx()
-                val drift15 = 15.dp.toPx()
                 val drift16 = 16.dp.toPx()
-                val prismStroke = Stroke(stroke10)
                 val crestCenterHigh = Offset(w * 0.86f, h * 0.12f)
                 val crestCenterBloom = Offset(w * 0.86f, h * 0.11f)
                 val flakeRadii6 = FloatArray(6) { i -> (8f + (i % 3) * 3f).dp.toPx() }
                 val starRadii6 = FloatArray(6) { i -> (4.5f + (i % 2) * 2.5f).dp.toPx() }
-                val prismRadii7 = FloatArray(7) { i -> (7.5f + (i % 3) * 2f).dp.toPx() }
-                val palaceFlakeRadii7 = FloatArray(7) { i -> (7f + (i % 2) * 2.5f).dp.toPx() }
                 val lanternUnits6 = FloatArray(6) { i -> (10f + (i % 3) * 3.5f).dp.toPx() }
                 val blossomRadii7 = FloatArray(7) { i -> (7.5f + (i % 3) * 2f).dp.toPx() }
                 val sunMoteRadii7 = FloatArray(7) { i -> (6f + (i % 2) * 2f).dp.toPx() }
@@ -349,50 +361,66 @@ fun ThemeAtmosphereBackdrop(
                         }
 
                         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
-                            drawCircle(
-                                brush = palaceTopLeftBrush,
-                                radius = palaceTopLeftRadius,
-                                center = palaceTopLeftCenter,
-                                alpha = flicker
-                            )
-                            drawCircle(
-                                brush = palaceBotRightBrush,
-                                radius = palaceBotRightRadius,
-                                center = palaceBotRightCenter
-                            )
+                            // Modern smooth glacial aurora depth lenses breathing beneath crisp white liquid-glass cards
+                            val ax = w * 0.22f + sin(angle) * w * 0.09f
+                            val ay = h * 0.18f + cos(angle) * h * 0.05f
+                            translate(ax, ay) {
+                                drawCircle(
+                                    brush = lightGlassLensBrushA,
+                                    radius = lightGlassLensRadiusA,
+                                    center = Offset.Zero
+                                )
+                            }
+                            val bx = w * 0.82f - sin(angle) * w * 0.08f
+                            val by = h * 0.62f + cos(angle * 0.5f) * h * 0.06f
+                            translate(bx, by) {
+                                drawCircle(
+                                    brush = lightGlassLensBrushB,
+                                    radius = lightGlassLensRadiusB,
+                                    center = Offset.Zero,
+                                    alpha = flicker
+                                )
+                            }
+                            val cxOrb = w * 0.30f + cos(angle * 0.7f) * w * 0.07f
+                            val cyOrb = h * 0.88f + sin(angle) * h * 0.04f
+                            translate(cxOrb, cyOrb) {
+                                drawCircle(
+                                    brush = lightGlassLensBrushC,
+                                    radius = lightGlassLensRadiusC,
+                                    center = Offset.Zero
+                                )
+                            }
 
+                            // Crisp Elsa 6-point crystal watermark subtly etched behind the top glass corner
                             drawFractalSnowflake(
                                 center = crestCenterBloom,
-                                radius = w * 0.23f,
-                                rotationDeg = phase * 360f * 0.25f,
-                                color = Color(0xFF0284C7).copy(alpha = 0.08f),
-                                strokeWidth = stroke15,
+                                radius = w * 0.22f,
+                                rotationDeg = phase * 360f * 0.14f,
+                                color = Color(0xFF0284C7).copy(alpha = 0.055f),
+                                strokeWidth = stroke14,
                                 detailed = true
                             )
 
-                            for (i in 0 until 7) {
-                                val p = (phase + i * 0.143f) % 1f
+                            // Delicate minimalist drifting specular glints & tiny Elsa frost flakes
+                            for (i in 0 until 5) {
+                                val p = (phase + i * 0.20f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
-                                val fx = w * BACKDROP_ANCHORS_7[i] + sin(angle * 1.4f + i * 1.3f) * drift15
-                                val fy = h * (0.06f + p * 0.88f)
+                                val fx = w * (0.12f + i * 0.19f) + sin(angle * 1.2f + i * 1.4f) * drift14
+                                val fy = h * (0.10f + p * 0.82f)
                                 if (i % 2 == 0) {
-                                    val pr = prismRadii7[i]
-                                    backdropPrismScratchPath.rewind()
-                                    backdropPrismScratchPath.moveTo(fx, fy - pr * 1.25f)
-                                    backdropPrismScratchPath.lineTo(fx + pr * 0.72f, fy)
-                                    backdropPrismScratchPath.lineTo(fx, fy + pr * 1.25f)
-                                    backdropPrismScratchPath.lineTo(fx - pr * 0.72f, fy)
-                                    backdropPrismScratchPath.close()
-                                    drawPath(backdropPrismScratchPath, Color(0xFF38BDF8).copy(alpha = fade * 0.18f))
-                                    drawPath(backdropPrismScratchPath, Color(0xFF0284C7).copy(alpha = fade * 0.18f), style = prismStroke)
-                                } else {
                                     drawFractalSnowflake(
                                         center = Offset(fx, fy),
-                                        radius = palaceFlakeRadii7[i],
-                                        rotationDeg = (phase * 160f + i * 40f) % 360f,
-                                        color = Color(0xFF0EA5E9).copy(alpha = fade * 0.20f),
-                                        strokeWidth = stroke10,
+                                        radius = flakeRadii6[i] * 0.78f,
+                                        rotationDeg = (phase * 120f + i * 45f) % 360f,
+                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.12f),
+                                        strokeWidth = stroke11,
                                         detailed = false
+                                    )
+                                } else {
+                                    drawStarSpark(
+                                        center = Offset(fx, fy),
+                                        r = starRadii6[i] * 0.82f,
+                                        color = Color.White.copy(alpha = fade * 0.65f)
                                     )
                                 }
                             }
@@ -688,14 +716,27 @@ fun GroupedActionRow(
     }
 }
 
+@Composable
+private fun rememberSpatialGlassBorder(
+    top: Color,
+    bottom: Color,
+    width: Dp
+): BorderStroke = remember(top, bottom, width) {
+    BorderStroke(
+        width = width,
+        brush = Brush.linearGradient(colors = listOf(top, bottom))
+    )
+}
+
 /**
  * 2026 Borderless Tonal Bento Tile: relies on crisp surface contrast & generous 26dp squircle
- * geometry instead of noisy 1dp boxes on light themes, with whisper glass rim on dark themes.
+ * geometry instead of noisy 1dp boxes on light themes, and transforms into translucent
+ * Apple-inspired Liquid Glass panes with directional specular rims & top sheen on Freya's themes.
  */
 @Composable
 fun CleanCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = Color.Unspecified,
     borderColor: Color = Color.Unspecified,
     cornerRadius: Dp = 26.dp,
     contentPadding: PaddingValues = PaddingValues(18.dp),
@@ -704,9 +745,18 @@ fun CleanCard(
 ) {
     val palette = LocalNumSparkPalette.current
     val shape = RoundedCornerShape(cornerRadius)
+    val resolvedContainer = when {
+        containerColor != Color.Unspecified -> containerColor
+        palette.isSpatialGlass -> palette.glassCardSurface
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val spatialGlassBorder = if (palette.isSpatialGlass) {
+        rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 0.95.dp)
+    } else null
     val resolvedBorder = when {
         borderColor != Color.Unspecified && borderColor != palette.border ->
-            BorderStroke(1.2.dp, borderColor)
+            BorderStroke(1.25.dp, borderColor)
+        spatialGlassBorder != null -> spatialGlassBorder
         palette.cardAccentBorder != null ->
             BorderStroke(0.95.dp, palette.cardAccentBorder)
         palette.isDark ->
@@ -727,11 +777,29 @@ fun CleanCard(
                 } else Modifier
             ),
         shape = shape,
-        color = containerColor,
+        color = resolvedContainer,
         border = resolvedBorder,
-        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        Column(
+            modifier = Modifier
+                .then(
+                    if (palette.isSpatialGlass && palette.glassSheenTop != Color.Unspecified) {
+                        Modifier.drawWithCache {
+                            val sheenBrush = Brush.verticalGradient(
+                                colors = listOf(palette.glassSheenTop, Color.Transparent),
+                                startY = 0f,
+                                endY = size.height * 0.26f
+                            )
+                            onDrawBehind {
+                                drawRect(brush = sheenBrush)
+                            }
+                        }
+                    } else Modifier
+                )
+                .padding(contentPadding),
+            content = content
+        )
     }
 }
 
@@ -750,10 +818,14 @@ fun ObsidianHeroCard(
 ) {
     val palette = LocalNumSparkPalette.current
     val shape = RoundedCornerShape(cornerRadius)
-    val heroBorder = if (palette.atmosphere != AppThemeAtmosphere.NONE) {
-        BorderStroke(1.1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))
-    } else {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+    val heroBorder = when {
+        palette.isSpatialGlass ->
+            rememberSpatialGlassBorder(palette.heroRimTop, palette.heroRimBottom, 1.05.dp)
+        palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT ->
+            BorderStroke(1.1.dp, Color(0xFF67E8F9).copy(alpha = 0.30f))
+        palette.atmosphere != AppThemeAtmosphere.NONE ->
+            BorderStroke(1.1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))
+        else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
     }
     Surface(
         modifier = modifier
@@ -771,7 +843,7 @@ fun ObsidianHeroCard(
         shape = shape,
         color = palette.heroSurface,
         border = heroBorder,
-        shadowElevation = if (palette.isDark) 0.dp else 8.dp
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -781,8 +853,8 @@ fun ObsidianHeroCard(
                     val primaryRadius = (size.width * 0.72f).coerceAtLeast(1f)
                     val primaryBrush = Brush.radialGradient(
                         colors = listOf(
-                            glowColor.copy(alpha = 0.28f),
-                            glowColor.copy(alpha = 0.05f),
+                            glowColor.copy(alpha = if (palette.isSpatialGlass) 0.34f else 0.28f),
+                            glowColor.copy(alpha = 0.06f),
                             Color.Transparent
                         ),
                         center = primaryCenter,
@@ -790,15 +862,30 @@ fun ObsidianHeroCard(
                     )
                     val secondaryCenter = Offset(size.width * 0.92f, size.height * 0.85f)
                     val secondaryRadius = (size.width * 0.45f).coerceAtLeast(1f)
+                    val secondaryColor = if (palette.isSpatialGlass) palette.sky else palette.amber
                     val secondaryBrush = Brush.radialGradient(
                         colors = listOf(
-                            palette.amber.copy(alpha = 0.10f),
+                            secondaryColor.copy(alpha = if (palette.isSpatialGlass) 0.18f else 0.10f),
                             Color.Transparent
                         ),
                         center = secondaryCenter,
                         radius = secondaryRadius
                     )
+                    val glassSpecularBrush = if (palette.isSpatialGlass) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.16f),
+                                Color.White.copy(alpha = 0.03f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = size.height * 0.42f
+                        )
+                    } else null
                     onDrawBehind {
+                        if (glassSpecularBrush != null) {
+                            drawRect(brush = glassSpecularBrush)
+                        }
                         drawCircle(
                             brush = primaryBrush,
                             radius = primaryRadius,
@@ -866,8 +953,16 @@ fun ChunkyButton(
         interactionSource = interactionSource,
         shape = RoundedCornerShape(50),
         color = activeFill,
-        border = if (enabled) BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)) else null,
-        shadowElevation = if (enabled && !palette.isDark) 2.dp else 0.dp,
+        border = when {
+            !enabled -> null
+            palette.isSpatialGlass -> rememberSpatialGlassBorder(
+                Color.White.copy(alpha = 0.62f),
+                Color.White.copy(alpha = 0.16f),
+                1.dp
+            )
+            else -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f))
+        },
+        shadowElevation = if (enabled && !palette.isDark && !palette.isSpatialGlass) 2.dp else 0.dp,
         modifier = modifier
             .height(height)
             .minimumInteractiveComponentSize()
@@ -923,10 +1018,17 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val glassBorder = if (palette.isSpatialGlass) {
+        rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+    } else null
+    val selectedGlassBorder = if (palette.isSpatialGlass) {
+        rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 0.9.dp)
+    } else null
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(50),
-        color = palette.subtleSurface
+        color = if (palette.isSpatialGlass) palette.glassSubtleSurface else palette.subtleSurface,
+        border = glassBorder
     ) {
         Row(
             modifier = Modifier
@@ -936,8 +1038,9 @@ fun <T> SegmentedControl(
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
+                val selectedFill = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface
                 val bg by animateColorAsState(
-                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    targetValue = if (isSelected) selectedFill else Color.Transparent,
                     animationSpec = tween(180),
                     label = "seg_bg"
                 )
@@ -956,7 +1059,8 @@ fun <T> SegmentedControl(
                         .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),
                     shape = RoundedCornerShape(50),
                     color = bg,
-                    shadowElevation = if (isSelected && !palette.isDark) 2.dp else 0.dp
+                    border = if (isSelected) selectedGlassBorder else null,
+                    shadowElevation = if (isSelected && !palette.isDark && !palette.isSpatialGlass) 2.dp else 0.dp
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Text(
@@ -983,8 +1087,11 @@ fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.height(38.dp),
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp
+        color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
+        border = if (palette.isSpatialGlass) {
+            rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+        } else null,
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -1018,8 +1125,11 @@ fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.height(38.dp),
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp
+        color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
+        border = if (palette.isSpatialGlass) {
+            rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+        } else null,
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -1060,9 +1170,14 @@ fun UnifiedStatusPill(
     Surface(
         modifier = modifier.height(38.dp),
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surface,
-        border = if (palette.isDark) BorderStroke(0.8.dp, Color.White.copy(alpha = 0.09f)) else null,
-        shadowElevation = if (palette.isDark) 0.dp else 1.5.dp
+        color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
+        border = when {
+            palette.isSpatialGlass ->
+                rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+            palette.isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.09f))
+            else -> null
+        },
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -1134,9 +1249,14 @@ fun SettingsGearButton(
     ) {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = if (palette.isDark) BorderStroke(0.8.dp, Color.White.copy(alpha = 0.09f)) else null,
-            shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
+            color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
+            border = when {
+                palette.isSpatialGlass ->
+                    rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+                palette.isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.09f))
+                else -> null
+            },
+            shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp,
             modifier = Modifier.size(38.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -1250,7 +1370,10 @@ fun CleanSpeedNumpad(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        color = palette.subtleSurface
+        color = if (palette.isSpatialGlass) palette.glassSubtleSurface else palette.subtleSurface,
+        border = if (palette.isSpatialGlass) {
+            rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+        } else null
     ) {
         Column(
             modifier = Modifier
@@ -1297,7 +1420,7 @@ fun CleanSpeedNumpad(
             ) {
                 CleanKey(
                     label = "C",
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    containerColor = if (palette.isSpatialGlass) palette.glassSubtleSurface else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .weight(1f)
@@ -1321,7 +1444,7 @@ fun CleanSpeedNumpad(
                     CleanIconKey(
                         icon = Icons.AutoMirrored.Rounded.Backspace,
                         contentDescription = stringResource(R.string.cd_backspace),
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        containerColor = if (palette.isSpatialGlass) palette.glassSubtleSurface else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .weight(1f)
@@ -1352,7 +1475,7 @@ fun CleanSpeedNumpad(
                 CleanIconKey(
                     icon = Icons.AutoMirrored.Rounded.Backspace,
                     contentDescription = stringResource(R.string.cd_backspace),
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    containerColor = if (palette.isSpatialGlass) palette.glassSubtleSurface else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     height = 46.dp,
                     modifier = Modifier
@@ -1373,11 +1496,16 @@ private fun CleanKey(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = Color.Unspecified,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     height: Dp = 56.dp
 ) {
     val palette = LocalNumSparkPalette.current
+    val resolvedFill = when {
+        containerColor != Color.Unspecified -> containerColor
+        palette.isSpatialGlass -> palette.glassCardSurface
+        else -> MaterialTheme.colorScheme.surface
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scaleState = animateFloatAsState(
@@ -1390,9 +1518,14 @@ private fun CleanKey(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(18.dp),
-        color = containerColor,
-        border = if (palette.isDark) BorderStroke(0.8.dp, Color.White.copy(alpha = 0.07f)) else null,
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+        color = resolvedFill,
+        border = when {
+            palette.isSpatialGlass ->
+                rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+            palette.isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.07f))
+            else -> null
+        },
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.dp,
         modifier = modifier
             .height(height)
             .graphicsLayer {
@@ -1439,8 +1572,13 @@ private fun CleanIconKey(
         interactionSource = interactionSource,
         shape = RoundedCornerShape(18.dp),
         color = containerColor,
-        border = if (palette.isDark) BorderStroke(0.8.dp, Color.White.copy(alpha = 0.07f)) else null,
-        shadowElevation = if (palette.isDark) 0.dp else 1.dp,
+        border = when {
+            palette.isSpatialGlass ->
+                rememberSpatialGlassBorder(palette.glassRimTop, palette.glassRimBottom, 1.dp)
+            palette.isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.07f))
+            else -> null
+        },
+        shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.dp,
         modifier = modifier
             .height(height)
             .graphicsLayer {

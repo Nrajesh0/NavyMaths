@@ -696,10 +696,10 @@ class MathQuestionGeneratorTest {
         assertEquals(8, tapReplies.size)
         val crownLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Diadem", 0)
         val snowLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Borealis Night UI", 0)
-        val palaceLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Palace UI", 0)
+        val palaceLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Liquid Ice Glass", 0)
         assertTrue(crownLine.contains("crown", ignoreCase = true))
         assertTrue(snowLine.contains("snowfall", ignoreCase = true))
-        assertTrue(palaceLine.contains("Glacier Palace", ignoreCase = true))
+        assertTrue(palaceLine.contains("Liquid Ice Glass", ignoreCase = true))
 
         // Verify Freya's paid gear (hats & coats) and free-gift Full-App UI themes in RewardCategory.THEME
         val freyaPaidGearIds = listOf(
@@ -745,8 +745,16 @@ class MathQuestionGeneratorTest {
             com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_BOREALIS_ID)
         )
         assertEquals(
+            "Borealis Night UI",
+            com.example.ui.theme.AppThemeAtmosphere.FREYA_BOREALIS_NIGHT.label
+        )
+        assertEquals(
             com.example.ui.theme.AppThemeAtmosphere.FREYA_GLACIER_PALACE,
             com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_GLACIER_ID)
+        )
+        assertEquals(
+            "Liquid Ice Glass",
+            com.example.ui.theme.AppThemeAtmosphere.FREYA_GLACIER_PALACE.label
         )
         assertEquals(
             com.example.ui.theme.AppThemeAtmosphere.NONE,

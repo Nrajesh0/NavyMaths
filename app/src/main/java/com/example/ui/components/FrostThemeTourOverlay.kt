@@ -25,17 +25,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -53,16 +52,34 @@ import androidx.compose.ui.unit.sp
 import com.example.audio.SoundEffectEngine
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
-import com.example.ui.theme.BricolageFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
+import com.example.ui.theme.NunitoFontFamily
+
+private data class ThemeTourStop(
+    val title: String,
+    val description: String
+)
+
+private val themeTourStops = listOf(
+    ThemeTourStop(
+        title = "Themes Tab",
+        description = "Full-app themes now live in Studio → Themes! Celebrating our first limited buddy Freya, both themes are free gifts."
+    ),
+    ThemeTourStop(
+        title = "Try & Apply",
+        description = "Preview Borealis Night UI or Liquid Ice Glass below — or apply any style right from the gallery."
+    ),
+    ThemeTourStop(
+        title = "Switch Anytime",
+        description = "You can swap back to Standard UI or switch between your gifted themes anytime here in Studio."
+    )
+)
 
 /**
- * Interactive guided tour introduced when UI Themes were separated from Mascot Effects.
- * - Explains why UI Themes now have their own Studio -> Themes category.
- * - Makes clear that both Borealis Night UI & Glacier Palace UI are 100% Free Gifts
- *   to celebrate Freya as the app's very first limited-edition character.
- * - Helps the user navigate to Studio -> Themes and apply either theme live in 1 tap.
+ * Compact onboarding-style guided tour matching [GuidedAppTourOverlay]:
+ * anchored above the bottom dock, explains that Themes now have their own Studio tab
+ * and are free gifts for our first limited character Freya, and lets the user apply them in 1 tap.
  */
 @Composable
 fun FrostThemeTourOverlay(
@@ -76,6 +93,12 @@ fun FrostThemeTourOverlay(
     val palette = LocalNumSparkPalette.current
     var stepIndex by remember(visible) { mutableIntStateOf(0) }
 
+    LaunchedEffect(visible, stepIndex) {
+        if (visible && stepIndex >= 1) {
+            onOpenThemesTab()
+        }
+    }
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(220)),
@@ -84,286 +107,202 @@ fun FrostThemeTourOverlay(
         BackHandler {
             SoundEffectEngine.playTap()
             if (stepIndex > 0) {
-                stepIndex = 0
+                stepIndex--
             } else {
                 onFinish()
             }
         }
 
-        val isStepOne = stepIndex == 0
+        val current = themeTourStops[stepIndex]
+        val isLast = stepIndex == themeTourStops.lastIndex
 
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (isStepOne) 0.64f else 0.48f))
+                .background(Color.Black.copy(alpha = 0.56f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 )
                 .navigationBarsPadding()
-                .padding(
-                    start = 18.dp,
-                    end = 18.dp,
-                    bottom = if (isStepOne) 28.dp else 94.dp
-                )
+                .padding(start = 18.dp, end = 18.dp, bottom = 92.dp)
                 .testTag("frost_theme_tour_overlay"),
-            contentAlignment = if (isStepOne) Alignment.Center else Alignment.BottomCenter
+            contentAlignment = Alignment.BottomCenter
         ) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(26.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = 1.4.dp,
-                    color = Color(0xFF67E8F9).copy(alpha = 0.72f)
-                ),
-                shadowElevation = 14.dp,
-                modifier = Modifier.widthIn(max = 500.dp)
+                border = BorderStroke(1.4.dp, palette.emerald.copy(alpha = 0.65f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier.widthIn(max = 520.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Header Pill Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color(0xFF0E3456),
-                            border = BorderStroke(0.8.dp, Color(0xFF67E8F9).copy(alpha = 0.5f))
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(palette.emeraldSoft),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CardGiftcard,
-                                    contentDescription = null,
-                                    tint = Color(0xFF5EEAD4),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = if (isStepOne) "FIRST LIMITED CHARACTER GIFT" else "THEME GUIDE",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.5.sp
-                                    ),
-                                    color = Color(0xFFE0F2FE)
-                                )
-                            }
+                            MascotAvatar2D(
+                                mascotId = GameCatalog.FROST_QUEEN_MASCOT_ID,
+                                mood = if (isLast) PipMood.VICTORY else PipMood.CHEER,
+                                hatId = "hat_frost_tiara",
+                                colorId = "color_default",
+                                fxId = if (stepIndex == 1 && profile.equippedThemeId != GameCatalog.DEFAULT_THEME_ID) {
+                                    profile.equippedThemeId
+                                } else {
+                                    GameCatalog.FROST_THEME_BOREALIS_ID
+                                },
+                                size = 58.dp,
+                                reactionNonce = stepIndex + 1
+                            )
                         }
 
-                        Text(
-                            text = "${stepIndex + 1}/2",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = palette.emeraldDeep
-                        )
-                    }
-
-                    if (isStepOne) {
-                        // Step 1: Spotlight Freya + Gift Explanation
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(86.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(
-                                        Brush.radialGradient(
-                                            colors = listOf(Color(0xFF164E63), Color(0xFF071A30))
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                MascotAvatar2D(
-                                    mascotId = GameCatalog.FROST_QUEEN_MASCOT_ID,
-                                    mood = PipMood.VICTORY,
-                                    hatId = "hat_frost_tiara",
-                                    colorId = "color_default",
-                                    fxId = GameCatalog.FROST_THEME_BOREALIS_ID,
-                                    size = 76.dp,
-                                    animated = true
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Both UI Themes Are Free Gifts!",
+                                    text = current.title,
                                     style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = BricolageFontFamily,
+                                        fontFamily = NunitoFontFamily,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Full-App UI Themes now live in their own Themes tab separate from Effects. Because Freya is our very first limited character, both Borealis Night UI and Glacier Palace UI are gifted free forever!",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "${stepIndex + 1}/${themeTourStops.size}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = palette.emeraldDeep
+                                )
+                            }
+                            Text(
+                                text = current.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Compact 1-tap apply chips only on Step 2 ("Try & Apply")
+                    if (stepIndex == 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            QuickThemeChip(
+                                label = "Borealis Night",
+                                isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_BOREALIS_ID,
+                                onClick = { onApplyTheme(GameCatalog.FROST_THEME_BOREALIS_ID) },
+                                testTag = "frost_theme_tour_apply_borealis",
+                                modifier = Modifier.weight(1f)
+                            )
+                            QuickThemeChip(
+                                label = "Liquid Ice Glass",
+                                isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_GLACIER_ID,
+                                onClick = { onApplyTheme(GameCatalog.FROST_THEME_GLACIER_ID) },
+                                testTag = "frost_theme_tour_apply_glacier",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            themeTourStops.forEachIndexed { idx, _ ->
+                                val active = idx == stepIndex
+                                Box(
+                                    modifier = Modifier
+                                        .height(7.dp)
+                                        .width(if (active) 20.dp else 7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) palette.emerald else palette.border)
                                 )
                             }
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                onClick = {
-                                    SoundEffectEngine.playTap()
-                                    onFinish()
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color.Transparent,
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("frost_theme_tour_later")
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    contentAlignment = Alignment.Center
+                            if (stepIndex > 0) {
+                                IconButton(
+                                    onClick = {
+                                        SoundEffectEngine.playTap()
+                                        stepIndex--
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("frost_theme_tour_back")
                                 ) {
-                                    Text(
-                                        text = "Later",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-
-                            ChunkyButton(
-                                text = "Go to Themes",
-                                leadingIcon = Icons.Rounded.Palette,
-                                containerColor = Color(0xFF38BDF8),
-                                contentColor = Color(0xFF041426),
-                                height = 48.dp,
-                                onClick = {
-                                    SoundEffectEngine.playLessonStep()
-                                    onOpenThemesTab()
-                                    stepIndex = 1
-                                },
-                                testTag = "frost_theme_tour_go_themes",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    } else {
-                        // Step 2: Live Apply Helper inside Studio -> Themes
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "Choose Your Free App Theme",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = BricolageFontFamily,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Tap either gifted Freya theme below to preview & apply it across the entire app right now:",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ThemeTourOptionRow(
-                                title = "Borealis Night UI",
-                                subtitle = "Free Gift · Dark aurora veil & snowfall",
-                                badgeColor = Color(0xFF071B34),
-                                accentColor = Color(0xFF67E8F9),
-                                isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_BOREALIS_ID,
-                                onClick = {
-                                    onOpenThemesTab()
-                                    onApplyTheme(GameCatalog.FROST_THEME_BOREALIS_ID)
-                                },
-                                testTag = "frost_theme_tour_apply_borealis"
-                            )
-                            ThemeTourOptionRow(
-                                title = "Glacier Palace UI",
-                                subtitle = "Free Gift · Crisp icy daylight & prisms",
-                                badgeColor = Color(0xFFE0F2FE),
-                                accentColor = Color(0xFF0284C7),
-                                isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_GLACIER_ID,
-                                onClick = {
-                                    onOpenThemesTab()
-                                    onApplyTheme(GameCatalog.FROST_THEME_GLACIER_ID)
-                                },
-                                testTag = "frost_theme_tour_apply_glacier"
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (profile.equippedThemeId != GameCatalog.DEFAULT_THEME_ID) {
+                            } else {
                                 Surface(
                                     onClick = {
                                         SoundEffectEngine.playTap()
-                                        onApplyTheme(GameCatalog.DEFAULT_THEME_ID)
+                                        onFinish()
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = palette.subtleSurface,
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("frost_theme_tour_standard")
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.Transparent,
+                                    modifier = Modifier.testTag("frost_theme_tour_later")
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "Standard UI",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            } else {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.border)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .height(8.dp)
-                                            .width(20.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.emerald)
+                                    Text(
+                                        text = "Skip",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                                     )
                                 }
                             }
 
                             ChunkyButton(
-                                text = "Done",
-                                leadingIcon = Icons.Rounded.Check,
-                                height = 48.dp,
+                                text = if (isLast) "Done" else "Next",
+                                leadingIcon = if (isLast) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
+                                height = 40.dp,
                                 onClick = {
-                                    SoundEffectEngine.playVictory()
-                                    onFinish()
+                                    if (isLast) {
+                                        SoundEffectEngine.playVictory()
+                                        onFinish()
+                                    } else {
+                                        SoundEffectEngine.playLessonStep()
+                                        if (stepIndex == 0) {
+                                            onOpenThemesTab()
+                                        }
+                                        stepIndex++
+                                    }
                                 },
-                                testTag = "frost_theme_tour_done",
-                                modifier = Modifier.width(124.dp)
+                                testTag = if (isLast) "frost_theme_tour_done" else "frost_theme_tour_next",
+                                modifier = Modifier.width(108.dp)
                             )
                         }
                     }
@@ -374,114 +313,50 @@ fun FrostThemeTourOverlay(
 }
 
 @Composable
-private fun ThemeTourOptionRow(
-    title: String,
-    subtitle: String,
-    badgeColor: Color,
-    accentColor: Color,
+private fun QuickThemeChip(
+    label: String,
     isActive: Boolean,
     onClick: () -> Unit,
-    testTag: String
+    testTag: String,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         color = if (isActive) palette.emeraldSoft else palette.subtleSurface,
         border = BorderStroke(
-            width = if (isActive) 1.4.dp else 0.9.dp,
+            width = if (isActive) 1.3.dp else 0.9.dp,
             color = if (isActive) palette.emerald else palette.border
         ),
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
+            .height(48.dp)
             .testTag(testTag)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .fillMaxSize()
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(badgeColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AcUnit,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            if (isActive) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.emerald
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = "Active",
-                            tint = palette.onAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Active",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.onAccent
-                        )
-                    }
-                }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.dockSurface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color(0xFF67E8F9),
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Apply",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
-                    }
-                }
-            }
+            Icon(
+                imageVector = if (isActive) Icons.Rounded.Check else Icons.Rounded.AcUnit,
+                contentDescription = null,
+                tint = if (isActive) palette.emeraldDeep else palette.skyDeep,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    fontSize = 12.sp
+                ),
+                color = if (isActive) palette.emeraldDeep else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

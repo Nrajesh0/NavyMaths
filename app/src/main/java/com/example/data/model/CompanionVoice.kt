@@ -436,7 +436,7 @@ object CompanionVoice {
                 "Glacier Diadem" -> "My true crown returns! Look how the diamond prism catches the aurora."
                 "Snowflake Coronet" -> "Look closely — crystal-braid snowflakes and a hovering glacier halo!"
                 "Borealis Snowfall", "Borealis Night UI" -> "Let the northern winds dance — the whole app is shimmering with aurora snowfall!"
-                "Glacier Palace UI" -> "Behold the Glacier Palace! Every screen now gleams in sculpted ice and sapphire light."
+                "Liquid Ice Glass", "Glacier Palace UI" -> "Crystal clarity unlocked! Every screen now gleams in frosted Liquid Ice Glass."
                 "Borealis Gown" -> "Emerald northern-lights silk spun from pure glacial starlight!"
                 "Sapphire Solstice" -> "Royal obsidian ice velvet and cyan filigree — sovereign through every run."
                 else -> listOf(

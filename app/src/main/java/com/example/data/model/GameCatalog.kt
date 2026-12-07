@@ -255,7 +255,7 @@ object GameCatalog {
         // Full-App UI Themes (Separate from Mascot Effects!)
         RewardItem(DEFAULT_THEME_ID, "Standard UI", "Uses your Settings palette & accent color", RewardCategory.THEME, 0, 0xFF94A3B8, "default"),
         RewardItem(FROST_THEME_BOREALIS_ID, "Borealis Night UI", "Freya Gift · Full-app northern lights theme, aurora veil & crystal snowfall", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(FROST_THEME_GLACIER_ID, "Glacier Palace UI", "Freya Gift · Full-app luminous ice palace theme with falling frost prisms", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · Frosted Arctic glass cards, crystal rims & icy mist", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
         RewardItem("fx_sky_lanterns", "Lantern Night UI", "Aurelia Exclusive · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 950, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("fx_sundrop_bloom", "Sundrop Bloom UI", "Aurelia Exclusive · Full-app sunlit ivory & violet theme with drifting blossoms", RewardCategory.THEME, 1450, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID),
 

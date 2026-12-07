@@ -58,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -990,18 +991,31 @@ private fun FloatingCapsuleDock(
     onSelectTab: (String) -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
-    val dockBorderColor = when (palette.atmosphere) {
-        AppThemeAtmosphere.FREYA_BOREALIS_NIGHT,
-        AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF67E8F9).copy(alpha = 0.34f)
-        AppThemeAtmosphere.AURELIA_LANTERN_NIGHT,
-        AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFFFBBF24).copy(alpha = 0.28f)
-        AppThemeAtmosphere.NONE -> Color.White.copy(alpha = 0.13f)
+    val dockBorder = when {
+        palette.isSpatialGlass -> remember(palette.isSpatialGlass) {
+            BorderStroke(
+                width = 1.05.dp,
+                brush = Brush.linearGradient(
+                    listOf(Color.White, Color(0xFF7DD3FC).copy(alpha = 0.45f))
+                )
+            )
+        }
+        palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT ->
+            BorderStroke(1.dp, Color(0xFF67E8F9).copy(alpha = 0.34f))
+        palette.atmosphere == AppThemeAtmosphere.AURELIA_LANTERN_NIGHT ||
+            palette.atmosphere == AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM ->
+            BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))
+        else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.13f))
     }
+    val activePillBg = if (palette.dockActiveBg != Color.Unspecified) palette.dockActiveBg else palette.heroAccent
+    val activePillInk = if (palette.dockActiveInk != Color.Unspecified) palette.dockActiveInk else palette.onHeroAccent
+    val inactiveIconInk = if (palette.dockInactiveInk != Color.Unspecified) palette.dockInactiveInk else palette.heroMutedInk
+
     Surface(
         shape = RoundedCornerShape(34.dp),
         color = palette.dockSurface,
-        border = BorderStroke(1.dp, dockBorderColor),
-        shadowElevation = 14.dp,
+        border = dockBorder,
+        shadowElevation = if (palette.isSpatialGlass) 6.dp else 14.dp,
         modifier = Modifier
             .widthIn(max = 430.dp)
             .fillMaxWidth()
@@ -1016,12 +1030,12 @@ private fun FloatingCapsuleDock(
             tabs.forEach { tab ->
                 val selected = currentRoute == tab.route
                 val pillBg by animateColorAsState(
-                    targetValue = if (selected) palette.heroAccent else Color.Transparent,
+                    targetValue = if (selected) activePillBg else Color.Transparent,
                     animationSpec = tween(220),
                     label = "dock_pill_bg"
                 )
                 val iconTint by animateColorAsState(
-                    targetValue = if (selected) palette.onHeroAccent else palette.heroMutedInk,
+                    targetValue = if (selected) activePillInk else inactiveIconInk,
                     animationSpec = tween(220),
                     label = "dock_icon_tint"
                 )
@@ -1064,7 +1078,7 @@ private fun FloatingCapsuleDock(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = tab.label,
-                                color = palette.onHeroAccent,
+                                color = activePillInk,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp

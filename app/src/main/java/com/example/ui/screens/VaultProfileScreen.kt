@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -750,96 +751,49 @@ fun VaultProfileScreen(
                     }
                 }
             } else {
-                if (selectedCategory == RewardCategory.THEME) {
-                    item(key = "theme_gift_banner") {
-                        val ownsFreya = unlockedRewardIds.contains(GameCatalog.FROST_QUEEN_MASCOT_ID)
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = Color(0xFF091E36),
-                            border = BorderStroke(1.dp, Color(0xFF67E8F9).copy(alpha = 0.45f)),
+                if (selectedCategory == RewardCategory.THEME && canLaunchThemeGuide) {
+                    item(key = "theme_guide_row") {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("theme_gift_banner")
+                                .padding(horizontal = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Text(
+                                text = "Free gift UI themes unlocked with Freya",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                onClick = {
+                                    SoundEffectEngine.playTap()
+                                    onOpenThemeGuide()
+                                },
+                                shape = RoundedCornerShape(50),
+                                color = palette.emeraldSoft,
+                                border = BorderStroke(0.9.dp, palette.emerald.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("vault_open_theme_guide")
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CardGiftcard,
-                                            contentDescription = null,
-                                            tint = Color(0xFF5EEAD4),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "FIRST LIMITED MASCOT GIFT",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                letterSpacing = 0.5.sp
-                                            ),
-                                            color = Color(0xFF5EEAD4)
-                                        )
-                                    }
-
-                                    if (canLaunchThemeGuide) {
-                                        Surface(
-                                            onClick = {
-                                                SoundEffectEngine.playTap()
-                                                onOpenThemeGuide()
-                                            },
-                                            shape = RoundedCornerShape(50),
-                                            color = Color(0xFF133A5E),
-                                            border = BorderStroke(0.8.dp, Color(0xFF67E8F9).copy(alpha = 0.55f)),
-                                            modifier = Modifier.testTag("vault_open_theme_guide")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Palette,
-                                                    contentDescription = null,
-                                                    tint = Color(0xFF67E8F9),
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = "Theme Guide",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                    color = Color(0xFFE0F2FE)
-                                                )
-                                            }
-                                        }
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.Palette,
+                                        contentDescription = null,
+                                        tint = palette.emeraldDeep,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Theme Guide",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.emeraldDeep
+                                    )
                                 }
-
-                                Text(
-                                    text = "Full-App UI Themes — 100% Free with Freya",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = BricolageFontFamily,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = if (ownsFreya) {
-                                        "Because Freya is our very first limited-edition character, both Borealis Night UI & Glacier Palace UI are gifted completely free! Tap Apply anytime."
-                                    } else {
-                                        "Because Freya is our very first limited-edition character, we're giving away both Borealis Night UI & Glacier Palace UI free! Unlock Freya in Mascots to claim & unlock the Theme Guide."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFBAE6FD).copy(alpha = 0.9f)
-                                )
                             }
                         }
                     }
@@ -878,19 +832,42 @@ fun VaultProfileScreen(
                                     val isAureliaExclusive = item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
                                     val isThemeCategory = item.category == RewardCategory.THEME
                                     val isFullAppTheme = isThemeCategory && item.id != GameCatalog.DEFAULT_THEME_ID
-                                    Box(
-                                        modifier = Modifier
+                                    val previewShape = RoundedCornerShape(18.dp)
+                                    val previewModifier = when {
+                                        item.id == GameCatalog.FROST_THEME_GLACIER_ID -> Modifier
                                             .fillMaxWidth()
                                             .height(80.dp)
-                                            .clip(RoundedCornerShape(18.dp))
+                                            .clip(previewShape)
                                             .background(
-                                                when {
-                                                    item.id == GameCatalog.FROST_THEME_GLACIER_ID -> Color(0xFFDCEEFF)
-                                                    isFrostExclusive -> Color(0xFF0A203A)
-                                                    isAureliaExclusive -> Color(0xFF1F1135)
-                                                    else -> palette.subtleSurface
-                                                }
-                                            ),
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFFFFFFFF), Color(0xFFDCECFB))
+                                                )
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                brush = Brush.linearGradient(
+                                                    listOf(Color.White, Color(0xFF7DD3FC).copy(alpha = 0.55f))
+                                                ),
+                                                shape = previewShape
+                                            )
+                                        isFrostExclusive -> Modifier
+                                            .fillMaxWidth()
+                                            .height(80.dp)
+                                            .clip(previewShape)
+                                            .background(Color(0xFF0A203A))
+                                        isAureliaExclusive -> Modifier
+                                            .fillMaxWidth()
+                                            .height(80.dp)
+                                            .clip(previewShape)
+                                            .background(Color(0xFF1F1135))
+                                        else -> Modifier
+                                            .fillMaxWidth()
+                                            .height(80.dp)
+                                            .clip(previewShape)
+                                            .background(palette.subtleSurface)
+                                    }
+                                    Box(
+                                        modifier = previewModifier,
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (item.category == RewardCategory.HAT ||
