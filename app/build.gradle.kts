@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.numspark.vxkrmq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 25
-    versionName = "3.8"
+    versionCode = 26
+    versionName = "3.9"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
