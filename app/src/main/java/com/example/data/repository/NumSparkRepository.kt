@@ -1125,9 +1125,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 val freya = GameCatalog.getMascotById(GameCatalog.FROST_QUEEN_MASCOT_ID)
                 val alreadyOwned = dao.isRewardUnlocked(freya.id)
                 if (alreadyOwned) {
-                    GameCatalog.frostGiftThemeIds.forEach { giftId ->
-                        dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
-                    }
+                    GameCatalog.rewards
+                        .filter { it.exclusiveMascotId == freya.id }
+                        .forEach { item -> dao.insertUnlockedReward(UnlockedRewardEntity(item.id)) }
                     dao.upsertProfile(
                         p.copy(
                             equippedMascotId = freya.id,
@@ -1140,9 +1140,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                     return RedeemCodeResult.Failed("GETFREYA has expired — Freya's 30-day event has ended.")
                 }
                 dao.insertUnlockedReward(UnlockedRewardEntity(freya.id))
-                GameCatalog.frostGiftThemeIds.forEach { giftId ->
-                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
-                }
+                GameCatalog.rewards
+                    .filter { it.exclusiveMascotId == freya.id }
+                    .forEach { item -> dao.insertUnlockedReward(UnlockedRewardEntity(item.id)) }
                 dao.upsertProfile(
                     p.copy(
                         equippedMascotId = freya.id,
@@ -1158,7 +1158,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 dao.insertUnlockedReward(UnlockedRewardEntity(GameCatalog.UNHIDE_LIMITED_2_MARKER))
                 val aurelia = GameCatalog.getMascotById(GameCatalog.AURELIA_MASCOT_ID)
                 dao.insertUnlockedReward(UnlockedRewardEntity(aurelia.id))
-                dao.insertUnlockedReward(UnlockedRewardEntity("hat_sun_diadem"))
+                GameCatalog.rewards
+                    .filter { it.exclusiveMascotId == aurelia.id }
+                    .forEach { item -> dao.insertUnlockedReward(UnlockedRewardEntity(item.id)) }
                 dao.upsertProfile(
                     p.copy(
                         equippedMascotId = aurelia.id,
@@ -1173,6 +1175,9 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 dao.insertUnlockedReward(UnlockedRewardEntity(GameCatalog.UNHIDE_LIMITED_3_MARKER))
                 val ella = GameCatalog.getMascotById(GameCatalog.CINDERELLA_MASCOT_ID)
                 dao.insertUnlockedReward(UnlockedRewardEntity(ella.id))
+                GameCatalog.rewards
+                    .filter { it.exclusiveMascotId == ella.id }
+                    .forEach { item -> dao.insertUnlockedReward(UnlockedRewardEntity(item.id)) }
                 dao.upsertProfile(
                     p.copy(
                         equippedMascotId = ella.id,

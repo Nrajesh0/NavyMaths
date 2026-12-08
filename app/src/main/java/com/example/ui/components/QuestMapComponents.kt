@@ -235,8 +235,15 @@ fun StickyChapterNavigatorBar(
 
     Surface(
         shape = RoundedCornerShape(50),
-        color = palette.dockSurface,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        color = if (palette.isSpatialGlass) palette.heroSurface else palette.dockSurface,
+        border = BorderStroke(
+            1.dp,
+            if (palette.isSpatialGlass && palette.heroRimTop != Color.Unspecified) {
+                palette.heroRimTop
+            } else {
+                Color.White.copy(alpha = 0.16f)
+            }
+        ),
         shadowElevation = 10.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -328,7 +335,7 @@ fun StickyChapterNavigatorBar(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = palette.amber
+                        color = Color(0xFFFDE047)
                     )
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -619,7 +626,7 @@ fun QuestChapterHeaderBanner(
                                 } else {
                                     "${meta.clearedStages}/${meta.stageCount} cleared"
                                 },
-                                color = if (showNextGateBar) palette.amber else palette.heroMutedInk,
+                                color = if (showNextGateBar) Color(0xFFFDE047) else palette.heroMutedInk,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = if (showNextGateBar) FontWeight.Bold else FontWeight.Medium

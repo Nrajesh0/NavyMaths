@@ -1548,3 +1548,175 @@ internal fun DrawScope.drawGlacierPalaceFxFront(
         }
     }
 }
+
+/**
+ * Freya Story Signature #1: Shaded 6-Fold Royal Frozen Crystal Crest.
+ * Uses filled translucent diamond-cut crystal petals, delicate symmetrical fern-frost branches,
+ * and a luminous jewel center instead of cluttered wireframe polygons.
+ */
+internal fun DrawScope.drawRoyalSnowflakeCrest(
+    center: Offset,
+    radius: Float,
+    rotationDeg: Float,
+    primaryColor: Color,
+    accentColor: Color,
+    strokeWidth: Float
+) {
+    if (radius <= 2f) return
+    val baseRad = Math.toRadians(rotationDeg.toDouble())
+
+    // 1. Six filled, diamond-cut crystal petals radiating from the center
+    val petalPath = frostScratchPathA.apply { rewind() }
+    for (i in 0 until 6) {
+        val a = baseRad + i * (PI / 3.0)
+        val cosA = cos(a).toFloat()
+        val sinA = sin(a).toFloat()
+        val leftA = a - PI / 11.0
+        val rightA = a + PI / 11.0
+        val innerR = radius * 0.16f
+        val midR = radius * 0.56f
+        val tipR = radius * 0.96f
+
+        val pInner = Offset(center.x + cosA * innerR, center.y + sinA * innerR)
+        val pLeft = Offset(center.x + (cos(leftA) * midR).toFloat(), center.y + (sin(leftA) * midR).toFloat())
+        val pTip = Offset(center.x + cosA * tipR, center.y + sinA * tipR)
+        val pRight = Offset(center.x + (cos(rightA) * midR).toFloat(), center.y + (sin(rightA) * midR).toFloat())
+
+        petalPath.moveTo(pInner.x, pInner.y)
+        petalPath.lineTo(pLeft.x, pLeft.y)
+        petalPath.lineTo(pTip.x, pTip.y)
+        petalPath.lineTo(pRight.x, pRight.y)
+        petalPath.close()
+    }
+    drawPath(
+        path = petalPath,
+        color = accentColor.copy(alpha = (accentColor.alpha * 0.42f).coerceIn(0f, 1f))
+    )
+    drawPath(
+        path = petalPath,
+        color = primaryColor,
+        style = Stroke(width = strokeWidth * 0.90f, join = StrokeJoin.Round)
+    )
+
+    // 2. Crisp central crystal spines & delicate upper V-fern branches
+    for (i in 0 until 6) {
+        val a = baseRad + i * (PI / 3.0)
+        val cosA = cos(a).toFloat()
+        val sinA = sin(a).toFloat()
+        val tip = Offset(center.x + cosA * radius, center.y + sinA * radius)
+        drawLine(
+            color = primaryColor,
+            start = center,
+            end = tip,
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+
+        if (radius > 10f) {
+            val branchRoot = Offset(center.x + cosA * (radius * 0.64f), center.y + sinA * (radius * 0.64f))
+            val branchLen = radius * 0.24f
+            val b1 = a + PI / 4.5
+            val b2 = a - PI / 4.5
+            drawLine(
+                color = primaryColor,
+                start = branchRoot,
+                end = Offset(branchRoot.x + (cos(b1) * branchLen).toFloat(), branchRoot.y + (sin(b1) * branchLen).toFloat()),
+                strokeWidth = strokeWidth * 0.78f,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = primaryColor,
+                start = branchRoot,
+                end = Offset(branchRoot.x + (cos(b2) * branchLen).toFloat(), branchRoot.y + (sin(b2) * branchLen).toFloat()),
+                strokeWidth = strokeWidth * 0.78f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // 3. Secondary miniature diamond tips between the 6 main arms
+    if (radius > 12f) {
+        for (i in 0 until 6) {
+            val a = baseRad + (i + 0.5) * (PI / 3.0)
+            val cosA = cos(a).toFloat()
+            val sinA = sin(a).toFloat()
+            drawLine(
+                color = accentColor,
+                start = Offset(center.x + cosA * (radius * 0.22f), center.y + sinA * (radius * 0.22f)),
+                end = Offset(center.x + cosA * (radius * 0.46f), center.y + sinA * (radius * 0.46f)),
+                strokeWidth = strokeWidth * 0.80f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
+    // 4. Luminous center jewel core
+    drawCircle(
+        color = primaryColor,
+        radius = (radius * 0.13f).coerceAtLeast(strokeWidth * 1.4f),
+        center = center
+    )
+}
+
+/**
+ * Freya Story Signature #2: Shaded Translucent 3D Glacier Crystal Spire Cluster.
+ * Renders two-tone light/shadow faceted crystal pillars without harsh wireframe outlines.
+ */
+internal fun DrawScope.drawSculptedIceSpireCluster(
+    baseCenter: Offset,
+    width: Float,
+    height: Float,
+    litFacetColor: Color,
+    shadowFacetColor: Color
+) {
+    if (width <= 6f || height <= 6f) return
+
+    fun drawCrystalPillar(cx: Float, baseY: Float, pillarW: Float, pillarH: Float) {
+        val halfW = pillarW * 0.5f
+        val shoulderY = baseY - pillarH * 0.72f
+        val apexY = baseY - pillarH
+
+        // Left sunlit crystal facet
+        val leftFacet = frostScratchPathA.apply {
+            rewind()
+            moveTo(cx - halfW, baseY)
+            lineTo(cx - halfW * 0.86f, shoulderY)
+            lineTo(cx, apexY)
+            lineTo(cx, baseY)
+            close()
+        }
+        drawPath(path = leftFacet, color = litFacetColor)
+
+        // Right refracted cyan crystal facet
+        val rightFacet = frostScratchPathB.apply {
+            rewind()
+            moveTo(cx, baseY)
+            lineTo(cx, apexY)
+            lineTo(cx + halfW * 0.86f, shoulderY)
+            lineTo(cx + halfW, baseY)
+            close()
+        }
+        drawPath(path = rightFacet, color = shadowFacetColor)
+    }
+
+    // Left flanking prism, right flanking prism, and central towering glacier prism
+    drawCrystalPillar(
+        cx = baseCenter.x - width * 0.28f,
+        baseY = baseCenter.y,
+        pillarW = width * 0.26f,
+        pillarH = height * 0.62f
+    )
+    drawCrystalPillar(
+        cx = baseCenter.x + width * 0.28f,
+        baseY = baseCenter.y,
+        pillarW = width * 0.26f,
+        pillarH = height * 0.68f
+    )
+    drawCrystalPillar(
+        cx = baseCenter.x,
+        baseY = baseCenter.y,
+        pillarW = width * 0.34f,
+        pillarH = height
+    )
+}
+

@@ -314,15 +314,16 @@ fun VaultProfileScreen(
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = palette.heroSurfaceElevated,
-                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                                border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f))
                             ) {
                                 Text(
                                     text = "BOND LV $bondLevel",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.6.sp
                                     ),
-                                    color = palette.amber,
+                                    color = if (palette.isSpatialGlass) palette.heroAccent else Color(0xFFFDE047),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
@@ -901,13 +902,13 @@ fun VaultProfileScreen(
                                             .clip(previewShape)
                                             .background(
                                                 Brush.linearGradient(
-                                                    listOf(Color(0xFFFFFFFF), Color(0xFFDCECFB))
+                                                    listOf(Color(0xFF0B2748), Color(0xFF0284C7), Color(0xFFBAE6FD))
                                                 )
                                             )
                                             .border(
-                                                width = 1.dp,
+                                                width = 1.1.dp,
                                                 brush = Brush.linearGradient(
-                                                    listOf(Color.White, Color(0xFF7DD3FC).copy(alpha = 0.55f))
+                                                    listOf(Color.White, Color(0xFF38BDF8).copy(alpha = 0.72f))
                                                 ),
                                                 shape = previewShape
                                             )

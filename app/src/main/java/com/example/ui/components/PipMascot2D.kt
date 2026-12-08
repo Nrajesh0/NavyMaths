@@ -118,7 +118,9 @@ fun MascotAvatar2D(
     val needsFrostCache = mascotId == "mascot_frost_queen" ||
         hatId == "hat_frost_tiara" ||
         fxId == "fx_frost_blizzard" ||
-        fxId == "fx_glacier_palace"
+        fxId == "fx_borealis_flurry" ||
+        fxId == "fx_glacier_palace" ||
+        fxId == "fx_glacier_prisms"
     val frostCache = remember(needsFrostCache, coat) {
         if (needsFrostCache) FrostBrushCache(coat) else null
     }
@@ -1512,10 +1514,10 @@ private fun DrawScope.drawMascotFxBehind(
                 drawCircle(Color(0xFF6366F1), w * 0.042f, Offset(ox, oy))
             }
         }
-        "fx_frost_blizzard" -> {
+        "fx_frost_blizzard", "fx_borealis_flurry" -> {
             drawFrostBlizzardFxBehind(cx, cy, w, h, phase, frostCache = frostCache)
         }
-        "fx_glacier_palace" -> {
+        "fx_glacier_palace", "fx_glacier_prisms" -> {
             drawGlacierPalaceFxBehind(cx, cy, w, h, phase, frostCache = frostCache)
         }
         "fx_fairy_godmother", "theme_glass_slipper" -> {
@@ -1524,10 +1526,10 @@ private fun DrawScope.drawMascotFxBehind(
         "fx_midnight_chime", "theme_midnight_ball" -> {
             drawMidnightChimeFxBehind(cx, cy, w, h, phase, cinderellaCache = cinderellaCache)
         }
-        "fx_sky_lanterns" -> {
+        "fx_sky_lanterns", "fx_lantern_flotilla" -> {
             drawSkyLanternFestivalFxBehind(cx, cy, w, h, phase)
         }
-        "fx_sundrop_bloom" -> {
+        "fx_sundrop_bloom", "fx_sundrop_petals" -> {
             drawSundropBloomFxBehind(cx, cy, w, h, phase)
         }
     }
@@ -1581,16 +1583,16 @@ private fun DrawScope.drawMascotFxFront(
             drawStarSpark(Offset(w * 0.14f, h * 0.20f), w * 0.052f * s1, Color(0xFFEC4899))
             drawStarSpark(Offset(w * 0.86f, h * 0.22f), w * 0.052f * s2, Color(0xFF38BDF8))
         }
-        "fx_frost_blizzard" -> {
+        "fx_frost_blizzard", "fx_borealis_flurry" -> {
             drawFrostBlizzardFxFront(w, h, phase)
         }
-        "fx_glacier_palace" -> {
+        "fx_glacier_palace", "fx_glacier_prisms" -> {
             drawGlacierPalaceFxFront(w, h, phase)
         }
-        "fx_sky_lanterns" -> {
+        "fx_sky_lanterns", "fx_lantern_flotilla" -> {
             drawSkyLanternFestivalFxFront(w, h, phase)
         }
-        "fx_sundrop_bloom" -> {
+        "fx_sundrop_bloom", "fx_sundrop_petals" -> {
             drawSundropBloomFxFront(w, h, phase)
         }
         "fx_fairy_godmother", "theme_glass_slipper" -> {

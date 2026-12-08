@@ -293,13 +293,17 @@ object GameCatalog {
         RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 780, 0xFF6366F1, "orbit"),
         RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 1150, 0xFF18B86A, "lightning"),
         RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 1850, 0xFFEC4899, "aurora"),
+        RewardItem("fx_borealis_flurry", "Borealis Snowfall", "Freya Exclusive · Ribboning northern lights & crystalline snowflakes", RewardCategory.FX, 900, 0xFF67E8F9, "borealis_flurry", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("fx_glacier_prisms", "Glacier Prism Aura", "Freya Exclusive · Orbiting diamond-ice prisms & glacial halo", RewardCategory.FX, 1250, 0xFF38BDF8, "glacier_prisms", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("fx_lantern_flotilla", "Lantern Flotilla", "Aurelia Exclusive · Rising golden sky lanterns & warm twilight embers", RewardCategory.FX, 850, 0xFFF59E0B, "lantern_flotilla", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("fx_sundrop_petals", "Sundrop Blossoms", "Aurelia Exclusive · Drifting golden flower petals & solar halo", RewardCategory.FX, 1180, 0xFFC084FC, "sundrop_petals", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("fx_fairy_godmother", "Bibbidi Sparkle", "Ella Exclusive · Golden fairy-wand ribbons & rising ballroom stardust", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("fx_midnight_chime", "Midnight XII Chime", "Ella Exclusive · Rotating golden XII clockwork mandala & crystal slippers", RewardCategory.FX, 1150, 0xFF60A5FA, "midnight_chime", exclusiveMascotId = CINDERELLA_MASCOT_ID),
 
         // Full-App UI Themes (Separate from Mascot Effects!)
         RewardItem(DEFAULT_THEME_ID, "Standard UI", "Uses your Settings palette & accent color", RewardCategory.THEME, 0, 0xFF94A3B8, "default"),
         RewardItem(FROST_THEME_BOREALIS_ID, "Borealis Night UI", "Freya Gift · Full-app northern lights theme, aurora veil & crystal snowfall", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · Frosted Arctic glass cards, crystal rims & icy mist", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · North Mountain Ice Palace spires, crystalline ice staircase, frost-stamp mandalas & frosted glass cards", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
         RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Midnight Ball UI", "Ella Exclusive · Royal palace chandeliers, XII clockwork dials, gilded card filigree & gliding pumpkin coach", RewardCategory.THEME, 1200, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Crystal Slipper UI", "Ella Exclusive · Grand palace staircase prisms, crystal slipper watermarks & rising fairy starlight", RewardCategory.THEME, 1400, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("fx_sky_lanterns", "Lantern Night UI", "Aurelia Exclusive · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 950, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID),
@@ -324,7 +328,10 @@ object GameCatalog {
         RewardItem("title_flash", "Flash Solver", "Clean rapid mental pace", RewardCategory.TITLE, 220, 0xFF0EA5E9, "flash"),
         RewardItem("title_squares", "Square Savant", "Master of squares up to 50²", RewardCategory.TITLE, 480, 0xFF6366F1, "squares"),
         RewardItem("title_bot_slayer", "Arena Champion", "Conqueror of the Bot Arena", RewardCategory.TITLE, 850, 0xFFF43F5E, "bot"),
-        RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 1600, 0xFFF59E0B, "crown")
+        RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 1600, 0xFFF59E0B, "crown"),
+        RewardItem("title_frost_sovereign", "Frost Sovereign", "Freya Exclusive · Queen of the North Mountain Glacier", RewardCategory.TITLE, 900, 0xFF38BDF8, "frost_sovereign", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("title_sundrop_luminary", "Sundrop Luminary", "Aurelia Exclusive · Keeper of the Golden Sky Lanterns", RewardCategory.TITLE, 900, 0xFFF59E0B, "sundrop_luminary", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("title_midnight_royalty", "Midnight Royalty", "Ella Exclusive · Star of the Royal Crystal Ballroom", RewardCategory.TITLE, 900, 0xFF60A5FA, "midnight_royalty", exclusiveMascotId = CINDERELLA_MASCOT_ID)
     )
 
     const val STREAK_FREEZE_COST = 350

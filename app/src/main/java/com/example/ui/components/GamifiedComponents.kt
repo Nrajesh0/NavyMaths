@@ -248,7 +248,7 @@ fun ThemeAtmosphereBackdrop(
                 )
                 val borealisAuroraStroke = Stroke(width = h * 0.11f, cap = StrokeCap.Round)
 
-                // --- Modern 2026 Elsa Liquid Ice Glass Depth Lenses ---
+                // --- Modern 2026 Elsa Liquid Ice Glass Depth Lenses & North Mountain Story Brushes ---
                 val lightGlassLensRadiusA = (w * 0.76f).coerceAtLeast(1f)
                 val lightGlassLensBrushA = Brush.radialGradient(
                     colors = listOf(
@@ -262,8 +262,8 @@ fun ThemeAtmosphereBackdrop(
                 val lightGlassLensRadiusB = (w * 0.68f).coerceAtLeast(1f)
                 val lightGlassLensBrushB = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF5EEAD4).copy(alpha = 0.20f),
-                        Color(0xFF38BDF8).copy(alpha = 0.16f),
+                        Color(0xFF5EEAD4).copy(alpha = 0.22f),
+                        Color(0xFF38BDF8).copy(alpha = 0.18f),
                         Color.Transparent
                     ),
                     center = Offset.Zero,
@@ -272,13 +272,23 @@ fun ThemeAtmosphereBackdrop(
                 val lightGlassLensRadiusC = (w * 0.56f).coerceAtLeast(1f)
                 val lightGlassLensBrushC = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFA78BFA).copy(alpha = 0.12f),
-                        Color(0xFF7DD3FC).copy(alpha = 0.10f),
+                        Color(0xFFA78BFA).copy(alpha = 0.14f),
+                        Color(0xFF7DD3FC).copy(alpha = 0.12f),
                         Color.Transparent
                     ),
                     center = Offset.Zero,
                     radius = lightGlassLensRadiusC
                 )
+                val glacierFrostRibbonBrush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF38BDF8).copy(alpha = 0.09f),
+                        Color(0xFF5EEAD4).copy(alpha = 0.11f),
+                        Color(0xFF7DD3FC).copy(alpha = 0.09f),
+                        Color.Transparent
+                    )
+                )
+                val glacierFrostRibbonStroke = Stroke(width = h * 0.095f, cap = StrokeCap.Round)
 
                 // --- Cinderella Midnight Ball & Crystal Slipper Brushes ---
                 val cindyBallBotLeftCenter = Offset(w * 0.18f, h * 0.85f)
@@ -478,7 +488,7 @@ fun ThemeAtmosphereBackdrop(
                         }
 
                         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
-                            // Modern smooth glacial aurora depth lenses breathing beneath crisp white liquid-glass cards
+                            // 1. Glacial aurora depth lenses breathing beneath frosted liquid-glass cards
                             val ax = w * 0.22f + sin(angle) * w * 0.09f
                             val ay = h * 0.18f + cos(angle) * h * 0.05f
                             translate(ax, ay) {
@@ -508,36 +518,60 @@ fun ThemeAtmosphereBackdrop(
                                 )
                             }
 
-                            // Crisp Elsa 6-point crystal watermark subtly etched behind the top glass corner
-                            drawFractalSnowflake(
-                                center = crestCenterBloom,
-                                radius = w * 0.22f,
-                                rotationDeg = phase * 360f * 0.14f,
-                                color = Color(0xFF0284C7).copy(alpha = 0.055f),
-                                strokeWidth = stroke14,
-                                detailed = true
+                            // 2. Soft Arctic Aurora Veil undulating gently across the upper sky
+                            val frostWave = sin(angle) * (h * 0.035f)
+                            backdropAuroraScratchPath.rewind()
+                            backdropAuroraScratchPath.moveTo(-w * 0.05f, h * 0.20f)
+                            backdropAuroraScratchPath.cubicTo(
+                                w * 0.28f, h * 0.09f + frostWave,
+                                w * 0.72f, h * 0.26f - frostWave,
+                                w * 1.05f, h * 0.14f
+                            )
+                            drawPath(
+                                path = backdropAuroraScratchPath,
+                                brush = glacierFrostRibbonBrush,
+                                style = glacierFrostRibbonStroke
                             )
 
-                            // Delicate minimalist drifting specular glints & tiny Elsa frost flakes
-                            for (i in 0 until 5) {
-                                val p = (phase + i * 0.20f) % 1f
+                            // 3. Shaded 6-Fold Royal Frozen Crystal Crest watermark in the upper-right sky
+                            drawRoyalSnowflakeCrest(
+                                center = crestCenterBloom,
+                                radius = w * 0.20f,
+                                rotationDeg = (phase * 360f * 0.15f) % 360f,
+                                primaryColor = Color(0xFF0284C7).copy(alpha = 0.09f),
+                                accentColor = Color(0xFF38BDF8).copy(alpha = 0.12f),
+                                strokeWidth = stroke14
+                            )
+
+                            // 4. Shaded Translucent Glacier Crystal Prisms anchored softly at the very bottom horizon
+                            drawSculptedIceSpireCluster(
+                                baseCenter = Offset(w * 0.82f, h * 0.98f),
+                                width = w * 0.30f,
+                                height = h * 0.16f,
+                                litFacetColor = Color.White.copy(alpha = 0.38f),
+                                shadowFacetColor = Color(0xFF38BDF8).copy(alpha = 0.11f)
+                            )
+
+                            // 5. Delicate drifting 6-point Frozen snowflakes & diamond-dust glints
+                            for (i in 0 until 6) {
+                                val p = (phase + i * 0.167f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
-                                val fx = w * (0.12f + i * 0.19f) + sin(angle * 1.2f + i * 1.4f) * drift14
-                                val fy = h * (0.10f + p * 0.82f)
+                                val fx = w * (0.10f + i * 0.16f) + sin(angle * 1.25f + i * 1.4f) * drift14
+                                val fy = h * (0.10f + p * 0.80f)
                                 if (i % 2 == 0) {
                                     drawFractalSnowflake(
                                         center = Offset(fx, fy),
-                                        radius = flakeRadii6[i] * 0.78f,
-                                        rotationDeg = (phase * 120f + i * 45f) % 360f,
-                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.12f),
+                                        radius = flakeRadii6[i] * 0.85f,
+                                        rotationDeg = (phase * 140f + i * 45f) % 360f,
+                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.18f),
                                         strokeWidth = stroke11,
-                                        detailed = false
+                                        detailed = true
                                     )
                                 } else {
                                     drawStarSpark(
                                         center = Offset(fx, fy),
-                                        r = starRadii6[i] * 0.82f,
-                                        color = Color.White.copy(alpha = fade * 0.65f)
+                                        r = starRadii6[i] * (0.82f + 0.20f * sin(angle * 3f + i)),
+                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.22f)
                                     )
                                 }
                             }
@@ -943,7 +977,23 @@ fun AppTabHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ||
+                    if (palette.atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE ||
+                        palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT
+                    ) {
+                        val isBorealis = palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT
+                        Canvas(modifier = Modifier.size(16.dp)) {
+                            val phase = storyPhaseState.value
+                            val r = size.minDimension * 0.44f
+                            drawRoyalSnowflakeCrest(
+                                center = center,
+                                radius = r,
+                                rotationDeg = (phase * 90f) % 360f,
+                                primaryColor = if (isBorealis) Color(0xFF67E8F9) else Color(0xFF0284C7),
+                                accentColor = if (isBorealis) Color(0xFF5EEAD4) else Color(0xFF38BDF8),
+                                strokeWidth = 1.05.dp.toPx()
+                            )
+                        }
+                    } else if (palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ||
                         palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
                     ) {
                         val isMidnight = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
@@ -1204,13 +1254,15 @@ fun CleanCard(
         border = resolvedBorder,
         shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp
     ) {
+        val isFreyaGlacier = palette.atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE
+        val isFreyaBorealis = palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT
         val isCindyBall = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
         val isCindySlipper = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
         Column(
             modifier = Modifier
                 .then(
                     if ((palette.isSpatialGlass && palette.glassSheenTop != Color.Unspecified) ||
-                        isCindyBall || isCindySlipper
+                        isFreyaGlacier || isFreyaBorealis || isCindyBall || isCindySlipper
                     ) {
                         Modifier.drawWithCache {
                             val twoPi = (2.0 * PI).toFloat()
@@ -1218,7 +1270,7 @@ fun CleanCard(
                                 Brush.verticalGradient(
                                     colors = listOf(palette.glassSheenTop, Color.Transparent),
                                     startY = 0f,
-                                    endY = size.height * 0.26f
+                                    endY = size.height * 0.24f
                                 )
                             } else if (isCindyBall) {
                                 Brush.verticalGradient(
@@ -1226,9 +1278,24 @@ fun CleanCard(
                                     startY = 0f,
                                     endY = size.height * 0.24f
                                 )
+                            } else if (isFreyaBorealis) {
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0xFF67E8F9).copy(alpha = 0.06f), Color.Transparent),
+                                    startY = 0f,
+                                    endY = size.height * 0.24f
+                                )
                             } else null
-                            val prismGlowBrush = if (isCindySlipper) {
-                                Brush.radialGradient(
+                            val prismGlowBrush = when {
+                                isFreyaGlacier -> Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFF38BDF8).copy(alpha = 0.14f),
+                                        Color(0xFF5EEAD4).copy(alpha = 0.07f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.88f, size.height * 0.84f),
+                                    radius = (size.width * 0.45f).coerceAtLeast(1f)
+                                )
+                                isCindySlipper -> Brush.radialGradient(
                                     colors = listOf(
                                         Color(0xFFFDE68A).copy(alpha = 0.14f),
                                         Color(0xFF93C5FD).copy(alpha = 0.06f),
@@ -1237,7 +1304,8 @@ fun CleanCard(
                                     center = Offset(size.width * 0.88f, size.height * 0.84f),
                                     radius = (size.width * 0.44f).coerceAtLeast(1f)
                                 )
-                            } else null
+                                else -> null
+                            }
                             val cornerInset = 10.dp.toPx()
                             val bracketLen = 13.dp.toPx()
                             val filigreeStroke = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
@@ -1248,6 +1316,8 @@ fun CleanCard(
                             val prismLineStroke = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
                             val prismLineColor = Color(0xFF2563EB).copy(alpha = 0.18f)
                             val stairGoldColor = Color(0xFFD97706).copy(alpha = 0.20f)
+                            val minWideCardPx = 230.dp.toPx()
+                            val minTallCardPx = 104.dp.toPx()
                             onDrawBehind {
                                 val phase = storyPhaseState.value
                                 val angle = phase * twoPi
@@ -1257,7 +1327,29 @@ fun CleanCard(
                                 if (prismGlowBrush != null) {
                                     drawRect(brush = prismGlowBrush)
                                 }
-                                if (isCindyBall) {
+                                if ((isFreyaGlacier || isFreyaBorealis) &&
+                                    size.width >= minWideCardPx &&
+                                    size.height >= minTallCardPx
+                                ) {
+                                    // Subtle shaded 6-fold Frozen crystal watermark tucked cleanly in the top-right of wide bento cards only
+                                    val crestR = (size.minDimension * 0.16f).coerceIn(14.dp.toPx(), 24.dp.toPx())
+                                    drawRoyalSnowflakeCrest(
+                                        center = Offset(size.width - crestR * 1.15f, crestR * 1.15f),
+                                        radius = crestR,
+                                        rotationDeg = (phase * 90f) % 360f,
+                                        primaryColor = if (isFreyaBorealis) {
+                                            Color(0xFF67E8F9).copy(alpha = 0.10f)
+                                        } else {
+                                            Color(0xFF0284C7).copy(alpha = 0.08f)
+                                        },
+                                        accentColor = if (isFreyaBorealis) {
+                                            Color(0xFF5EEAD4).copy(alpha = 0.12f)
+                                        } else {
+                                            Color(0xFF38BDF8).copy(alpha = 0.11f)
+                                        },
+                                        strokeWidth = 1.0.dp.toPx()
+                                    )
+                                } else if (isCindyBall) {
                                     // Royal ballroom gold filigree corner brackets + twinkling chandelier spark
                                     cardFiligreeScratchPath.rewind()
                                     cardFiligreeScratchPath.moveTo(cornerInset, cornerInset + bracketLen)
@@ -1339,7 +1431,7 @@ fun CleanCard(
 /**
  * Signature 2026 Inverted Obsidian Spatial Hero Container: deep obsidian ink surface with an
  * internal luminous radial glow, ultra-fine top glass specular stroke, and live synchronized
- * story panorama animations on Cinderella's themes.
+ * story panorama animations on Freya's & Ella's themes.
  */
 @Composable
 fun ObsidianHeroCard(
@@ -1353,6 +1445,8 @@ fun ObsidianHeroCard(
     val palette = LocalNumSparkPalette.current
     val storyPhaseState = LocalThemeStoryPhase.current
     val shape = RoundedCornerShape(cornerRadius)
+    val isFreyaGlacierHero = palette.atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE
+    val isFreyaBorealisHero = palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT
     val isCindyBallHero = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
     val isCindySlipperHero = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
     val heroBorder = when {
@@ -1404,8 +1498,8 @@ fun ObsidianHeroCard(
                     val primaryRadius = (size.width * 0.72f).coerceAtLeast(1f)
                     val primaryBrush = Brush.radialGradient(
                         colors = listOf(
-                            glowColor.copy(alpha = if (palette.isSpatialGlass) 0.34f else 0.28f),
-                            glowColor.copy(alpha = 0.06f),
+                            glowColor.copy(alpha = if (palette.isSpatialGlass) 0.18f else 0.24f),
+                            glowColor.copy(alpha = 0.04f),
                             Color.Transparent
                         ),
                         center = primaryCenter,
@@ -1416,25 +1510,38 @@ fun ObsidianHeroCard(
                     val secondaryColor = if (palette.isSpatialGlass) palette.sky else palette.amber
                     val secondaryBrush = Brush.radialGradient(
                         colors = listOf(
-                            secondaryColor.copy(alpha = if (palette.isSpatialGlass) 0.18f else 0.10f),
+                            secondaryColor.copy(alpha = if (palette.isSpatialGlass) 0.14f else 0.10f),
                             Color.Transparent
                         ),
                         center = secondaryCenter,
                         radius = secondaryRadius
                     )
-                    val glassSpecularBrush = if (palette.isSpatialGlass || isCindyBallHero) {
+                    val glassSpecularBrush = if (palette.isSpatialGlass || isCindyBallHero || isFreyaBorealisHero) {
                         Brush.verticalGradient(
                             colors = listOf(
-                                if (isCindyBallHero) Color(0xFFFDE68A).copy(alpha = 0.11f) else Color.White.copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.02f),
+                                when {
+                                    isCindyBallHero -> Color(0xFFFDE68A).copy(alpha = 0.10f)
+                                    isFreyaBorealisHero -> Color(0xFF67E8F9).copy(alpha = 0.08f)
+                                    else -> Color.White.copy(alpha = 0.06f)
+                                },
+                                Color.White.copy(alpha = 0.01f),
                                 Color.Transparent
                             ),
                             startY = 0f,
-                            endY = size.height * 0.40f
+                            endY = size.height * 0.36f
                         )
                     } else null
-                    val heroRibbonBrush = if (isCindyBallHero || isCindySlipperHero) {
-                        Brush.horizontalGradient(
+                    val heroRibbonBrush = when {
+                        isFreyaGlacierHero || isFreyaBorealisHero -> Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color(0xFF38BDF8).copy(alpha = 0.10f),
+                                Color(0xFF5EEAD4).copy(alpha = 0.13f),
+                                Color(0xFF7DD3FC).copy(alpha = 0.10f),
+                                Color.Transparent
+                            )
+                        )
+                        isCindyBallHero || isCindySlipperHero -> Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
                                 Color(0xFFFDE68A).copy(alpha = 0.16f),
@@ -1442,9 +1549,12 @@ fun ObsidianHeroCard(
                                 Color.Transparent
                             )
                         )
-                    } else null
+                        else -> null
+                    }
                     val heroMandalaCenter = Offset(size.width * 0.87f, size.height * 0.25f)
                     val heroMandalaRadius = (size.minDimension * 0.28f).coerceAtLeast(24f)
+                    val heroFreyaCrestCenter = Offset(size.width * 0.86f, size.height * 0.24f)
+                    val heroFreyaCrestRadius = (size.minDimension * 0.22f).coerceIn(22f, 44.dp.toPx())
                     val heroSlipperCenter = Offset(size.width * 0.86f, size.height * 0.74f)
                     val heroSlipperSize = (size.minDimension * 0.28f).coerceAtLeast(28f)
                     val heroCoachCenter = Offset(size.width * 0.16f, size.height * 0.84f)
@@ -1468,6 +1578,55 @@ fun ObsidianHeroCard(
                             radius = secondaryRadius,
                             center = secondaryCenter
                         )
+                        if (isFreyaGlacierHero || isFreyaBorealisHero) {
+                            // 1. Soft Northern Lights Aurora Veil gracefully framing the upper stage above all text
+                            if (heroRibbonBrush != null) {
+                                val wave = sin(angle) * (size.height * 0.04f)
+                                cardFiligreeScratchPath.rewind()
+                                cardFiligreeScratchPath.moveTo(0f, size.height * 0.34f)
+                                cardFiligreeScratchPath.cubicTo(
+                                    size.width * 0.32f, size.height * 0.16f + wave,
+                                    size.width * 0.68f, size.height * 0.38f - wave,
+                                    size.width, size.height * 0.20f
+                                )
+                                drawPath(
+                                    path = cardFiligreeScratchPath,
+                                    brush = heroRibbonBrush,
+                                    style = Stroke(width = 22.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+
+                            // 2. Top-Right: Shaded 6-Fold Royal Frozen Crystal Crest watermark (tucked cleanly in upper corner)
+                            drawRoyalSnowflakeCrest(
+                                center = heroFreyaCrestCenter,
+                                radius = heroFreyaCrestRadius,
+                                rotationDeg = (phase * 90f) % 360f,
+                                primaryColor = Color(0xFFBAE6FD).copy(alpha = 0.17f),
+                                accentColor = Color(0xFF38BDF8).copy(alpha = 0.15f),
+                                strokeWidth = 1.1.dp.toPx()
+                            )
+
+                            // 3. Delicate floating miniature snowflakes & diamond star glints in the upper stage only (never over text)
+                            val leftFlakeY = size.height * 0.32f + sin(angle * 2f) * 4.dp.toPx()
+                            drawFractalSnowflake(
+                                center = Offset(size.width * 0.14f, leftFlakeY),
+                                radius = 7.dp.toPx(),
+                                rotationDeg = (phase * 160f) % 360f,
+                                color = Color(0xFFBAE6FD).copy(alpha = 0.24f),
+                                strokeWidth = 0.95.dp.toPx(),
+                                detailed = true
+                            )
+                            drawStarSpark(
+                                center = Offset(size.width * 0.22f, size.height * 0.22f + cos(angle * 2f) * 3.dp.toPx()),
+                                r = 3.8.dp.toPx() * (0.75f + 0.25f * sin(angle * 3f)),
+                                color = Color(0xFF67E8F9).copy(alpha = 0.34f)
+                            )
+                            drawStarSpark(
+                                center = Offset(size.width * 0.76f, size.height * 0.38f + sin(angle * 2f) * 3.dp.toPx()),
+                                r = 3.5.dp.toPx() * (0.75f + 0.25f * cos(angle * 3f)),
+                                color = Color(0xFF5EEAD4).copy(alpha = 0.32f)
+                            )
+                        }
                         if (isCindyBallHero || isCindySlipperHero) {
                             // 1. Undulating Bibbidi-Bobbidi Golden & Sapphire Stardust Ribbon across the hero card
                             if (heroRibbonBrush != null) {

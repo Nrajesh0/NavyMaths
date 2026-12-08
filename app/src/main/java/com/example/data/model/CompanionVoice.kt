@@ -485,9 +485,10 @@ object CompanionVoice {
                 "Glacier Diadem" -> "My true crown returns! Look how the diamond prism catches the aurora."
                 "Snowflake Coronet" -> "Look closely — crystal-braid snowflakes and a hovering glacier halo!"
                 "Borealis Snowfall", "Borealis Night UI" -> "Let the northern winds dance — the whole app is shimmering with aurora snowfall!"
-                "Liquid Ice Glass", "Glacier Palace UI" -> "Crystal clarity unlocked! Every screen now gleams in frosted Liquid Ice Glass."
+                "Glacier Prism Aura", "Liquid Ice Glass", "Glacier Palace UI" -> "Crystal clarity unlocked! Every screen now gleams in frosted Liquid Ice Glass."
                 "Borealis Gown" -> "Emerald northern-lights silk spun from pure glacial starlight!"
                 "Sapphire Solstice" -> "Royal obsidian ice velvet and cyan filigree — sovereign through every run."
+                "Frost Sovereign" -> "Frost Sovereign equipped — the North Mountain crown and title are ours!"
                 else -> listOf(
                     "$itemName shimmers like freshly spun frost!",
                     "Regal perfection — $itemName catches the aurora beautifully.",
@@ -506,6 +507,7 @@ object CompanionVoice {
                 "Crystal Slipper UI" -> "Frosted pearl glass across every screen — clear and radiant as crystal!"
                 "Midnight Velvet" -> "Deep royal sapphire velvet with champagne filigree — pure midnight majesty!"
                 "Ballroom Rose Silk" -> "A rose-pink gown spun with love and ribbon — straight from a fairytale!"
+                "Midnight Royalty" -> "Midnight Royalty unlocked — star of the royal crystal ballroom!"
                 else -> listOf(
                     "$itemName feels straight out of the royal ballroom!",
                     "Ooh, $itemName catches every wand sparkle beautifully~",
@@ -517,10 +519,11 @@ object CompanionVoice {
                 "Solstice Tiara" -> "Ooh, the Solstice Tiara! Look how the amethyst catches the golden glow!"
                 "Wildflower Garland" -> "Wisteria, sakura, and a golden butterfly — fresh out of Corona's meadow!"
                 "Crownling Pal" -> "Hehe! My little emerald chameleon insists on wearing his own tiny crown!"
-                "Lantern Night UI", "Lantern Festival" -> "Whoa!! Look around — the entire app just turned into a twilight sky lantern festival!"
-                "Sundrop Bloom UI" -> "Flower, gleam and glow!! Every screen across the app is blooming in Sundrop gold!"
+                "Lantern Night UI", "Lantern Festival", "Lantern Flotilla" -> "Whoa!! Look around — the entire app just turned into a twilight sky lantern festival!"
+                "Sundrop Bloom UI", "Sundrop Blossoms" -> "Flower, gleam and glow!! Every screen across the app is blooming in Sundrop gold!"
                 "Corona Sun-Gown" -> "Royal magenta and champagne silk — ready for the Corona lantern parade!"
                 "Lantern Velvet" -> "Deep twilight indigo velvet! Every lantern glows twice as bright against it~"
+                "Sundrop Luminary" -> "Sundrop Luminary equipped — keeper of Corona's golden sky lanterns!"
                 else -> listOf(
                     "$itemName glows so warmly in the lantern light!",
                     "Ooh, I love $itemName — it feels straight out of a fairy tale!",

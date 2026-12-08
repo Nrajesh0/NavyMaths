@@ -705,8 +705,11 @@ class MathQuestionGeneratorTest {
         val freyaPaidGearIds = listOf(
             "hat_frost_tiara",
             "hat_frost_veil_crown",
+            "fx_borealis_flurry",
+            "fx_glacier_prisms",
             "color_aurora_emerald",
-            "color_midnight_glacier"
+            "color_midnight_glacier",
+            "title_frost_sovereign"
         )
         freyaPaidGearIds.forEach { id ->
             val reward = GameCatalog.rewards.first { it.id == id }
@@ -832,10 +835,13 @@ class MathQuestionGeneratorTest {
             val aureliaGearIds = listOf(
                 "hat_floral_braid_crown",
                 "hat_pascal_pal",
+                "fx_lantern_flotilla",
+                "fx_sundrop_petals",
                 "color_sundrop_silk",
                 "color_twilight_lagoon",
                 "fx_sky_lanterns",
-                "fx_sundrop_bloom"
+                "fx_sundrop_bloom",
+                "title_sundrop_luminary"
             )
             aureliaGearIds.forEach { id ->
                 val reward = GameCatalog.rewards.first { it.id == id }
@@ -914,7 +920,8 @@ class MathQuestionGeneratorTest {
                 GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID,
                 GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID,
                 "color_midnight_waltz",
-                "color_pink_blossom_gown"
+                "color_pink_blossom_gown",
+                "title_midnight_royalty"
             )
             ellaGearIds.forEach { id ->
                 val reward = GameCatalog.rewards.first { it.id == id }

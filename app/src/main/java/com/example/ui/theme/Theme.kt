@@ -520,34 +520,34 @@ fun NumSparkTheme(
             resolvedDockInactiveInk = Color.Unspecified
         }
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
-            resolvedBg = Color(0xFFECF4FC)
-            resolvedSurface = Color(0xFFF6FAFF)
-            resolvedSubtleSurface = Color(0xFFE1EFFC)
-            resolvedBorder = Color(0xFF93C5FD).copy(alpha = 0.45f)
-            resolvedOnBg = Color(0xFF0A1D36)
-            resolvedOnSurface = Color(0xFF0A1D36)
-            resolvedOnSurfaceVariant = Color(0xFF2D4D70)
-            resolvedKeyShadow = Color(0xFFB5D6F0)
-            resolvedHeroSurface = Color(0xFF081D38)
-            resolvedHeroSurfaceElevated = Color(0xFF113158)
-            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.92f)
+            resolvedBg = Color(0xFFE8F2FC)
+            resolvedSurface = Color(0xFFF9FCFF)
+            resolvedSubtleSurface = Color(0xFFDCEBF8)
+            resolvedBorder = Color(0xFF38BDF8).copy(alpha = 0.48f)
+            resolvedOnBg = Color(0xFF051428)
+            resolvedOnSurface = Color(0xFF051428)
+            resolvedOnSurfaceVariant = Color(0xFF1A3A5E)
+            resolvedKeyShadow = Color(0xFFB3D4EE)
+            resolvedHeroSurface = Color(0xFF05152B)
+            resolvedHeroSurfaceElevated = Color(0xFF0E274A)
+            resolvedDockSurface = Color(0xFFF9FDFF).copy(alpha = 0.95f)
             primaryMain = Color(0xFF0284C7)
             onPrimaryMain = Color.White
-            primaryText = Color(0xFF075985)
-            primaryLip = Color(0xFF0369A1)
-            resolvedHeroAccent = Color(0xFF67E8F9)
-            resolvedOnHeroAccent = Color(0xFF041D2D)
-            resolvedCardBorder = Color(0xFF7DD3FC).copy(alpha = 0.40f)
-            resolvedGlassCardSurface = Color.White.copy(alpha = 0.88f)
-            resolvedGlassSubtleSurface = Color(0xFFE8F3FD).copy(alpha = 0.80f)
+            primaryText = Color(0xFF034E7B)
+            primaryLip = Color(0xFF035E91)
+            resolvedHeroAccent = Color(0xFF7DD3FC)
+            resolvedOnHeroAccent = Color(0xFF041628)
+            resolvedCardBorder = Color(0xFF38BDF8).copy(alpha = 0.46f)
+            resolvedGlassCardSurface = Color(0xFFFAFDFF).copy(alpha = 0.94f)
+            resolvedGlassSubtleSurface = Color(0xFFE1EFFB).copy(alpha = 0.92f)
             resolvedGlassRimTop = Color.White
-            resolvedGlassRimBottom = Color(0xFF7DD3FC).copy(alpha = 0.48f)
-            resolvedGlassSheenTop = Color.White.copy(alpha = 0.34f)
-            resolvedHeroRimTop = Color(0xFFBAE6FD).copy(alpha = 0.54f)
-            resolvedHeroRimBottom = Color(0xFF38BDF8).copy(alpha = 0.24f)
+            resolvedGlassRimBottom = Color(0xFF38BDF8).copy(alpha = 0.54f)
+            resolvedGlassSheenTop = Color.White.copy(alpha = 0.24f)
+            resolvedHeroRimTop = Color(0xFFBAE6FD).copy(alpha = 0.58f)
+            resolvedHeroRimBottom = Color(0xFF38BDF8).copy(alpha = 0.28f)
             resolvedDockActiveBg = Color(0xFF0284C7)
             resolvedDockActiveInk = Color.White
-            resolvedDockInactiveInk = Color(0xFF3B5A7D)
+            resolvedDockInactiveInk = Color(0xFF1E3F63)
         }
         AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> {
             resolvedBg = Color(0xFF040A1A)
@@ -583,31 +583,31 @@ fun NumSparkTheme(
             resolvedBg = Color(0xFFEAF1FD)
             resolvedSurface = Color(0xFFF8FBFF)
             resolvedSubtleSurface = Color(0xFFDFEBFC)
-            resolvedBorder = Color(0xFF93C5FD).copy(alpha = 0.48f)
-            resolvedOnBg = Color(0xFF0B1938)
-            resolvedOnSurface = Color(0xFF0B1938)
-            resolvedOnSurfaceVariant = Color(0xFF334E80)
+            resolvedBorder = Color(0xFF93C5FD).copy(alpha = 0.50f)
+            resolvedOnBg = Color(0xFF07132C)
+            resolvedOnSurface = Color(0xFF07132C)
+            resolvedOnSurfaceVariant = Color(0xFF233E6B)
             resolvedKeyShadow = Color(0xFFB7CDF0)
-            resolvedHeroSurface = Color(0xFF0B1E47)
-            resolvedHeroSurfaceElevated = Color(0xFF163573)
-            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.93f)
+            resolvedHeroSurface = Color(0xFF091A3E)
+            resolvedHeroSurfaceElevated = Color(0xFF14316B)
+            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.95f)
             primaryMain = Color(0xFF2563EB)
             onPrimaryMain = Color.White
-            primaryText = Color(0xFF1E40AF)
+            primaryText = Color(0xFF1E3A8A)
             primaryLip = Color(0xFF1D4ED8)
             resolvedHeroAccent = Color(0xFFFDE68A)
             resolvedOnHeroAccent = Color(0xFF1F1402)
-            resolvedCardBorder = Color(0xFF93C5FD).copy(alpha = 0.48f)
-            resolvedGlassCardSurface = Color.White.copy(alpha = 0.89f)
-            resolvedGlassSubtleSurface = Color(0xFFE5EFFD).copy(alpha = 0.82f)
+            resolvedCardBorder = Color(0xFF93C5FD).copy(alpha = 0.50f)
+            resolvedGlassCardSurface = Color(0xFFFAFCFF).copy(alpha = 0.94f)
+            resolvedGlassSubtleSurface = Color(0xFFE2EDFC).copy(alpha = 0.92f)
             resolvedGlassRimTop = Color.White
             resolvedGlassRimBottom = Color(0xFF93C5FD).copy(alpha = 0.56f)
-            resolvedGlassSheenTop = Color.White.copy(alpha = 0.40f)
+            resolvedGlassSheenTop = Color.White.copy(alpha = 0.26f)
             resolvedHeroRimTop = Color(0xFFFDE68A).copy(alpha = 0.58f)
             resolvedHeroRimBottom = Color(0xFF60A5FA).copy(alpha = 0.34f)
             resolvedDockActiveBg = Color(0xFF2563EB)
             resolvedDockActiveInk = Color.White
-            resolvedDockInactiveInk = Color(0xFF395585)
+            resolvedDockInactiveInk = Color(0xFF294472)
         }
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> {
             resolvedBg = Color(0xFF120822)
@@ -856,7 +856,11 @@ fun NumSparkTheme(
             successLip = BrandSuccessLip,
             onSuccess = Color.White,
             sky = skyMain,
-            skyDeep = BrandSkyDeep,
+            skyDeep = when (atmosphere) {
+                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF034E7B)
+                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF1E3A8A)
+                else -> BrandSkyDeep
+            },
             skySoft = skySoftHarmonized,
             amber = amberMain,
             amberDeep = BrandAmberDeep,
@@ -870,8 +874,8 @@ fun NumSparkTheme(
             onCoral = Color.White,
             indigo = indigoMain,
             indigoDeep = when (atmosphere) {
-                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0369A1)
-                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF1E40AF)
+                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF034E7B)
+                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF1E3A8A)
                 else -> BrandIndigoDeep
             },
             indigoSoft = indigoSoftHarmonized,
@@ -879,8 +883,8 @@ fun NumSparkTheme(
             heroSurfaceElevated = resolvedHeroSurfaceElevated,
             heroInk = HeroObsidianInk,
             heroMutedInk = when (atmosphere) {
-                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFFBAE6FD)
-                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFFCBDDFB)
+                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFFD8F1FF)
+                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFFDCEAFE)
                 AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFFD5BCEA)
                 else -> HeroObsidianMuted
             },
