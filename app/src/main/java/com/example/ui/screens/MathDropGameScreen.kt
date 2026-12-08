@@ -1,8 +1,17 @@
 package com.example.ui.screens
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,14 +32,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -40,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -49,13 +61,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.OnDeviceVoiceBlaster
 import com.example.audio.SoundEffectEngine
+import com.example.audio.VoiceBlasterStatus
 import com.example.data.model.Difficulty
 import com.example.data.model.GameMode
 import com.example.data.model.MathQuestion
@@ -63,11 +79,14 @@ import com.example.data.model.OperationType
 import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.MathQuestionGenerator
+import com.example.domain.SpokenNumberParser
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.CleanSpeedNumpad
 import com.example.ui.components.GamePauseOverlay
 import com.example.ui.components.HighScorePill
 import com.example.ui.components.MascotAvatar2D
+import com.example.ui.components.MathDropModePill
+import com.example.ui.components.MathDropVoiceBlasterDock
 import com.example.ui.components.PausePillButton
 import com.example.ui.components.PipMood
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -76,6 +95,11 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+
+private enum class MathDropInputMode(val label: String) {
+    NUMPAD("Numpad"),
+    VOICE("Voice")
+}
 
 private class FallingBlock(
     val id: Int,
@@ -141,6 +165,7 @@ fun MathDropGameScreen(
 ) {
     val palette = LocalNumSparkPalette.current
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
     val generator = remember { MathQuestionGenerator() }
     val rng = remember { Random.Default }
 
@@ -155,6 +180,19 @@ fun MathDropGameScreen(
     val clockRef = remember(restartKey) { FloatArray(2) }
     var isFrozen by remember(restartKey) { mutableStateOf(false) }
 
+    // Input Mode (persists across Play Again restarts so Voice players stay in Voice Mode!)
+    var inputMode by remember { mutableStateOf(MathDropInputMode.NUMPAD) }
+    val onDeviceVoiceSupported = remember(context) { OnDeviceVoiceBlaster.isOnDeviceAvailable(context) }
+    var voiceStatus by remember { mutableStateOf(VoiceBlasterStatus.IDLE) }
+    var voiceRms by remember { mutableFloatStateOf(0f) }
+    var voiceTranscript by remember(restartKey) { mutableStateOf("") }
+    var voiceNotice by remember { mutableStateOf<String?>(null) }
+    var voiceMuted by remember { mutableStateOf(false) }
+    var voiceBlastNonce by remember(restartKey) { mutableIntStateOf(0) }
+    var lastVoiceBlastGolden by remember(restartKey) { mutableStateOf(false) }
+    var wasPausedBeforePermission by remember { mutableStateOf(false) }
+    val consumedVoiceTokensRef = remember(restartKey) { IntArray(1) }
+
     var typedInput by remember(restartKey) { mutableStateOf("") }
     var lives by remember(restartKey) { mutableIntStateOf(3) }
     var score by remember(restartKey) { mutableIntStateOf(0) }
@@ -167,8 +205,67 @@ fun MathDropGameScreen(
     var isPaused by remember(restartKey) { mutableStateOf(false) }
     var isGameOver by remember(restartKey) { mutableStateOf(false) }
     var summary by remember(restartKey) { mutableStateOf<SessionSummaryResult?>(null) }
-    var bannerText by remember(restartKey) { mutableStateOf("Type any block's answer to blast it!") }
+    var bannerText by remember(restartKey) {
+        mutableStateOf(
+            if (inputMode == MathDropInputMode.VOICE) {
+                "Say any block's answer aloud to blast it!"
+            } else {
+                "Type any block's answer to blast it!"
+            }
+        )
+    }
     var lastSpawnOp by remember(restartKey) { mutableStateOf<OperationType?>(null) }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voiceNotice = null
+            voiceMuted = false
+            typedInput = ""
+            inputMode = MathDropInputMode.VOICE
+            bannerText = "On-device Voice ready — speak any answer!"
+            isPaused = wasPausedBeforePermission
+        } else {
+            inputMode = MathDropInputMode.NUMPAD
+            voiceNotice = "Mic permission declined — playing with Numpad."
+            isPaused = wasPausedBeforePermission
+        }
+    }
+
+    fun switchInputMode(target: MathDropInputMode) {
+        if (target == inputMode) return
+        SoundEffectEngine.playTap()
+        if (target == MathDropInputMode.NUMPAD) {
+            inputMode = MathDropInputMode.NUMPAD
+            voiceNotice = null
+            voiceTranscript = ""
+            bannerText = "Switched to Numpad — type any answer!"
+            return
+        }
+        if (!onDeviceVoiceSupported) {
+            voiceNotice = "On-device voice requires Android 12+ with an offline speech pack."
+            return
+        }
+        val hasMic = OnDeviceVoiceBlaster.hasMicPermission(context)
+        if (hasMic) {
+            voiceNotice = null
+            voiceMuted = false
+            typedInput = ""
+            inputMode = MathDropInputMode.VOICE
+            bannerText = "On-device Voice active — speak any answer!"
+        } else {
+            // Pause falling blocks cleanly while Android permission dialog is on screen
+            wasPausedBeforePermission = isPaused
+            isPaused = true
+            runCatching {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }.onFailure {
+                isPaused = wasPausedBeforePermission
+                voiceNotice = "Could not open microphone permission dialog."
+            }
+        }
+    }
 
     BackHandler {
         if (isGameOver) onExit() else isPaused = !isPaused
@@ -205,12 +302,20 @@ fun MathDropGameScreen(
             excludedAnswers = activeAnswers
         )
         val baseSpeed = when (difficulty) {
-            Difficulty.EASY -> 0.085f
-            Difficulty.MEDIUM -> 0.102f
-            Difficulty.HARD -> 0.122f
-            Difficulty.EXPERT -> 0.142f
+            Difficulty.EASY -> 0.080f
+            Difficulty.MEDIUM -> 0.098f
+            Difficulty.HARD -> 0.118f
+            Difficulty.EXPERT -> 0.138f
         }
-        val speedRamp = (solvedCount * 0.0022f).coerceAtMost(0.08f)
+        // Smooth asymptotic ramp: feels brisk early without hitting an abrupt plateau at solve 36
+        val speedRamp = 0.095f * solvedCount / (solvedCount + 26f)
+        // Heavier operations fall slightly slower so mental compute time stays fair & tactical
+        val opWeight = when (q.operation) {
+            OperationType.ADD, OperationType.SUB -> 1.0f
+            OperationType.MUL, OperationType.DIV -> 0.90f
+            OperationType.SQUARES, OperationType.PERCENT -> 0.84f
+            else -> 0.92f
+        }
         val isGolden = solvedCount > 0 && rng.nextFloat() < 0.16f
         blocks.add(
             FallingBlock(
@@ -218,7 +323,7 @@ fun MathDropGameScreen(
                 lane = lane,
                 question = q,
                 initialYFraction = -0.04f,
-                speedPerSec = baseSpeed + speedRamp + rng.nextFloat() * 0.014f,
+                speedPerSec = (baseSpeed + speedRamp) * opWeight + rng.nextFloat() * 0.009f,
                 spawnedAtSec = clockRef[0],
                 isGolden = isGolden
             )
@@ -322,7 +427,8 @@ fun MathDropGameScreen(
                     }
                 }
 
-                val speedFactor = if (clockRef[1] > 0f) 0.12f else 1f
+                val voiceSpeedMultiplier = if (inputMode == MathDropInputMode.VOICE) 0.72f else 1f
+                val speedFactor = (if (clockRef[1] > 0f) 0.12f else 1f) * voiceSpeedMultiplier
                 var hitFloor = false
                 for (i in blocks.lastIndex downTo 0) {
                     val b = blocks[i]
@@ -353,7 +459,15 @@ fun MathDropGameScreen(
                     return@withFrameNanos
                 }
 
-                val spawnInterval = (2.75f - (solvedCount * 0.045f)).coerceAtLeast(1.15f)
+                val voiceSpawnScale = if (inputMode == MathDropInputMode.VOICE) 1.18f else 1f
+                val (startInterval, minInterval) = when (difficulty) {
+                    Difficulty.EASY -> 3.05f to 1.45f
+                    Difficulty.MEDIUM -> 2.65f to 1.18f
+                    Difficulty.HARD -> 2.30f to 0.98f
+                    Difficulty.EXPERT -> 2.00f to 0.85f
+                }
+                val spawnProgress = solvedCount / (solvedCount + 22f)
+                val spawnInterval = (startInterval - (startInterval - minInterval) * spawnProgress) * voiceSpawnScale
                 spawnAccumulator += dt * (if (clockRef[1] > 0f) 0.3f else 1f)
                 if (blocks.isEmpty() || (spawnAccumulator >= spawnInterval && blocks.size < 5)) {
                     spawnAccumulator = 0f
@@ -363,61 +477,171 @@ fun MathDropGameScreen(
         }
     }
 
+    fun blastMatchingAnswer(answer: Int, fromVoice: Boolean = false): Boolean {
+        if (isGameOver || isPaused) return false
+        val matchIndex = blocks
+            .withIndex()
+            .filter { it.value.question.correctAnswer == answer }
+            .maxByOrNull { it.value.yFraction }
+            ?.index ?: return false
+
+        val blasted = blocks.removeAt(matchIndex)
+        val blastColor = if (blasted.isGolden) palette.amber else palette.success
+        emitExplosion(blasted.lane, blasted.yFraction, blastColor)
+        val responseMs = ((clockRef[0] - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
+        attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
+        solvedCount++
+        combo++
+        maxCombo = maxOf(maxCombo, combo)
+        reactionNonce++
+        val mult = when {
+            combo >= 12 -> 3
+            combo >= 5 -> 2
+            else -> 1
+        }
+        val bonus = if (blasted.isGolden) 2 else 1
+        val pts = (15 * difficulty.scoreMultiplier * mult * bonus).roundToInt()
+        score += pts
+
+        popups.add(
+            FloatingScoreTag(
+                id = nextBlockId++,
+                lane = blasted.lane,
+                initialYFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
+                text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
+                color = if (blasted.isGolden) palette.amberDeep else palette.successDeep,
+                initialLife = 1f
+            )
+        )
+
+        if (blasted.isGolden) {
+            clockRef[1] = 3.2f
+            isFrozen = true
+            SoundEffectEngine.playBlockBlast(isGolden = true)
+            bannerText = "Golden Blast! +$pts · Time Frozen!"
+        } else {
+            if (combo == 5 || combo == 12) SoundEffectEngine.playFever() else SoundEffectEngine.playBlockBlast(isGolden = false)
+            bannerText = if (fromVoice) {
+                "Voice blast $answer! +$pts"
+            } else {
+                "Blasted ${blasted.question.expression}! +$pts"
+            }
+        }
+        if (fromVoice) {
+            lastVoiceBlastGolden = blasted.isGolden
+            voiceBlastNonce++
+            if (hapticsEnabled) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        typedInput = ""
+        if (blocks.isEmpty()) spawnBlock()
+        return true
+    }
+
     fun checkTypedMatch(input: String) {
         if (input.isEmpty() || isGameOver || isPaused) return
         val parsed = input.toIntOrNull() ?: return
-        val matchIndex = blocks
-            .withIndex()
-            .filter { it.value.question.correctAnswer == parsed }
-            .maxByOrNull { it.value.yFraction }
-            ?.index
-
-        if (matchIndex != null) {
-            val blasted = blocks.removeAt(matchIndex)
-            val blastColor = if (blasted.isGolden) palette.amber else palette.success
-            emitExplosion(blasted.lane, blasted.yFraction, blastColor)
-            val responseMs = ((clockRef[0] - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
-            attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
-            solvedCount++
-            combo++
-            maxCombo = maxOf(maxCombo, combo)
-            reactionNonce++
-            val mult = when {
-                combo >= 12 -> 3
-                combo >= 5 -> 2
-                else -> 1
-            }
-            val bonus = if (blasted.isGolden) 2 else 1
-            val pts = (15 * difficulty.scoreMultiplier * mult * bonus).roundToInt()
-            score += pts
-
-            popups.add(
-                FloatingScoreTag(
-                    id = nextBlockId++,
-                    lane = blasted.lane,
-                    initialYFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
-                    text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
-                    color = if (blasted.isGolden) palette.amberDeep else palette.successDeep,
-                    initialLife = 1f
-                )
-            )
-
-            if (blasted.isGolden) {
-                clockRef[1] = 3.2f
-                isFrozen = true
-                SoundEffectEngine.playBlockBlast(isGolden = true)
-                bannerText = "Golden Blast! +$pts · Time Frozen!"
-            } else {
-                if (combo == 5 || combo == 12) SoundEffectEngine.playFever() else SoundEffectEngine.playBlockBlast(isGolden = false)
-                bannerText = "Blasted ${blasted.question.expression}! +$pts"
-            }
-            typedInput = ""
-            if (blocks.isEmpty()) spawnBlock()
-        } else {
+        val matched = blastMatchingAnswer(parsed, fromVoice = false)
+        if (!matched) {
             val maxAnswerLen = blocks.maxOfOrNull { it.question.correctAnswer.toString().length } ?: 3
             if (input.length > maxAnswerLen) {
                 typedInput = ""
             }
+        }
+    }
+
+    // Strict On-Device SpeechRecognizer lifecycle controller (zero cloud fallback, stops on pause/bg/numpad)
+    val pauseWordRegex = remember { Regex("\\bpause\\b", RegexOption.IGNORE_CASE) }
+    val latestHandleTranscript by rememberUpdatedState<(String, List<String>, Boolean) -> Unit> { primary, alternatives, isFinal ->
+        runCatching {
+            val displayClip = primary.trim().take(28)
+            if (displayClip.isNotEmpty()) {
+                voiceTranscript = displayClip
+            }
+            if (isPaused || isGameOver) return@runCatching
+            // Check voice command on primary transcript with word boundary
+            if (pauseWordRegex.containsMatchIn(primary)) {
+                isPaused = true
+                return@runCatching
+            }
+            // Match unconsumed spoken numbers from primary transcript in real time (onPartialResults!)
+            var matchedAny = false
+            var guard = 0
+            while (guard < 4) {
+                val activeAnswers = blocks.map { it.question.correctAnswer }.toSet()
+                val hit = SpokenNumberParser.matchNextActiveAnswer(
+                    transcript = primary,
+                    activeAnswers = activeAnswers,
+                    alreadyConsumedCount = consumedVoiceTokensRef[0]
+                ) ?: break
+                val (matchedAnswer, nextConsumed) = hit
+                consumedVoiceTokensRef[0] = nextConsumed
+                if (!blastMatchingAnswer(matchedAnswer, fromVoice = true)) break
+                matchedAny = true
+                guard++
+            }
+            // If primary missed (e.g. "floor" instead of "four"), check top alternative hypotheses once
+            if (!matchedAny && alternatives.isNotEmpty()) {
+                val activeAnswers = blocks.map { it.question.correctAnswer }.toSet()
+                for (alt in alternatives) {
+                    val altHit = SpokenNumberParser.matchNextActiveAnswer(
+                        transcript = alt,
+                        activeAnswers = activeAnswers,
+                        alreadyConsumedCount = consumedVoiceTokensRef[0]
+                    )
+                    if (altHit != null) {
+                        val (matchedAnswer, nextConsumed) = altHit
+                        consumedVoiceTokensRef[0] = nextConsumed
+                        blastMatchingAnswer(matchedAnswer, fromVoice = true)
+                        break
+                    }
+                }
+            }
+            if (isFinal) {
+                consumedVoiceTokensRef[0] = 0
+            }
+        }
+    }
+
+    val voiceBlaster = remember(context) {
+        OnDeviceVoiceBlaster(
+            hostContext = context,
+            onTranscript = { primary, alts, isFinal -> latestHandleTranscript(primary, alts, isFinal) },
+            onStatusChanged = { st -> voiceStatus = st },
+            onRmsChanged = { level -> if (level.isFinite()) voiceRms = level },
+            onSessionReset = { consumedVoiceTokensRef[0] = 0 },
+            onInfoMessage = { msg ->
+                voiceNotice = msg
+                if (msg.contains("unavailable", ignoreCase = true) ||
+                    msg.contains("not installed", ignoreCase = true) ||
+                    msg.contains("Could not", ignoreCase = true)
+                ) {
+                    inputMode = MathDropInputMode.NUMPAD
+                }
+            }
+        )
+    }
+
+    val shouldListenVoice = inputMode == MathDropInputMode.VOICE &&
+        !voiceMuted &&
+        !isPaused &&
+        !isGameOver &&
+        isLifecycleStarted
+
+    LaunchedEffect(shouldListenVoice) {
+        if (shouldListenVoice) {
+            voiceBlaster.start()
+        } else {
+            voiceBlaster.stop()
+            voiceTranscript = ""
+            voiceRms = 0f
+        }
+    }
+
+    DisposableEffect(voiceBlaster) {
+        onDispose {
+            voiceBlaster.destroy()
         }
     }
 
@@ -717,56 +941,143 @@ fun MathDropGameScreen(
                 }
             }
 
-            // Sleek inline blaster input bar
-            val inputAccent by animateColorAsState(
-                targetValue = if (typedInput.isNotEmpty()) palette.emerald else palette.border,
-                animationSpec = tween(120),
-                label = "drop_input"
-            )
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, inputAccent)
+            // Instant Input Mode Switcher (Numpad <-> On-Device Voice)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = if (typedInput.isEmpty()) "Type answer to blast" else typedInput,
-                        color = if (typedInput.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                        else MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (typedInput.isEmpty()) 15.sp else 24.sp
-                        )
-                    )
-                }
+                MathDropModePill(
+                    icon = Icons.Rounded.Dialpad,
+                    label = "Numpad",
+                    selected = inputMode == MathDropInputMode.NUMPAD,
+                    onClick = { switchInputMode(MathDropInputMode.NUMPAD) },
+                    testTag = "math_drop_mode_numpad",
+                    modifier = Modifier.weight(1f)
+                )
+                MathDropModePill(
+                    icon = Icons.Rounded.Mic,
+                    label = if (onDeviceVoiceSupported) "Voice · On-Device" else "Voice (N/A)",
+                    selected = inputMode == MathDropInputMode.VOICE,
+                    onClick = { switchInputMode(MathDropInputMode.VOICE) },
+                    testTag = "math_drop_mode_voice",
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            // Tactile Numpad with procedural sound tap
-            CleanSpeedNumpad(
-                onDigit = { d ->
-                    SoundEffectEngine.playTap()
-                    if (typedInput.length < 5) {
-                        val next = typedInput + d
-                        typedInput = next
-                        checkTypedMatch(next)
+            voiceNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.skyDeep,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
+                )
+            }
+
+            // Shared fixed-height compact deck (270dp) with smooth AnimatedContent transition
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(270.dp)
+            ) {
+                AnimatedContent(
+                    targetState = inputMode,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 12 })
+                            .togetherWith(fadeOut(tween(130)) + slideOutVertically(tween(140)) { -it / 16 })
+                    },
+                    label = "math_drop_deck_switch",
+                    modifier = Modifier.fillMaxSize()
+                ) { activeMode ->
+                    if (activeMode == MathDropInputMode.NUMPAD) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            // Compact inline blaster input bar (38dp)
+                            val inputAccent by animateColorAsState(
+                                targetValue = if (typedInput.isNotEmpty()) palette.emerald else palette.border,
+                                animationSpec = tween(120),
+                                label = "drop_input"
+                            )
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.4.dp, inputAccent)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = if (typedInput.isEmpty()) "Type answer to blast" else typedInput,
+                                        color = if (typedInput.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                                        else MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = if (typedInput.isEmpty()) 14.sp else 21.sp
+                                        )
+                                    )
+                                }
+                            }
+
+                            // Compact 48dp-key Numpad (226dp total -> 38 + 6 + 226 = 270dp exact)
+                            CleanSpeedNumpad(
+                                onDigit = { d ->
+                                    SoundEffectEngine.playTap()
+                                    if (typedInput.length < 5) {
+                                        val next = typedInput + d
+                                        typedInput = next
+                                        checkTypedMatch(next)
+                                    }
+                                },
+                                onBackspace = {
+                                    SoundEffectEngine.playTap()
+                                    if (typedInput.isNotEmpty()) typedInput = typedInput.dropLast(1)
+                                },
+                                onClear = {
+                                    SoundEffectEngine.playTap()
+                                    typedInput = ""
+                                },
+                                onSubmit = { checkTypedMatch(typedInput) },
+                                autoSubmitEnabled = true,
+                                hapticsEnabled = hapticsEnabled,
+                                compact = true
+                            )
+                        }
+                    } else {
+                        // Animated Strict On-Device Voice Blaster Dock matched to the exact same 270dp height
+                        MathDropVoiceBlasterDock(
+                            status = voiceStatus,
+                            rmsLevel = voiceRms,
+                            transcript = voiceTranscript,
+                            muted = voiceMuted,
+                            blastNonce = voiceBlastNonce,
+                            lastBlastGolden = lastVoiceBlastGolden,
+                            onToggleMute = {
+                                SoundEffectEngine.playTap()
+                                voiceMuted = !voiceMuted
+                            },
+                            onRestartMic = {
+                                SoundEffectEngine.playTap()
+                                if (voiceMuted) {
+                                    voiceMuted = false
+                                } else {
+                                    voiceBlaster.restartNow()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("math_drop_voice_dock")
+                        )
                     }
-                },
-                onBackspace = {
-                    SoundEffectEngine.playTap()
-                    if (typedInput.isNotEmpty()) typedInput = typedInput.dropLast(1)
-                },
-                onClear = {
-                    SoundEffectEngine.playTap()
-                    typedInput = ""
-                },
-                onSubmit = { checkTypedMatch(typedInput) },
-                autoSubmitEnabled = true,
-                hapticsEnabled = hapticsEnabled
-            )
+                }
+            }
         }
 
         // Pause / Resume Overlay
@@ -789,3 +1100,4 @@ fun MathDropGameScreen(
         )
     }
 }
+

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -85,6 +86,7 @@ fun GamesHubScreen(
     onLaunchTrueFalse: (Difficulty) -> Unit,
     onLaunchTargetMatrix: (Difficulty) -> Unit,
     onLaunchOperatorRush: (Difficulty) -> Unit,
+    onLaunchTarget24: (Difficulty) -> Unit = {},
     onLaunchSplitDuel: () -> Unit,
     onOpenExamElimination: () -> Unit = {},
     onOpenWorkingMemory: () -> Unit = {},
@@ -434,6 +436,78 @@ fun GamesHubScreen(
                                 ),
                                 color = palette.emeraldDeep
                             )
+                        }
+                    }
+
+                    // Strategic Puzzle Bento: Target 24 / Equation Builder
+                    CleanCard(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onLaunchTarget24(selectedDifficulty)
+                        },
+                        containerColor = palette.amberSoft.copy(alpha = if (palette.isDark) 0.22f else 0.55f),
+                        contentPadding = PaddingValues(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("game_card_target_24")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(15.dp))
+                                        .background(MaterialTheme.colorScheme.surface),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Extension,
+                                        contentDescription = null,
+                                        tint = palette.amberDeep,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Target 24",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = BricolageFontFamily,
+                                            fontSize = 17.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Combine 4 numbers with + − × ÷ to hit the target",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface
+                            ) {
+                                Text(
+                                    text = "= 24",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = palette.amberDeep,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }

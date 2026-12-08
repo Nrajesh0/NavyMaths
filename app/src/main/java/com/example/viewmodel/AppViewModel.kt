@@ -330,7 +330,19 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
             val alreadyUnlocked = unlockedRewardIds.value.contains(item.id)
             val ok = repository.purchaseOrEquipReward(item, alreadyUnlocked)
             when {
-                !ok -> _toastMessage.value = "Need ${item.costCoins} coins to unlock ${item.name}"
+                !ok -> {
+                    val requiredMascotId = item.exclusiveMascotId
+                    _toastMessage.value = if (
+                        requiredMascotId != null &&
+                        requiredMascotId != "mascot_pip" &&
+                        !unlockedRewardIds.value.contains(requiredMascotId)
+                    ) {
+                        val mascotName = GameCatalog.getMascotById(requiredMascotId).name
+                        "Unlock $mascotName first to claim ${item.name}"
+                    } else {
+                        "Need ${item.costCoins} coins to unlock ${item.name}"
+                    }
+                }
                 !alreadyUnlocked -> {
                     val isFrostGear = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
                     val isCinderellaGear = GameCatalog.isCinderellaEventActive && item.exclusiveMascotId == GameCatalog.CINDERELLA_MASCOT_ID
@@ -592,18 +604,19 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 }
                 is com.example.data.repository.RedeemCodeResult.MascotUnlocked -> {
                     _showFrostPromoPopup.value = false
+                    SoundEffectEngine.preloadMascotClips(result.mascot.id)
                     if (result.alreadyOwned) {
                         SoundEffectEngine.playMascotJoy(variant = 0, mascotId = result.mascot.id)
-                        _toastMessage.value = "You already own ${result.mascot.name}! Equipped as your buddy."
+                        _toastMessage.value = "${result.mascot.name} & all exclusive gear synced and equipped!"
                     } else {
                         val isFreya = result.mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
                         openThemeTourAfterUnlock = isFreya
                         SoundEffectEngine.playMascotUnlockFanfare(result.mascot.id)
                         val p = profile.value
                         val note = when (result.mascot.id) {
-                            GameCatalog.AURELIA_MASCOT_ID -> "Unlocked via GETLIMITED2 · All Aurelia Hats, Coats & UI Themes Unhidden in Studio!"
-                            GameCatalog.CINDERELLA_MASCOT_ID -> "Unlocked via GETLIMITED3 · All Ella Hats, Effects, Coats & UI Themes Unhidden in Studio!"
-                            else -> "Unlocked via GETFREYA · Includes 2 Free Full-App UI Themes in Studio → Themes!"
+                            GameCatalog.AURELIA_MASCOT_ID -> "Unlocked via GETLIMITED2 · All Aurelia Hats, Effects, Coats, Titles & UI Themes Unhidden in Studio!"
+                            GameCatalog.CINDERELLA_MASCOT_ID -> "Unlocked via GETLIMITED3 · All Ella Hats, Effects, Coats, Titles & UI Themes Unhidden in Studio!"
+                            else -> "Unlocked via GETFREYA · Includes All Freya Hats, Effects, Coats, Title & 2 Free Full-App UI Themes!"
                         }
                         _unlockEvent.value = UnlockCelebrationEvent(
                             id = result.mascot.id,

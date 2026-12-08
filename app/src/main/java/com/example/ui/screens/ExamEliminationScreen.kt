@@ -447,8 +447,9 @@ fun ExamEliminationScreen(
             val isAnswered = pickedOption != null
             val wasCorrect = pickedOption == currentQ.correctOption
             val optionLetters = remember { listOf("A", "B", "C", "D") }
-            val progressFrac = if (selectedFormat.questionCap != null) {
-                (answeredCount.toFloat() / selectedFormat.questionCap!!.toFloat()).coerceIn(0f, 1f)
+            val questionCap = selectedFormat.questionCap
+            val progressFrac = if (questionCap != null && questionCap > 0) {
+                (answeredCount.toFloat() / questionCap.toFloat()).coerceIn(0f, 1f)
             } else {
                 (remainingSec.toFloat() / selectedFormat.durationSec.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
             }
@@ -491,8 +492,8 @@ fun ExamEliminationScreen(
                                 border = BorderStroke(1.dp, if (isUrgent) palette.coral else palette.border)
                             ) {
                                 Text(
-                                    text = if (selectedFormat.questionCap != null) {
-                                        "Q ${minOf(answeredCount + 1, selectedFormat.questionCap!!)}/${selectedFormat.questionCap}"
+                                    text = if (questionCap != null) {
+                                        "Q ${minOf(answeredCount + 1, questionCap)}/$questionCap"
                                     } else {
                                         "${remainingSec}s"
                                     },

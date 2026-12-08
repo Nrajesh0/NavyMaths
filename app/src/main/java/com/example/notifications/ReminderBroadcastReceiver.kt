@@ -36,8 +36,8 @@ class ReminderBroadcastReceiver : BroadcastReceiver() {
         )
 
         val prompts = listOf(
-            "Protect your Potato streak!" to "A 2-minute speed sprint keeps your brain razor sharp.",
-            "Your companion is ready to train!" to "Open Potato for today's Daily Workout & milestone chests.",
+            "Protect your Potato Math streak!" to "A 2-minute speed sprint keeps your brain razor sharp.",
+            "Your companion is ready to train!" to "Open Potato Math for today's Daily Workout & milestone chests.",
             "Quick mental warmup?" to "Knock out 1 fast drill or an Exam Dojo shortcut today."
         )
         val daySeed = ((System.currentTimeMillis() / 86_400_000L) % prompts.size).toInt()

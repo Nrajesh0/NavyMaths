@@ -107,15 +107,11 @@ object SoundEffectEngine {
         "mascot_pebble",
         "mascot_frost_queen",
         "mascot_cinderella",
-        "mascot_aurelia",
-        "mascot_solenne",
-        "mascot_lyra",
-        "mascot_seraphina"
+        "mascot_aurelia"
     )
 
     private fun isFourVariantPrincess(id: String): Boolean =
-        id == "mascot_frost_queen" || id == "mascot_cinderella" || id == "mascot_aurelia" ||
-            id == "mascot_solenne" || id == "mascot_lyra" || id == "mascot_seraphina"
+        id == "mascot_frost_queen" || id == "mascot_cinderella" || id == "mascot_aurelia"
 
     private enum class SynthInstrument {
         CELESTA_BELL,    // Duolingo: crisp mallet transient + celesta fundamental + glockenspiel shimmer
@@ -198,9 +194,6 @@ object SoundEffectEngine {
                 val hiddenIds = buildSet {
                     if (!GameCatalog.isAureliaEventActive) {
                         add(GameCatalog.AURELIA_MASCOT_ID)
-                        add("mascot_solenne")
-                        add("mascot_lyra")
-                        add("mascot_seraphina")
                     }
                     if (!GameCatalog.isCinderellaEventActive) {
                         add(GameCatalog.CINDERELLA_MASCOT_ID)
@@ -252,6 +245,32 @@ object SoundEffectEngine {
             packLoadExecutor.execute {
                 preloadPackInternal(pool, dir, next)
                 trimInactivePacks(pool, activePackId = currentPack.id)
+            }
+        }
+    }
+
+    /**
+     * Preloads a mascot's voice clips and unlock fanfare into SoundPool on demand
+     * (e.g., when a hidden limited mascot is unlocked mid-session via promo code).
+     */
+    fun preloadMascotClips(mascotId: String) {
+        if (mascotId !in mascotIds) return
+        val pool = soundPool ?: return
+        val dir = appCacheDir ?: return
+        packLoadExecutor.execute {
+            try {
+                val maxVariant = if (isFourVariantPrincess(mascotId)) 3 else 2
+                for (variant in 0..maxVariant) {
+                    val key = "voice_${mascotId}_$variant"
+                    if (!clipIds.containsKey(key)) {
+                        preloadClip(pool, dir, key) { synthMascotVoice(mascotId, variant) }
+                    }
+                }
+                val unlockKey = "unlock_$mascotId"
+                if (!clipIds.containsKey(unlockKey)) {
+                    preloadClip(pool, dir, unlockKey) { synthMascotUnlockFanfare(mascotId) }
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -1102,82 +1121,6 @@ object SoundEffectEngine {
                 finalizePcm(buf)
             }
 
-            "mascot_solenne" -> {
-                // SOLENNE (Stained-Glass Cathedral Rose): Cathedral glass-harp bells, high crystalline chimes & warm organ/Rhodes fifths
-                val buf = DoubleArray((SAMPLE_RATE * 760) / 1000)
-                val roseVariant = Math.floorMod(variant, 4)
-                val events = mutableListOf<NoteEvent>()
-                val chord = when (roseVariant) {
-                    0 -> doubleArrayOf(587.33, 880.00, 1174.66, 1479.98, 1760.00, 2349.32)
-                    1 -> doubleArrayOf(659.25, 987.77, 1318.51, 1661.22, 1975.53, 2637.02)
-                    2 -> doubleArrayOf(523.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.00)
-                    else -> doubleArrayOf(739.99, 1108.73, 1479.98, 1760.00, 2217.46, 2959.96)
-                }
-                events.add(NoteEvent(chord[0] * 0.5, 0, 660, SynthInstrument.RHODES_CHORD, gain = 0.28, attackMs = 18.0))
-                chord.forEachIndexed { idx, hz ->
-                    events.add(NoteEvent(hz, 24 + idx * 54, 280, SynthInstrument.CELESTA_BELL, gain = 0.46 + idx * 0.02, malletClick = 0.45))
-                    events.add(NoteEvent(hz * 0.5, 42 + idx * 54, 260, SynthInstrument.LIQUID_HARP, gain = 0.30))
-                }
-                mixEventsInto(buf, events)
-                applyStudioReverb(buf, wet = 0.46)
-                finalizePcm(buf)
-            }
-
-            "mascot_lyra" -> {
-                // LYRA (Chibi Tower-Painter & Chameleon): Bouncy studio Kalimba marimba + chameleon bubble pop + cheerful chibi chirp!
-                val buf = DoubleArray((SAMPLE_RATE * 640) / 1000)
-                mixBubblePop(buf, startMs = 0, durationMs = 40, startHz = 360.0, endHz = 1040.0, gain = 0.62)
-                mixBubblePop(buf, startMs = 115, durationMs = 42, startHz = 460.0, endHz = 1280.0, gain = 0.66)
-                val paintNotes = when (Math.floorMod(variant, 4)) {
-                    0 -> doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98)
-                    1 -> doubleArrayOf(587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00)
-                    2 -> doubleArrayOf(659.25, 830.61, 987.77, 1318.51, 1661.22, 1975.53)
-                    else -> doubleArrayOf(698.46, 880.00, 1046.50, 1396.91, 1760.00, 2093.00)
-                }
-                val events = paintNotes.mapIndexed { idx, hz ->
-                    NoteEvent(hz, 20 + idx * 48, 220, SynthInstrument.KALIMBA_TINE, gain = 0.52, malletClick = 0.55)
-                } + listOf(
-                    NoteEvent(paintNotes.last(), 310, 240, SynthInstrument.CELESTA_BELL, gain = 0.44, malletClick = 0.42)
-                )
-                mixEventsInto(buf, events)
-                applyStudioReverb(buf, wet = 0.24)
-                finalizePcm(buf)
-            }
-
-            "mascot_seraphina" -> {
-                // SERAPHINA (Sundrop Gondola Enchantress): Shimmering liquid Sundrop water-harp glissando + gentle lagoon breeze
-                val buf = DoubleArray((SAMPLE_RATE * 780) / 1000)
-                mixArcticWindSweepInto(
-                    buf = buf,
-                    startMs = 0,
-                    durationMs = 540,
-                    centerStartHz = 440.0,
-                    centerPeakHz = 1180.0,
-                    centerEndHz = 620.0,
-                    q = 2.2,
-                    gain = 0.20,
-                    seed = 8821L + variant
-                )
-                val sundropNotes = when (Math.floorMod(variant, 4)) {
-                    0 -> doubleArrayOf(493.88, 587.33, 739.99, 880.00, 987.77, 1174.66, 1479.98, 1760.00)
-                    1 -> doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51, 1567.98, 1975.53)
-                    2 -> doubleArrayOf(440.00, 554.37, 659.25, 830.61, 880.00, 1108.73, 1318.51, 1661.22)
-                    else -> doubleArrayOf(587.33, 739.99, 880.00, 1108.73, 1174.66, 1479.98, 1760.00, 2217.46)
-                }
-                val events = mutableListOf(
-                    NoteEvent(sundropNotes[0] * 0.5, 0, 680, SynthInstrument.RHODES_CHORD, gain = 0.28, attackMs = 20.0)
-                )
-                sundropNotes.forEachIndexed { idx, hz ->
-                    events.add(NoteEvent(hz, 24 + idx * 46, 280, SynthInstrument.LIQUID_HARP, gain = 0.48 + idx * 0.02))
-                    if (idx % 2 == 1) {
-                        events.add(NoteEvent(hz * 1.5, 44 + idx * 46, 240, SynthInstrument.CELESTA_BELL, gain = 0.26, malletClick = 0.28))
-                    }
-                }
-                mixEventsInto(buf, events)
-                applyStudioReverb(buf, wet = 0.44)
-                finalizePcm(buf)
-            }
-
             else -> synthMascotVoice("mascot_pip", v)
         }
     }
@@ -1374,22 +1317,6 @@ object SoundEffectEngine {
                 )
                 mixEventsInto(buf, events)
                 applyStudioReverb(buf, wet = 0.48)
-                finalizePcm(buf)
-            }
-            "mascot_solenne", "mascot_lyra", "mascot_seraphina" -> {
-                val buf = DoubleArray((SAMPLE_RATE * 980) / 1000)
-                val sunNotes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.00)
-                val events = sunNotes.mapIndexed { i, hz ->
-                    NoteEvent(hz, i * 60, 340, SynthInstrument.LIQUID_HARP, gain = 0.64)
-                } + sunNotes.takeLast(4).mapIndexed { i, hz ->
-                    NoteEvent(hz, 240 + i * 74, 320, SynthInstrument.CELESTA_BELL, gain = 0.52, malletClick = 0.38)
-                } + listOf(
-                    NoteEvent(261.63, 0, 860, SynthInstrument.RHODES_CHORD, gain = 0.36, attackMs = 16.0),
-                    NoteEvent(329.63, 120, 760, SynthInstrument.RHODES_CHORD, gain = 0.30, attackMs = 16.0),
-                    NoteEvent(392.00, 220, 680, SynthInstrument.RHODES_CHORD, gain = 0.30, attackMs = 16.0)
-                )
-                mixEventsInto(buf, events)
-                applyStudioReverb(buf, wet = 0.46)
                 finalizePcm(buf)
             }
             else -> synthLegacyMascotBacking(SoundPackPreset.CRYSTAL)

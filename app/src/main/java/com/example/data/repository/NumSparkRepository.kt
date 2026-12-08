@@ -142,9 +142,21 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 }
             }
             val removedFx = buildSet {
+                if (!GameCatalog.isAureliaEventActive) {
+                    add("fx_lantern_flotilla")
+                    add("fx_sundrop_petals")
+                }
                 if (!GameCatalog.isCinderellaEventActive) {
                     add("fx_fairy_godmother")
                     add("fx_midnight_chime")
+                }
+            }
+            val removedTitles = buildSet {
+                if (!GameCatalog.isAureliaEventActive) {
+                    add("title_sundrop_luminary")
+                }
+                if (!GameCatalog.isCinderellaEventActive) {
+                    add("title_midnight_royalty")
                 }
             }
             val removedColors = buildSet {
@@ -160,6 +172,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             val cleanMascot = if (existing.equippedMascotId in removedMascots) "mascot_pip" else existing.equippedMascotId
             val cleanHat = if (existing.equippedHatId in removedHats) "hat_none" else existing.equippedHatId
             val cleanColor = if (existing.equippedColorId in removedColors) "color_default" else existing.equippedColorId
+            val cleanTitle = if (existing.equippedTitleId in removedTitles) "title_spark" else existing.equippedTitleId
             val rawMigratedTheme = if (existing.equippedFxId in GameCatalog.fullAppThemeRewardIds) {
                 existing.equippedFxId
             } else {
@@ -196,6 +209,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             if (cleanMascot != existing.equippedMascotId ||
                 cleanHat != existing.equippedHatId ||
                 cleanColor != existing.equippedColorId ||
+                cleanTitle != existing.equippedTitleId ||
                 cleanFx != existing.equippedFxId ||
                 cleanTheme != existing.equippedThemeId ||
                 firstSeenFrost != existing.frostEventFirstSeenEpochDay ||
@@ -207,6 +221,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                         equippedMascotId = cleanMascot,
                         equippedHatId = cleanHat,
                         equippedColorId = cleanColor,
+                        equippedTitleId = cleanTitle,
                         equippedFxId = cleanFx,
                         equippedThemeId = cleanTheme,
                         frostEventFirstSeenEpochDay = firstSeenFrost,
@@ -593,7 +608,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 totalCorrect = profile.totalCorrect + correctCount,
                 bestQpm = newBestQpm,
                 bestScore = newBestScore,
-                mascotBondXp = profile.mascotBondXp + bondGain,
+                mascotBondXp = (profile.mascotBondXp + bondGain).coerceAtMost(9999),
                 streakFreezes = nextStreakFreezes,
                 dailyBotWinsEpochDay = nextDailyBotDay,
                 dailyBotWinsIds = beatenTodaySet.joinToString(","),
@@ -733,16 +748,19 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun claimMission(mission: DailyMissionEntity): Boolean {
-        if (mission.claimed || mission.currentCount < mission.targetCount) return false
+        val latest = dao.getMissionsOnce(mission.epochDay, mission.periodType)
+            .firstOrNull { it.missionKey == mission.missionKey }
+            ?: return false
+        if (latest.claimed || latest.currentCount < latest.targetCount) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
-        val newXp = profile.xp + mission.rewardXp
+        val newXp = profile.xp + latest.rewardXp
         val (newLevel, _) = GameCatalog.calculateLevelFromXp(newXp)
-        dao.upsertDailyMission(mission.copy(claimed = true))
+        dao.upsertDailyMission(latest.copy(claimed = true))
         dao.upsertProfile(
             profile.copy(
                 xp = newXp,
                 level = newLevel,
-                sparkCoins = profile.sparkCoins + mission.rewardCoins
+                sparkCoins = profile.sparkCoins + latest.rewardCoins
             )
         )
         return true
@@ -835,25 +853,26 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             if (item.costCoins > 0 && profile.sparkCoins < item.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(item.id))
             val coinsToDeduct = if (inserted == -1L) 0 else item.costCoins
+            val updatedCoins = (profile.sparkCoins - coinsToDeduct).coerceAtLeast(0)
             val updated = when (item.category) {
                 RewardCategory.TITLE -> profile.copy(
-                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    sparkCoins = updatedCoins,
                     equippedTitleId = item.id
                 )
                 RewardCategory.HAT -> profile.copy(
-                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    sparkCoins = updatedCoins,
                     equippedHatId = item.id
                 )
                 RewardCategory.COLOR -> profile.copy(
-                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    sparkCoins = updatedCoins,
                     equippedColorId = item.id
                 )
                 RewardCategory.FX -> profile.copy(
-                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    sparkCoins = updatedCoins,
                     equippedFxId = item.id
                 )
                 RewardCategory.THEME -> profile.copy(
-                    sparkCoins = profile.sparkCoins - coinsToDeduct,
+                    sparkCoins = updatedCoins,
                     equippedThemeId = item.id
                 )
                 RewardCategory.MASCOT, RewardCategory.BOOST -> profile
@@ -944,18 +963,35 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         } else {
             if (p.surfaceThemeId.startsWith("light_")) p.surfaceThemeId else "light_paper"
         }
-        dao.upsertProfile(p.copy(darkThemeEnabled = enabled, surfaceThemeId = nextSurface))
+        dao.upsertProfile(
+            p.copy(
+                darkThemeEnabled = enabled,
+                surfaceThemeId = nextSurface,
+                equippedThemeId = GameCatalog.DEFAULT_THEME_ID
+            )
+        )
     }
 
     suspend fun updateSurfaceTheme(themeId: String) {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
         val isDark = themeId.startsWith("dark_")
-        dao.upsertProfile(p.copy(surfaceThemeId = themeId, darkThemeEnabled = isDark))
+        dao.upsertProfile(
+            p.copy(
+                surfaceThemeId = themeId,
+                darkThemeEnabled = isDark,
+                equippedThemeId = GameCatalog.DEFAULT_THEME_ID
+            )
+        )
     }
 
     suspend fun updateAccentColor(accentId: String) {
         val p = dao.getProfileOnce() ?: UserProfileEntity()
-        dao.upsertProfile(p.copy(accentColorId = accentId))
+        dao.upsertProfile(
+            p.copy(
+                accentColorId = accentId,
+                equippedThemeId = GameCatalog.DEFAULT_THEME_ID
+            )
+        )
     }
 
     suspend fun updateDisplayName(name: String) {
@@ -1277,10 +1313,15 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         val newXp = p.xp + xp.coerceAtLeast(0)
         val (newLv, _) = GameCatalog.calculateLevelFromXp(newXp)
         val curMask = if (p.dailyWorkoutEpochDay == today) p.dailyWorkoutStepsMask else 0
+        var nextStreakFreezes = p.streakFreezes
         val newStreak = when {
             p.lastPlayedEpochDay == today -> maxOf(1, p.currentStreak)
             p.lastPlayedEpochDay == today - 1L -> p.currentStreak + 1
-            else -> maxOf(1, p.currentStreak)
+            p.lastPlayedEpochDay == today - 2L && p.currentStreak > 0 && p.streakFreezes > 0 -> {
+                nextStreakFreezes = (p.streakFreezes - 1).coerceAtLeast(0)
+                p.currentStreak + 1
+            }
+            else -> 1
         }
         dao.upsertProfile(
             p.copy(
@@ -1292,6 +1333,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 currentStreak = newStreak,
                 bestStreak = maxOf(p.bestStreak, newStreak),
                 lastPlayedEpochDay = today,
+                streakFreezes = nextStreakFreezes,
                 mascotBondXp = (p.mascotBondXp + (xp / 8).coerceIn(2, 25)).coerceAtMost(9999),
                 dailyWorkoutEpochDay = today,
                 dailyWorkoutStepsMask = curMask or workoutStepBit

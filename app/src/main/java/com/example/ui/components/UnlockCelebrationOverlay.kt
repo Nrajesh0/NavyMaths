@@ -143,13 +143,8 @@ fun UnlockCelebrationOverlay(
                     popScale.animateTo(1.13f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
                 }
-                current.isMascot && (
-                    current.mascotId == "mascot_aurelia" ||
-                        current.mascotId == "mascot_solenne" ||
-                        current.mascotId == "mascot_lyra" ||
-                        current.mascotId == "mascot_seraphina"
-                    ) -> {
-                    // Rapunzel trial mascots dreamy sunlit lantern rise entrance
+                current.isMascot && current.mascotId == "mascot_aurelia" -> {
+                    // Aurelia dreamy sunlit lantern rise entrance
                     popScale.snapTo(0.30f)
                     popScale.animateTo(1.11f, spring(dampingRatio = 0.50f, stiffness = Spring.StiffnessLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
@@ -232,7 +227,7 @@ fun UnlockCelebrationOverlay(
                         "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_frost_queen" -> drawFrostQueenAuroraReveal(cx, cy, wave, loopAngle, pulse)
                         "mascot_cinderella" -> drawCinderellaBallroomReveal(cx, cy, wave, loopAngle, pulse)
-                        "mascot_aurelia", "mascot_solenne", "mascot_lyra", "mascot_seraphina" ->
+                        "mascot_aurelia" ->
                             drawSunLanternFestivalReveal(cx, cy, wave, loopAngle, pulse)
                         else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
                     }

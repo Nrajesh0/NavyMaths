@@ -401,9 +401,10 @@ fun StatsWeeklyPulseCard(
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                val caption = if (inspectedDay != null) {
-                    val cnt = heatmapActivity[inspectedDay] ?: 0
-                    "${formatStatsEpochDayLabel(inspectedDay!!, todayEpochDay)} · $cnt solved"
+                val selectedDay = inspectedDay
+                val caption = if (selectedDay != null) {
+                    val cnt = heatmapActivity[selectedDay] ?: 0
+                    "${formatStatsEpochDayLabel(selectedDay, todayEpochDay)} · $cnt solved"
                 } else {
                     "$weeklyTotal solved in 7 days · ${if (currentStreak > 0) "${currentStreak}d streak" else "Start a streak today"}"
                 }

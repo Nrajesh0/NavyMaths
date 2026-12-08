@@ -27,7 +27,7 @@ object DailyReminderScheduler {
                     "Daily Speed Reminders",
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Friendly daily nudges from your Potato companion to protect your streak."
+                    description = "Friendly daily nudges from your Potato Math companion to protect your streak."
                 }
                 manager.createNotificationChannel(channel)
             }

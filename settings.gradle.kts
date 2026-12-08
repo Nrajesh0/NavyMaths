@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Potato"
+rootProject.name = "Potato Math"
 
 include(":app")

@@ -261,7 +261,7 @@ fun SettingsScreen(
                     SettingsValueRow(
                         icon = Icons.Rounded.ColorLens,
                         title = "Accent Color",
-                        value = activeAccent.label.substringBefore(" "),
+                        value = if (palette.atmosphere != AppThemeAtmosphere.NONE) "Studio Theme" else activeAccent.label,
                         leadingValueDotColor = palette.emerald,
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -371,9 +371,9 @@ fun SettingsScreen(
                         },
                         testTag = "setting_daily_reminder"
                     )
-                    if (reminderNotice != null) {
+                    reminderNotice?.let { notice ->
                         Text(
-                            text = reminderNotice!!,
+                            text = notice,
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.skyDeep,
                             modifier = Modifier.padding(start = 34.dp, bottom = 8.dp)
@@ -485,7 +485,7 @@ fun SettingsScreen(
                             ) {
                                 append("Navya")
                             }
-                            append(" · Potato v${BuildConfig.VERSION_NAME}")
+                            append(" · Potato Math v${BuildConfig.VERSION_NAME}")
                         },
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = NunitoFontFamily
@@ -529,7 +529,7 @@ fun SettingsScreen(
                             if (palette.atmosphere != AppThemeAtmosphere.NONE) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Studio Theme \"${palette.atmosphere.label}\" is active. Select Standard UI in Studio → Themes to use these presets.",
+                                    text = "Studio Theme \"${palette.atmosphere.label}\" is active. Picking a preset below switches back to Standard UI.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.skyDeep
                                 )
@@ -608,6 +608,14 @@ fun SettingsScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Studio Theme \"${palette.atmosphere.label}\" is active. Picking an accent below switches back to Standard UI.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.skyDeep
+                                )
+                            }
                             Spacer(Modifier.height(12.dp))
                             AccentColorPreset.entries.forEachIndexed { index, preset ->
                                 val isSelected = activeAccent == preset
@@ -1167,25 +1175,25 @@ private val editorialPrivacySections = listOf(
         number = "02",
         mascotId = "mascot_kibo",
         title = "No Accounts, Analytics, or Ads",
-        body = "Potato never asks for your name, email address, phone number, or location. There are zero third-party analytics SDKs, crash trackers, or advertising networks inside the app."
+        body = "Potato Math never asks for your name, email address, phone number, or location. There are zero third-party analytics SDKs, crash trackers, or advertising networks inside the app."
     ),
     EditorialPrivacySection(
         number = "03",
         mascotId = "mascot_bloop",
         title = "Minimal Device Permissions",
-        body = "Only two local hardware features are used: device vibration for keypad haptics, and optional local notifications if you choose to schedule a daily practice reminder."
+        body = "Only three local hardware features are used: device vibration for keypad haptics, optional local notifications for daily practice reminders, and optional on-device microphone recognition if you turn on Voice Mode in Math Drop (strictly on-device, never recorded or uploaded)."
     ),
     EditorialPrivacySection(
         number = "04",
         mascotId = "mascot_astro",
         title = "Complete Data Ownership",
-        body = "Because your progress lives solely on your device, you remain in full control. Clearing app storage in Android Settings or uninstalling Potato permanently erases every record."
+        body = "Because your progress lives solely on your device, you remain in full control. Clearing app storage in Android Settings or uninstalling Potato Math permanently erases every record."
     ),
     EditorialPrivacySection(
         number = "05",
         mascotId = "mascot_mochi",
         title = "Independent Release & Use",
-        body = "Potato is crafted and shared as an independent, distraction-free learning tool for students and testers. It is provided as-is without formal warranties—please enjoy and use it at your own discretion."
+        body = "Potato Math is crafted and shared as an independent, distraction-free learning tool for students and testers. It is provided as-is without formal warranties—please enjoy and use it at your own discretion."
     )
 )
 
@@ -1268,7 +1276,7 @@ private fun MascotPrivacyFullScreenPage(
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            text = "Potato is built to work entirely offline. We do not run cloud servers, user accounts, or tracking scripts—everything you practice belongs strictly to you.",
+                            text = "Potato Math is built to work entirely offline. We do not run cloud servers, user accounts, or tracking scripts—everything you practice belongs strictly to you.",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 lineHeight = 22.sp
                             ),
@@ -1353,7 +1361,7 @@ private fun MascotPrivacyFullScreenPage(
                         )
                         Spacer(Modifier.height(22.dp))
                         Text(
-                            text = "Potato v${BuildConfig.VERSION_NAME} · Crafted with care by Navya",
+                            text = "Potato Math v${BuildConfig.VERSION_NAME} · Crafted with care by Navya",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontFamily = NunitoFontFamily,
                                 fontWeight = FontWeight.SemiBold

@@ -1525,12 +1525,7 @@ internal fun DrawScope.drawCrystalGlassSlipper(
 
     drawPath(
         path = pumpPath,
-        brush = Brush.verticalGradient(
-            colors = CINDY_SLIPPER_COLORS,
-            startY = center.y - sh * 0.44f,
-            endY = groundY
-        ),
-        alpha = alpha
+        color = CINDY_SLIPPER_COLORS[1].copy(alpha = 0.88f * alpha)
     )
 
     // 3. Internal Swarovski prism facet lines along heel cup, arch bridge & pointed toe box

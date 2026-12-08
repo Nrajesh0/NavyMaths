@@ -180,8 +180,8 @@ fun StatsOperationSkillMapCard(
             masteryOps.forEach { op ->
                 val stat = statsMap[op.name]
                 val attempts = stat?.totalAttempts ?: 0
-                val acc = if (attempts > 0) ((stat!!.correctAttempts * 100.0) / attempts).roundToInt() else 0
-                val avgSec = if (attempts > 0) (stat!!.totalResponseMs / attempts) / 1000.0 else 0.0
+                val acc = if (stat != null && attempts > 0) ((stat.correctAttempts * 100.0) / attempts).roundToInt() else 0
+                val avgSec = if (stat != null && attempts > 0) (stat.totalResponseMs / attempts) / 1000.0 else 0.0
                 val accent = opColor(op)
                 val accentDeep = opTextColor(op)
 

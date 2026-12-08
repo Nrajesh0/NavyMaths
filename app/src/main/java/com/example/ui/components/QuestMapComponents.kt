@@ -513,6 +513,7 @@ fun QuestChapterHeaderBanner(
             glowColor = fillColor,
             cornerRadius = 26.dp,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            animateStoryArt = false,
             onClick = clickHandler
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -819,7 +820,7 @@ fun QuestStageNodeRow(
             )
         }
     }
-    val pulseScale by if (isCurrentFrontier && isStarted) {
+    val pulseScaleState: androidx.compose.runtime.State<Float> = if (isCurrentFrontier && isStarted) {
         val inf = rememberInfiniteTransition(label = "frontier_halo_${node.id}")
         inf.animateFloat(
             initialValue = 1.0f,
@@ -910,11 +911,11 @@ fun QuestStageNodeRow(
             }
             val discIconTint = palette.contentColorFor(faceColor)
 
-            val combinedScale = (if (justCleared) clearedPop.value else 1f) * unlockPopScale
             Box(
                 modifier = Modifier
                     .size(discSize + 14.dp, discSize + lipDepth + 8.dp)
                     .graphicsLayer {
+                        val combinedScale = (if (justCleared) clearedPop.value else 1f) * unlockPopScale
                         scaleX = combinedScale
                         scaleY = combinedScale
                     },
@@ -942,8 +943,9 @@ fun QuestStageNodeRow(
                         modifier = Modifier
                             .size(discSize + 10.dp)
                             .graphicsLayer {
-                                scaleX = pulseScale
-                                scaleY = pulseScale
+                                val s = pulseScaleState.value
+                                scaleX = s
+                                scaleY = s
                             }
                             .clip(CircleShape)
                             .background(faceColor.copy(alpha = 0.22f))

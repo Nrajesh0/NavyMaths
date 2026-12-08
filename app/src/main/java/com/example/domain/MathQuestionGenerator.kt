@@ -208,7 +208,8 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
             }
         }
 
-        val chosen = bestCandidate!!
+        val chosen = bestCandidate
+            ?: generateFor(difficulty, OperationType.ADD, clampedTier, tableRange, cubeRange, squareRange, drillFocus).component1()
         sessionSignatures.add(bestSignature)
         recentSignatures.addLast(bestSignature)
         if (recentSignatures.size > 40) recentSignatures.removeFirst()

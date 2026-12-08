@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -124,6 +126,48 @@ fun WorkingMemoryScreen(
     var audioFeedback by remember { mutableStateOf<Boolean?>(null) }
     var audioSolved by remember { mutableIntStateOf(0) }
 
+    fun speakQuestion(q: MathQuestion) {
+        if (!ttsReady) return
+        val spoken = q.expression
+            .replace("×", " times ")
+            .replace("÷", " divided by ")
+            .replace("−", " minus ")
+            .replace("-", " minus ")
+            .replace("+", " plus ")
+            .replace("²", " squared")
+            .replace("³", " cubed")
+            .replace("√", "square root of ")
+        ttsEngine?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "numspark_q_${q.id}")
+    }
+
+    fun nextAudioQuestion() {
+        val q = audioGenerator.nextQuestion(
+            difficulty = audioDifficulty,
+            operationFilter = OperationType.MIXED,
+            tier = 1,
+            allowReview = false
+        )
+        audioQuestion = q
+        audioInput = ""
+        audioFeedback = null
+        peekEquation = false
+        speakQuestion(q)
+    }
+
+    fun finishAudioSession() {
+        ttsEngine?.stop()
+        if (audioSolved > 0) {
+            onGrantBonus(
+                audioSolved * 2,
+                audioSolved * 4,
+                audioSolved,
+                1,
+                "Audio session saved! +${audioSolved * 2}c"
+            )
+        }
+        audioActive = false
+    }
+
     // Lazy TTS lifecycle: only initialize TextToSpeech when Audio Drill tab is active
     DisposableEffect(context, activeTab) {
         if (activeTab != WorkingMemoryTab.AUDIO_DRILL) {
@@ -158,20 +202,6 @@ fun WorkingMemoryScreen(
         }
     )
 
-    fun speakQuestion(q: MathQuestion) {
-        if (!ttsReady) return
-        val spoken = q.expression
-            .replace("×", " times ")
-            .replace("÷", " divided by ")
-            .replace("−", " minus ")
-            .replace("-", " minus ")
-            .replace("+", " plus ")
-            .replace("²", " squared")
-            .replace("³", " cubed")
-            .replace("√", "square root of ")
-        ttsEngine?.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "numspark_q_${q.id}")
-    }
-
     fun startFlashRun() {
         val list = List(countNumbers) {
             if (twoDigitMode) Random.nextInt(11, 59) else Random.nextInt(2, 10)
@@ -182,20 +212,6 @@ fun WorkingMemoryScreen(
         flashInput = ""
         flashState = FlashState.FLASHING
         SoundEffectEngine.playSprintStart()
-    }
-
-    fun nextAudioQuestion() {
-        val q = audioGenerator.nextQuestion(
-            difficulty = audioDifficulty,
-            operationFilter = OperationType.MIXED,
-            tier = 1,
-            allowReview = false
-        )
-        audioQuestion = q
-        audioInput = ""
-        audioFeedback = null
-        peekEquation = false
-        speakQuestion(q)
     }
 
     // Flash Anzan sequencer coroutine
@@ -216,7 +232,7 @@ fun WorkingMemoryScreen(
     // Audio drill auto-advance
     LaunchedEffect(audioFeedback) {
         val fb = audioFeedback ?: return@LaunchedEffect
-        delay(if (fb) 550L else 1300L)
+        delay(if (fb) 650L else 1300L)
         if (audioActive) {
             nextAudioQuestion()
         }
@@ -228,8 +244,7 @@ fun WorkingMemoryScreen(
                 flashState = FlashState.CONFIG
             }
             activeTab == WorkingMemoryTab.AUDIO_DRILL && audioActive -> {
-                ttsEngine?.stop()
-                audioActive = false
+                finishAudioSession()
             }
             else -> onBack()
         }

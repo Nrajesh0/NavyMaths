@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -35,6 +37,51 @@ import kotlin.math.sin
 private val sunScratchPathA = Path()
 private val sunScratchPathB = Path()
 private val sunScratchPathC = Path()
+
+private val SUN_DIRS = floatArrayOf(-1f, 1f)
+private val SUN_FRECKLE_OFFSETS = floatArrayOf(-0.044f, -0.028f, -0.014f, 0.014f, 0.028f, 0.044f)
+private val SUN_FLOWER_PALETTE = arrayOf(
+    Color(0xFFC084FC), // Wisteria purple
+    Color(0xFFFFFBEB), // Cream daisy
+    Color(0xFFF9A8D4), // Sakura pink
+    Color(0xFFD8B4FE), // Soft lilac
+    Color(0xFFFDE047)  // Sun-drop gold
+)
+private val SUN_LANTERN_FX_PETAL_COLS = arrayOf(
+    Color(0xFFE9D5FF),
+    Color(0xFFF9A8D4),
+    Color(0xFFFFFBEB)
+)
+private val SUN_SUNDROP_FX_PETAL_COLS = arrayOf(
+    Color(0xFFFDE047),
+    Color(0xFFC084FC),
+    Color(0xFFF9A8D4),
+    Color(0xFFFFFBEB)
+)
+private val sunBraidPtsX = FloatArray(13)
+private val sunBraidPtsY = FloatArray(13)
+private val SUN_HAIR_COLORS = listOf(Color(0xFFFFF9C4), Color(0xFFFACC15), Color(0xFFF59E0B))
+private val SUN_SKIN_HAND_COLORS = listOf(Color(0xFFFFFBEB), Color(0xFFFFF1E6), Color(0xFFF0C2AA))
+private val SUN_SKIN_FACE_COLORS = listOf(Color(0xFFFFF1E6), Color(0xFFFFF1E6), Color(0xFFFCE0CE), Color(0xFFF0C2AA))
+private val SUN_IRIS_COLORS = listOf(Color(0xFF15803D), Color(0xFF22C55E), Color(0xFF86EFAC))
+private val SUN_LANTERN_HALO_UNIT_BRUSH = Brush.radialGradient(
+    colors = listOf(
+        Color(0xFFFFF7AD).copy(alpha = 0.58f),
+        Color(0xFFF59E0B).copy(alpha = 0.28f),
+        Color.Transparent
+    ),
+    center = Offset.Zero,
+    radius = 1f
+)
+private val SUN_BRAID_GLOW_UNIT_BRUSH = Brush.radialGradient(
+    colors = listOf(
+        Color(0xFFFFF9C4),
+        Color(0xFFFBBF24).copy(alpha = 0.56f),
+        Color.Transparent
+    ),
+    center = Offset.Zero,
+    radius = 1f
+)
 
 internal fun DrawScope.drawSunLanternMascot(
     coat: MascotCoatColors,
@@ -184,20 +231,14 @@ internal fun DrawScope.drawSunLanternMascot(
         val waistY = shoulderY + h * 0.125f * squashY
         val hemY = h * 0.875f + dy * 0.65f
 
-        val flowerPalette = listOf(
-            Color(0xFFC084FC), // Wisteria purple
-            Color(0xFFFFFBEB), // Cream daisy
-            Color(0xFFF9A8D4), // Sakura pink
-            Color(0xFFD8B4FE), // Soft lilac
-            Color(0xFFFDE047)  // Sun-drop gold
-        )
+        val flowerPalette = SUN_FLOWER_PALETTE
 
         // =========================================================================
         // 1. LUSH SUNLIT GOLDEN MANE & FLOWING BACK-HAIR WAVES FRAMING HER GOWN
         // =========================================================================
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(hairHighlight, hairBase, hairGolden),
+                colors = SUN_HAIR_COLORS,
                 center = Offset(cx - headR * 0.14f, headCenterY - headR * 0.22f),
                 radius = headR * 1.38f
             ),
@@ -244,7 +285,7 @@ internal fun DrawScope.drawSunLanternMascot(
         drawPath(
             path = backHairPath,
             brush = Brush.verticalGradient(
-                colors = listOf(hairHighlight, hairBase, hairGolden),
+                colors = SUN_HAIR_COLORS,
                 startY = headCenterY,
                 endY = maneBottomY + h * 0.03f
             )
@@ -266,7 +307,7 @@ internal fun DrawScope.drawSunLanternMascot(
             style = Stroke(width = contourW * 0.85f, join = StrokeJoin.Round)
         )
         // Silky sunlit golden strand highlights sweeping down both outer cascades
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             val strandWave = if (dir < 0f) hairWaveB else -hairWaveA
             val strandPath = sunScratchPathB.apply {
                 rewind()
@@ -288,7 +329,7 @@ internal fun DrawScope.drawSunLanternMascot(
         // 2. DAINTY PURPLE PRINCESS SLIPPERS PEEKING UNDERNEATH HER GOWN HEM
         // =========================================================================
         val shoeY = hemY + h * 0.020f
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             val sx = cx + dir * w * 0.036f
             drawOval(
                 brush = Brush.verticalGradient(
@@ -413,7 +454,7 @@ internal fun DrawScope.drawSunLanternMascot(
         )
 
         // Soft vertical satin pleat shading lines on outer and inner skirt
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             drawLine(
                 color = gownDeep.copy(alpha = 0.35f),
                 start = Offset(cx + dir * waistHalfW * 0.62f, waistY + h * 0.015f),
@@ -518,7 +559,7 @@ internal fun DrawScope.drawSunLanternMascot(
         val corsetTopY = necklineY + h * 0.006f
         val corsetBotY = waistY + h * 0.012f
         val corsetW = w * 0.036f * squashX
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             drawLine(
                 color = sunGold,
                 start = Offset(cx + dir * corsetW, corsetTopY),
@@ -552,7 +593,7 @@ internal fun DrawScope.drawSunLanternMascot(
         // =========================================================================
         // 5. SIGNATURE VERTICAL-STRIPED PUFF SLEEVES & TRANSLUCENT LILAC FOREARM SLEEVES
         // =========================================================================
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             val puffCx = cx + dir * (shoulderHalfW + w * 0.018f)
             val puffCy = shoulderY + h * 0.034f
             val puffW = w * 0.072f
@@ -704,7 +745,9 @@ internal fun DrawScope.drawSunLanternMascot(
         val leftWrist = Offset(lanternCenter.x - lanternSize * 0.44f, lanternCenter.y + lanternSize * 0.46f + handRaiseY)
         val rightWrist = Offset(lanternCenter.x + lanternSize * 0.44f, lanternCenter.y + lanternSize * 0.46f + handRaiseY)
 
-        for ((elbow, wrist) in listOf(leftElbow to leftWrist, rightElbow to rightWrist)) {
+        for (armIdx in 0..1) {
+            val elbow = if (armIdx == 0) leftElbow else rightElbow
+            val wrist = if (armIdx == 0) leftWrist else rightWrist
             val midForearm = Offset((elbow.x + wrist.x) * 0.52f, (elbow.y + wrist.y) * 0.52f)
             drawLine(
                 color = lilacInset,
@@ -775,12 +818,12 @@ internal fun DrawScope.drawSunLanternMascot(
         )
 
         // Both delicate hands & fingers cupping the bottom rim of the glowing lantern (drawn in front of the lantern base!)
-        for (dir in listOf(-1f, 1f)) {
+        for (dir in SUN_DIRS) {
             val handCx = lanternCenter.x + dir * lanternSize * 0.36f
             val handCy = lanternCenter.y + lanternSize * 0.52f + handRaiseY
             drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(sunCream, skinLight, skinShade),
+                    colors = SUN_SKIN_HAND_COLORS,
                     center = Offset(handCx - dir * w * 0.006f, handCy - h * 0.005f),
                     radius = w * 0.035f
                 ),
@@ -837,17 +880,20 @@ internal fun DrawScope.drawSunLanternMascot(
         }
 
         val braidSegments = 13
-        val braidPts = List(braidSegments) { seg ->
-            evalBraidPoint(seg / (braidSegments - 1f), seg)
+        for (seg in 0 until braidSegments) {
+            val p = evalBraidPoint(seg / (braidSegments - 1f), seg)
+            sunBraidPtsX[seg] = p.x
+            sunBraidPtsY[seg] = p.y
         }
 
         for (seg in 0 until braidSegments) {
             val t = seg / (braidSegments - 1f)
-            val pt = braidPts[seg]
-            val prevPt = braidPts[(seg - 1).coerceAtLeast(0)]
-            val nextPt = braidPts[(seg + 1).coerceAtMost(braidSegments - 1)]
-            val tangent = Offset(nextPt.x - prevPt.x, nextPt.y - prevPt.y)
-            val plaitRotDeg = (atan2(tangent.y, tangent.x) * (180f / PI.toFloat())) - 90f
+            val pt = Offset(sunBraidPtsX[seg], sunBraidPtsY[seg])
+            val prevIdx = (seg - 1).coerceAtLeast(0)
+            val nextIdx = (seg + 1).coerceAtMost(braidSegments - 1)
+            val tangentX = sunBraidPtsX[nextIdx] - sunBraidPtsX[prevIdx]
+            val tangentY = sunBraidPtsY[nextIdx] - sunBraidPtsY[prevIdx]
+            val plaitRotDeg = (atan2(tangentY, tangentX) * (180f / PI.toFloat())) - 90f
 
             val segW = w * (0.068f - t * 0.014f)
             val segH = h * (0.052f - t * 0.010f)
@@ -859,32 +905,26 @@ internal fun DrawScope.drawSunLanternMascot(
             } else {
                 0.08f + glowWave * 0.14f
             }
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFFFF9C4).copy(alpha = baseSundrop.coerceAtMost(0.66f)),
-                        sunGold.copy(alpha = (baseSundrop * 0.56f).coerceAtMost(0.38f)),
-                        Color.Transparent
-                    ),
-                    center = pt,
-                    radius = segW * 1.48f
-                ),
-                radius = segW * 1.48f,
-                center = pt
-            )
+            val glowRadius = segW * 1.48f
+            translate(left = pt.x, top = pt.y) {
+                scale(scaleX = glowRadius, scaleY = glowRadius, pivot = Offset.Zero) {
+                    drawCircle(
+                        brush = SUN_BRAID_GLOW_UNIT_BRUSH,
+                        radius = 1f,
+                        center = Offset.Zero,
+                        alpha = baseSundrop.coerceAtMost(0.66f)
+                    )
+                }
+            }
 
             // Plump 3D heart-woven sunlit golden plait lobes rotated smoothly along the curve!
             rotate(degrees = plaitRotDeg, pivot = pt) {
-                for (side in listOf(-1f, 1f)) {
+                for (side in SUN_DIRS) {
                     val lobeX = pt.x + side * segW * 0.27f
                     val lobeY = pt.y + (if (side < 0) -segH * 0.07f else segH * 0.07f)
                     rotate(degrees = side * -24f, pivot = Offset(lobeX, lobeY)) {
                         drawOval(
-                            brush = Brush.linearGradient(
-                                colors = listOf(hairHighlight, hairBase, hairGolden),
-                                start = Offset(lobeX - segW * 0.50f, lobeY - segH * 0.48f),
-                                end = Offset(lobeX + segW * 0.50f, lobeY + segH * 0.48f)
-                            ),
+                            color = hairBase,
                             topLeft = Offset(lobeX - segW * 0.52f, lobeY - segH * 0.50f),
                             size = Size(segW * 1.04f, segH)
                         )
@@ -917,7 +957,7 @@ internal fun DrawScope.drawSunLanternMascot(
         }
 
         // Lush curling golden teardrop brush tip sweeping up from the lavender bow at the hem!
-        val lastBraidPt = braidPts.last()
+        val lastBraidPt = Offset(sunBraidPtsX[braidSegments - 1], sunBraidPtsY[braidSegments - 1])
         val tipSway = sin(fxPhase * 1.6f - 3.5f) * w * 0.016f
         val braidTailPath = sunScratchPathC.apply {
             rewind()
@@ -937,7 +977,7 @@ internal fun DrawScope.drawSunLanternMascot(
         drawPath(
             path = braidTailPath,
             brush = Brush.horizontalGradient(
-                colors = listOf(hairHighlight, hairBase, hairGolden),
+                colors = SUN_HAIR_COLORS,
                 startX = lastBraidPt.x,
                 endX = lastBraidPt.x + w * 0.10f
             )
@@ -947,7 +987,7 @@ internal fun DrawScope.drawSunLanternMascot(
         // Sculpted Lavender Satin Ribbon Bow tying the end of her floor-length golden braid!
         val bowCenter = Offset(lastBraidPt.x + w * 0.010f, lastBraidPt.y)
         rotate(degrees = -52f, pivot = bowCenter) {
-            for (side in listOf(-1f, 1f)) {
+            for (side in SUN_DIRS) {
                 val loopPath = sunScratchPathB.apply {
                     rewind()
                     moveTo(bowCenter.x, bowCenter.y)
@@ -978,7 +1018,7 @@ internal fun DrawScope.drawSunLanternMascot(
         val headTiltDeg = -sin(fxPhase * 0.9f + 0.5f) * 3.0f + extraPose * 3.5f
         rotate(degrees = headTiltDeg, pivot = Offset(cx, neckBaseY - h * 0.02f)) {
             // Delicate ears peeking gently behind her golden hair
-            for (dir in listOf(-1f, 1f)) {
+            for (dir in SUN_DIRS) {
                 val earX = cx + dir * headR * 0.85f
                 val earY = headCenterY + headR * 0.12f
                 drawOval(
@@ -1005,7 +1045,7 @@ internal fun DrawScope.drawSunLanternMascot(
             drawPath(
                 path = facePath,
                 brush = Brush.radialGradient(
-                    colors = listOf(skinLight, skinLight, skinMid, skinShade),
+                    colors = SUN_SKIN_FACE_COLORS,
                     center = Offset(cx, headCenterY - headR * 0.06f),
                     radius = headR * 1.12f
                 )
@@ -1047,7 +1087,7 @@ internal fun DrawScope.drawSunLanternMascot(
             )
             val freckleCol = Color(0xFFE08E79).copy(alpha = 0.28f)
             val freckleR = (w * 0.0036f).coerceAtLeast(0.45f)
-            for (fxOff in listOf(-0.044f, -0.028f, -0.014f, 0.014f, 0.028f, 0.044f)) {
+            for (fxOff in SUN_FRECKLE_OFFSETS) {
                 val fyOff = if (abs(fxOff) < 0.02f) 0.20f else 0.27f
                 drawCircle(freckleCol, freckleR, Offset(cx + w * fxOff, eyeY + headR * fyOff))
             }
@@ -1131,7 +1171,7 @@ internal fun DrawScope.drawSunLanternMascot(
                         val irisCenter = Offset(center.x + gazeX, center.y + gazeY)
                         drawCircle(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color(0xFF15803D), Color(0xFF22C55E), Color(0xFF86EFAC)),
+                                colors = SUN_IRIS_COLORS,
                                 startY = irisCenter.y - eyeR * 0.88f,
                                 endY = irisCenter.y + eyeR * 0.88f
                             ),
@@ -1234,7 +1274,7 @@ internal fun DrawScope.drawSunLanternMascot(
             // 9. LUSH, PLUMP ROUNDED GOLDEN PRINCESS BANGS & WILDFLOWER HAIR CLUSTER!
             // =========================================================================
             // Soft flowing golden side-framing locks curling gently alongside her cheeks
-            for (dir in listOf(-1f, 1f)) {
+            for (dir in SUN_DIRS) {
                 val curlPath = sunScratchPathC.apply {
                     rewind()
                     moveTo(cx + dir * headR * 0.92f, headCenterY - headR * 0.08f)
@@ -1251,11 +1291,7 @@ internal fun DrawScope.drawSunLanternMascot(
                 }
                 drawPath(
                     path = curlPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(hairBase, hairGolden),
-                        startY = headCenterY - headR * 0.10f,
-                        endY = headCenterY + headR * 0.75f
-                    )
+                    color = hairBase
                 )
                 drawPath(
                     path = curlPath,
@@ -1294,7 +1330,7 @@ internal fun DrawScope.drawSunLanternMascot(
             drawPath(
                 path = bangsPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(hairHighlight, hairBase, hairGolden),
+                    colors = SUN_HAIR_COLORS,
                     startY = headTop - headR * 0.25f,
                     endY = headCenterY + headR * 0.16f
                 )
@@ -1398,19 +1434,17 @@ internal fun DrawScope.drawFloatingSkyLantern(
     val lw = sizeUnit * 0.96f
     val lh = sizeUnit * 1.22f
 
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0xFFFFF7AD).copy(alpha = 0.58f * alpha * flicker),
-                Color(0xFFF59E0B).copy(alpha = 0.28f * alpha * flicker),
-                Color.Transparent
-            ),
-            center = center,
-            radius = sizeUnit * (if (softBokeh) 1.65f else 1.50f)
-        ),
-        radius = sizeUnit * (if (softBokeh) 1.65f else 1.50f),
-        center = center
-    )
+    val haloRadius = sizeUnit * (if (softBokeh) 1.65f else 1.50f)
+    translate(left = center.x, top = center.y) {
+        scale(scaleX = haloRadius, scaleY = haloRadius, pivot = Offset.Zero) {
+            drawCircle(
+                brush = SUN_LANTERN_HALO_UNIT_BRUSH,
+                radius = 1f,
+                center = Offset.Zero,
+                alpha = (alpha * flicker).coerceIn(0f, 1f)
+            )
+        }
+    }
 
     val bodyPath = sunScratchPathA.apply {
         rewind()
@@ -1431,16 +1465,7 @@ internal fun DrawScope.drawFloatingSkyLantern(
     }
     drawPath(
         path = bodyPath,
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0xFFFFFEF5).copy(alpha = 0.98f * alpha),
-                Color(0xFFFDE047).copy(alpha = 0.92f * alpha),
-                Color(0xFFF59E0B).copy(alpha = 0.86f * alpha),
-                Color(0xFFEA580C).copy(alpha = 0.78f * alpha)
-            ),
-            center = Offset(center.x, center.y + lh * 0.14f),
-            radius = lh * 0.82f
-        )
+        color = Color(0xFFFDE047).copy(alpha = 0.92f * alpha)
     )
 
     if (!softBokeh) {
@@ -1657,7 +1682,6 @@ internal fun DrawScope.drawSkyLanternFestivalFxFront(
         softBokeh = false,
         showSunCrest = true
     )
-    val cols = listOf(Color(0xFFE9D5FF), Color(0xFFF9A8D4), Color(0xFFFFFBEB))
     for (i in 0 until 3) {
         val pp = ((phase / (2f * PI.toFloat())) + i * 0.33f) % 1f
         val px = w * (0.20f + i * 0.30f) + cos(phase * 1.5f + i) * w * 0.05f
@@ -1666,7 +1690,7 @@ internal fun DrawScope.drawSkyLanternFestivalFxFront(
         drawMiniWildflower(
             center = Offset(px, py),
             radius = w * 0.026f,
-            petalColor = cols[i % cols.size],
+            petalColor = SUN_LANTERN_FX_PETAL_COLS[i % SUN_LANTERN_FX_PETAL_COLS.size],
             centerColor = Color(0xFFFBBF24),
             alpha = pa * 0.88f
         )
@@ -1696,13 +1720,6 @@ internal fun DrawScope.drawWildflowerGarlandCrown(
     drawPath(vineArc, Color(0xFF15803D), style = Stroke(width = vineStroke, cap = StrokeCap.Round))
     drawPath(vineArc, Color(0xFF4ADE80), style = Stroke(width = vineStroke * 0.48f, cap = StrokeCap.Round))
 
-    val flowerColors = listOf(
-        Color(0xFFC084FC),
-        Color(0xFFF9A8D4),
-        Color(0xFFFFFBEB),
-        Color(0xFFFDE047),
-        Color(0xFFE9D5FF)
-    )
     for (i in 0..4) {
         val t = (i - 2) / 2f
         val fx = cx + t * gw * 0.42f
@@ -1710,7 +1727,7 @@ internal fun DrawScope.drawWildflowerGarlandCrown(
         drawMiniWildflower(
             center = Offset(fx, fy),
             radius = w * (if (i == 2) 0.028f else 0.022f),
-            petalColor = flowerColors[i],
+            petalColor = SUN_FLOWER_PALETTE[i],
             centerColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFFFBEB)
         )
     }
@@ -1816,7 +1833,6 @@ internal fun DrawScope.drawSundropBloomFxFront(
     h: Float,
     phase: Float
 ) {
-    val petalCols = listOf(Color(0xFFFDE047), Color(0xFFC084FC), Color(0xFFF9A8D4), Color(0xFFFFFBEB))
     for (i in 0 until 6) {
         val norm = ((phase / (2f * PI.toFloat())) + i * 0.17f) % 1f
         val px = w * (0.12f + i * 0.15f) + sin(phase * 1.4f + i * 1.3f) * w * 0.045f
@@ -1826,7 +1842,7 @@ internal fun DrawScope.drawSundropBloomFxFront(
             drawMiniWildflower(
                 center = Offset(px, py),
                 radius = w * 0.025f,
-                petalColor = petalCols[i % petalCols.size],
+                petalColor = SUN_SUNDROP_FX_PETAL_COLS[i % SUN_SUNDROP_FX_PETAL_COLS.size],
                 centerColor = Color(0xFFF59E0B),
                 alpha = alpha * 0.90f
             )

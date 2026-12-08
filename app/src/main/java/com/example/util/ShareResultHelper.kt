@@ -28,13 +28,13 @@ object ShareResultHelper {
         val extra = if (!extraLine.isNullOrBlank()) "\n$extraLine" else ""
 
         val text = buildString {
-            append("⚡ Potato · $modeLabel$medalPart\n")
+            append("⚡ Potato Math · $modeLabel$medalPart\n")
             append("🏆 Score: $score  |  🎯 $accuracyPercent% acc\n")
             append("🧠 $solvedCount solved$qpmPart$comboPart$extra\n")
-            append("Train your mental speed with Potato!")
+            append("Train your mental speed with Potato Math!")
         }
 
-        launchShareIntent(context, text, "Share Potato Result")
+        launchShareIntent(context, text, "Share Potato Math Result")
     }
 
     fun shareSplitDuelResult(
@@ -47,10 +47,10 @@ object ShareResultHelper {
         difficultyLabel: String
     ) {
         val text = buildString {
-            append("⚔️ Potato 1v1 Split Duel ($difficultyLabel)\n")
+            append("⚔️ Potato Math 1v1 Split Duel ($difficultyLabel)\n")
             append("🏆 $winnerLabel\n")
             append("🔵 $p1Name: $p1Score  vs  🔴 $p2Name: $p2Score\n")
-            append("Who's faster in your group? Challenge them on Potato!")
+            append("Who's faster in your group? Challenge them on Potato Math!")
         }
         launchShareIntent(context, text, "Share 1v1 Duel Result")
     }

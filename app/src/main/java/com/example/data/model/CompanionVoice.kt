@@ -515,12 +515,14 @@ object CompanionVoice {
                     "Glass slippers + $itemName? Unbeatable fairytale style!"
                 )[Math.floorMod(nonce, 4)]
             }
-            "mascot_aurelia", "mascot_solenne", "mascot_lyra", "mascot_seraphina" -> when (itemName) {
+            "mascot_aurelia" -> when (itemName) {
                 "Solstice Tiara" -> "Ooh, the Solstice Tiara! Look how the amethyst catches the golden glow!"
                 "Wildflower Garland" -> "Wisteria, sakura, and a golden butterfly — fresh out of Corona's meadow!"
                 "Crownling Pal" -> "Hehe! My little emerald chameleon insists on wearing his own tiny crown!"
-                "Lantern Night UI", "Lantern Festival", "Lantern Flotilla" -> "Whoa!! Look around — the entire app just turned into a twilight sky lantern festival!"
-                "Sundrop Bloom UI", "Sundrop Blossoms" -> "Flower, gleam and glow!! Every screen across the app is blooming in Sundrop gold!"
+                "Lantern Flotilla" -> "Ooh, floating golden sky lanterns drifting right around us!"
+                "Sundrop Blossoms" -> "Flower, gleam and glow! Golden Sundrop petals swirling in the breeze~"
+                "Lantern Night UI", "Lantern Festival" -> "Whoa!! Look around — the entire app just turned into a twilight sky lantern festival!"
+                "Sundrop Bloom UI" -> "Flower, gleam and glow!! Every screen across the app is blooming in Sundrop gold!"
                 "Corona Sun-Gown" -> "Royal magenta and champagne silk — ready for the Corona lantern parade!"
                 "Lantern Velvet" -> "Deep twilight indigo velvet! Every lantern glows twice as bright against it~"
                 "Sundrop Luminary" -> "Sundrop Luminary equipped — keeper of Corona's golden sky lanterns!"

@@ -107,6 +107,7 @@ import com.example.ui.screens.QuestMapScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplitDuelGameScreen
 import com.example.ui.screens.StatsScreen
+import com.example.ui.screens.Target24GameScreen
 import com.example.ui.screens.TargetMatrixScreen
 import com.example.ui.screens.TrueFalseBlitzScreen
 import com.example.ui.screens.VaultProfileScreen
@@ -138,6 +139,7 @@ private const val ROUTE_GAME_DROP = "arcade/drop/{difficulty}"
 private const val ROUTE_GAME_TF = "arcade/tf/{difficulty}"
 private const val ROUTE_GAME_MATRIX = "arcade/matrix/{difficulty}"
 private const val ROUTE_GAME_OPERATOR = "arcade/operator/{difficulty}"
+private const val ROUTE_GAME_TARGET_24 = "arcade/target24/{difficulty}"
 private const val ROUTE_PLAY_PATTERN = "play/{mode}/{difficulty}/{duration}/{operation}/{paramId}"
 
 private data class BottomTab(
@@ -614,6 +616,7 @@ fun NumSparkApp(
                                 onLaunchTrueFalse = { diff -> navController.navigate("arcade/tf/${diff.name}") },
                                 onLaunchTargetMatrix = { diff -> navController.navigate("arcade/matrix/${diff.name}") },
                                 onLaunchOperatorRush = { diff -> navController.navigate("arcade/operator/${diff.name}") },
+                                onLaunchTarget24 = { diff -> navController.navigate("arcade/target24/${diff.name}") },
                                 onLaunchSplitDuel = { navController.navigate(ROUTE_SPLIT_DUEL) },
                                 onOpenExamElimination = { navController.navigate(ROUTE_EXAM_ELIMINATION) },
                                 onOpenWorkingMemory = { navController.navigate(ROUTE_WORKING_MEMORY) },
@@ -737,6 +740,21 @@ fun NumSparkApp(
                                 onToggleHaptics = { appViewModel.toggleHaptics(!profile.hapticsEnabled) },
                                 onRecordSession = appViewModel::recordArcadeSession,
                                 onExit = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = ROUTE_GAME_TARGET_24,
+                            arguments = listOf(navArgument("difficulty") { type = NavType.StringType })
+                        ) { entry ->
+                            val diff = Difficulty.entries.firstOrNull {
+                                it.name == entry.arguments?.getString("difficulty")
+                            } ?: Difficulty.MEDIUM
+                            Target24GameScreen(
+                                initialDifficulty = diff,
+                                profile = profile,
+                                onGrantBonus = appViewModel::grantTrainingBonus,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
