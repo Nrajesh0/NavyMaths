@@ -22,6 +22,8 @@ enum class AppThemeAtmosphere(val label: String) {
     NONE("Standard"),
     FREYA_BOREALIS_NIGHT("Borealis Night UI"),
     FREYA_GLACIER_PALACE("Liquid Ice Glass"),
+    CINDERELLA_MIDNIGHT_BALL("Midnight Ball UI"),
+    CINDERELLA_GLASS_SLIPPER("Crystal Slipper UI"),
     AURELIA_LANTERN_NIGHT("Lantern Night UI"),
     AURELIA_SUNDROP_BLOOM("Sundrop Bloom UI");
 
@@ -29,8 +31,10 @@ enum class AppThemeAtmosphere(val label: String) {
         fun fromThemeId(themeId: String): AppThemeAtmosphere = when (themeId) {
             GameCatalog.FROST_THEME_BOREALIS_ID -> FREYA_BOREALIS_NIGHT
             GameCatalog.FROST_THEME_GLACIER_ID -> FREYA_GLACIER_PALACE
-            "fx_sky_lanterns" -> if (GameCatalog.SHOW_AURELIA_EVENT) AURELIA_LANTERN_NIGHT else NONE
-            "fx_sundrop_bloom" -> if (GameCatalog.SHOW_AURELIA_EVENT) AURELIA_SUNDROP_BLOOM else NONE
+            GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID -> if (GameCatalog.isCinderellaEventActive) CINDERELLA_MIDNIGHT_BALL else NONE
+            GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID -> if (GameCatalog.isCinderellaEventActive) CINDERELLA_GLASS_SLIPPER else NONE
+            "fx_sky_lanterns" -> if (GameCatalog.isAureliaEventActive) AURELIA_LANTERN_NIGHT else NONE
+            "fx_sundrop_bloom" -> if (GameCatalog.isAureliaEventActive) AURELIA_SUNDROP_BLOOM else NONE
             else -> NONE
         }
 
@@ -446,6 +450,8 @@ fun NumSparkTheme(
     val isDark = when (atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> true
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> false
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> true
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> false
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> true
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> false
         AppThemeAtmosphere.NONE -> surfacePreset.isDark
@@ -469,7 +475,8 @@ fun NumSparkTheme(
     val resolvedHeroAccent: Color
     val resolvedOnHeroAccent: Color
     val resolvedCardBorder: Color?
-    val isSpatialGlass = atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE
+    val isSpatialGlass = atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE ||
+        atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
     val resolvedGlassCardSurface: Color
     val resolvedGlassSubtleSurface: Color
     val resolvedGlassRimTop: Color
@@ -519,11 +526,11 @@ fun NumSparkTheme(
             resolvedBorder = Color(0xFF93C5FD).copy(alpha = 0.45f)
             resolvedOnBg = Color(0xFF0A1D36)
             resolvedOnSurface = Color(0xFF0A1D36)
-            resolvedOnSurfaceVariant = Color(0xFF3E5F82)
+            resolvedOnSurfaceVariant = Color(0xFF2D4D70)
             resolvedKeyShadow = Color(0xFFB5D6F0)
             resolvedHeroSurface = Color(0xFF081D38)
             resolvedHeroSurfaceElevated = Color(0xFF113158)
-            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.90f)
+            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.92f)
             primaryMain = Color(0xFF0284C7)
             onPrimaryMain = Color.White
             primaryText = Color(0xFF075985)
@@ -531,16 +538,76 @@ fun NumSparkTheme(
             resolvedHeroAccent = Color(0xFF67E8F9)
             resolvedOnHeroAccent = Color(0xFF041D2D)
             resolvedCardBorder = Color(0xFF7DD3FC).copy(alpha = 0.40f)
-            resolvedGlassCardSurface = Color.White.copy(alpha = 0.86f)
-            resolvedGlassSubtleSurface = Color(0xFFE8F3FD).copy(alpha = 0.78f)
+            resolvedGlassCardSurface = Color.White.copy(alpha = 0.88f)
+            resolvedGlassSubtleSurface = Color(0xFFE8F3FD).copy(alpha = 0.80f)
             resolvedGlassRimTop = Color.White
-            resolvedGlassRimBottom = Color(0xFF7DD3FC).copy(alpha = 0.46f)
+            resolvedGlassRimBottom = Color(0xFF7DD3FC).copy(alpha = 0.48f)
             resolvedGlassSheenTop = Color.White.copy(alpha = 0.34f)
-            resolvedHeroRimTop = Color(0xFFBAE6FD).copy(alpha = 0.52f)
+            resolvedHeroRimTop = Color(0xFFBAE6FD).copy(alpha = 0.54f)
             resolvedHeroRimBottom = Color(0xFF38BDF8).copy(alpha = 0.24f)
             resolvedDockActiveBg = Color(0xFF0284C7)
             resolvedDockActiveInk = Color.White
-            resolvedDockInactiveInk = Color(0xFF476484)
+            resolvedDockInactiveInk = Color(0xFF3B5A7D)
+        }
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> {
+            resolvedBg = Color(0xFF040A1A)
+            resolvedSurface = Color(0xFF0B1836)
+            resolvedSubtleSurface = Color(0xFF152754)
+            resolvedBorder = Color(0xFF2D4B8E)
+            resolvedOnBg = Color(0xFFF9FBFF)
+            resolvedOnSurface = Color(0xFFF6F9FF)
+            resolvedOnSurfaceVariant = Color(0xFFC2D6FA)
+            resolvedKeyShadow = Color(0xFF020612)
+            resolvedHeroSurface = Color(0xFF12275A)
+            resolvedHeroSurfaceElevated = Color(0xFF1D3A7D)
+            resolvedDockSurface = Color(0xFF0A1736)
+            primaryMain = Color(0xFF60A5FA)
+            onPrimaryMain = Color(0xFF04142E)
+            primaryText = Color(0xFFBAE6FD)
+            primaryLip = Color(0xFF2563EB)
+            resolvedHeroAccent = Color(0xFFFDE68A)
+            resolvedOnHeroAccent = Color(0xFF1F1402)
+            resolvedCardBorder = Color(0xFFFDE68A).copy(alpha = 0.30f)
+            resolvedGlassCardSurface = Color.Unspecified
+            resolvedGlassSubtleSurface = Color.Unspecified
+            resolvedGlassRimTop = Color.Unspecified
+            resolvedGlassRimBottom = Color.Unspecified
+            resolvedGlassSheenTop = Color.Unspecified
+            resolvedHeroRimTop = Color.Unspecified
+            resolvedHeroRimBottom = Color.Unspecified
+            resolvedDockActiveBg = Color.Unspecified
+            resolvedDockActiveInk = Color.Unspecified
+            resolvedDockInactiveInk = Color.Unspecified
+        }
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> {
+            resolvedBg = Color(0xFFEAF1FD)
+            resolvedSurface = Color(0xFFF8FBFF)
+            resolvedSubtleSurface = Color(0xFFDFEBFC)
+            resolvedBorder = Color(0xFF93C5FD).copy(alpha = 0.48f)
+            resolvedOnBg = Color(0xFF0B1938)
+            resolvedOnSurface = Color(0xFF0B1938)
+            resolvedOnSurfaceVariant = Color(0xFF334E80)
+            resolvedKeyShadow = Color(0xFFB7CDF0)
+            resolvedHeroSurface = Color(0xFF0B1E47)
+            resolvedHeroSurfaceElevated = Color(0xFF163573)
+            resolvedDockSurface = Color(0xFFF8FBFF).copy(alpha = 0.93f)
+            primaryMain = Color(0xFF2563EB)
+            onPrimaryMain = Color.White
+            primaryText = Color(0xFF1E40AF)
+            primaryLip = Color(0xFF1D4ED8)
+            resolvedHeroAccent = Color(0xFFFDE68A)
+            resolvedOnHeroAccent = Color(0xFF1F1402)
+            resolvedCardBorder = Color(0xFF93C5FD).copy(alpha = 0.48f)
+            resolvedGlassCardSurface = Color.White.copy(alpha = 0.89f)
+            resolvedGlassSubtleSurface = Color(0xFFE5EFFD).copy(alpha = 0.82f)
+            resolvedGlassRimTop = Color.White
+            resolvedGlassRimBottom = Color(0xFF93C5FD).copy(alpha = 0.56f)
+            resolvedGlassSheenTop = Color.White.copy(alpha = 0.40f)
+            resolvedHeroRimTop = Color(0xFFFDE68A).copy(alpha = 0.58f)
+            resolvedHeroRimBottom = Color(0xFF60A5FA).copy(alpha = 0.34f)
+            resolvedDockActiveBg = Color(0xFF2563EB)
+            resolvedDockActiveInk = Color.White
+            resolvedDockInactiveInk = Color(0xFF395585)
         }
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> {
             resolvedBg = Color(0xFF120822)
@@ -650,6 +717,8 @@ fun NumSparkTheme(
     val indigoMain = when (atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF5EEAD4)
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0EA5E9)
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> Color(0xFF60A5FA)
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF3B82F6)
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFC084FC)
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFF9333EA)
         AppThemeAtmosphere.NONE -> if (isDark) Color(0xFF8BA0FF) else BrandIndigo
@@ -739,6 +808,7 @@ fun NumSparkTheme(
             indigo = indigoMain,
             indigoDeep = when (atmosphere) {
                 AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF99F6E4)
+                AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> Color(0xFFBAE6FD)
                 AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFE9D5FF)
                 else -> Color(0xFFC7D2FE)
             },
@@ -748,6 +818,7 @@ fun NumSparkTheme(
             heroInk = HeroObsidianInk,
             heroMutedInk = when (atmosphere) {
                 AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFFAAD8F5)
+                AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> Color(0xFFC5D7FA)
                 AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFCDB4EB)
                 else -> HeroObsidianMuted
             },
@@ -798,13 +869,18 @@ fun NumSparkTheme(
             coralLip = BrandCoralLip,
             onCoral = Color.White,
             indigo = indigoMain,
-            indigoDeep = if (atmosphere == AppThemeAtmosphere.FREYA_GLACIER_PALACE) Color(0xFF0369A1) else BrandIndigoDeep,
+            indigoDeep = when (atmosphere) {
+                AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF0369A1)
+                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF1E40AF)
+                else -> BrandIndigoDeep
+            },
             indigoSoft = indigoSoftHarmonized,
             heroSurface = resolvedHeroSurface,
             heroSurfaceElevated = resolvedHeroSurfaceElevated,
             heroInk = HeroObsidianInk,
             heroMutedInk = when (atmosphere) {
                 AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFFBAE6FD)
+                AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFFCBDDFB)
                 AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFFD5BCEA)
                 else -> HeroObsidianMuted
             },

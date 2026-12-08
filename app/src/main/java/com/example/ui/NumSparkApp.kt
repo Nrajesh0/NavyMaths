@@ -209,6 +209,8 @@ fun NumSparkApp(
     val effectiveIsDark = when (activeAtmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> true
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> false
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> true
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> false
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> true
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> false
         AppThemeAtmosphere.NONE -> activeSurfacePreset.isDark
@@ -301,6 +303,35 @@ fun NumSparkApp(
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     if (useRail) {
+                        val railActiveBg = if (palette.dockActiveBg != Color.Unspecified) palette.dockActiveBg else palette.heroAccent
+                        val railActiveInk = if (palette.dockActiveInk != Color.Unspecified) palette.dockActiveInk else palette.onHeroAccent
+                        val railInactiveInk = if (palette.dockInactiveInk != Color.Unspecified) palette.dockInactiveInk else palette.heroMutedInk
+                        val railSelectedText = if (palette.isSpatialGlass) railActiveBg else palette.heroInk
+                        val railBorder = when {
+                            palette.isSpatialGlass -> androidx.compose.foundation.BorderStroke(
+                                1.05.dp,
+                                Brush.linearGradient(
+                                    listOf(
+                                        if (palette.glassRimTop != Color.Unspecified) palette.glassRimTop else Color.White,
+                                        if (palette.glassRimBottom != Color.Unspecified) palette.glassRimBottom else Color(0xFF7DD3FC).copy(alpha = 0.50f)
+                                    )
+                                )
+                            )
+                            palette.atmosphere == com.example.ui.theme.AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ->
+                                androidx.compose.foundation.BorderStroke(
+                                    1.05.dp,
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFFFDE68A).copy(alpha = 0.45f),
+                                            Color(0xFF60A5FA).copy(alpha = 0.28f)
+                                        )
+                                    )
+                                )
+                            else -> androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                Color.White.copy(alpha = 0.12f)
+                            )
+                        }
                         androidx.compose.foundation.layout.Box(
                             modifier = Modifier
                                 .padding(start = 12.dp, top = 16.dp, bottom = 16.dp)
@@ -309,14 +340,11 @@ fun NumSparkApp(
                             androidx.compose.material3.Surface(
                                 shape = androidx.compose.foundation.shape.RoundedCornerShape(30.dp),
                                 color = palette.dockSurface,
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f)
-                                ),
-                                shadowElevation = 10.dp
+                                border = railBorder,
+                                shadowElevation = if (palette.isSpatialGlass) 6.dp else 10.dp
                             ) {
                                 NavigationRail(
-                                    containerColor = androidx.compose.ui.graphics.Color.Transparent
+                                    containerColor = Color.Transparent
                                 ) {
                                     primaryTabs.forEach { tab ->
                                         val selected = currentRoute == tab.route
@@ -339,11 +367,11 @@ fun NumSparkApp(
                                                 )
                                             },
                                             colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
-                                                selectedIconColor = palette.onHeroAccent,
-                                                selectedTextColor = palette.heroInk,
-                                                indicatorColor = palette.heroAccent,
-                                                unselectedIconColor = palette.heroMutedInk,
-                                                unselectedTextColor = palette.heroMutedInk
+                                                selectedIconColor = railActiveInk,
+                                                selectedTextColor = railSelectedText,
+                                                indicatorColor = railActiveBg,
+                                                unselectedIconColor = railInactiveInk,
+                                                unselectedTextColor = railInactiveInk
                                             )
                                         )
                                     }
@@ -992,16 +1020,43 @@ private fun FloatingCapsuleDock(
 ) {
     val palette = LocalNumSparkPalette.current
     val dockBorder = when {
-        palette.isSpatialGlass -> remember(palette.isSpatialGlass) {
+        palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> remember(palette.heroRimTop, palette.glassRimBottom) {
+            BorderStroke(
+                width = 1.1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White,
+                        Color(0xFFFDE68A).copy(alpha = 0.42f),
+                        Color(0xFF93C5FD).copy(alpha = 0.50f)
+                    )
+                )
+            )
+        }
+        palette.isSpatialGlass -> remember(palette.glassRimTop, palette.glassRimBottom) {
             BorderStroke(
                 width = 1.05.dp,
                 brush = Brush.linearGradient(
-                    listOf(Color.White, Color(0xFF7DD3FC).copy(alpha = 0.45f))
+                    listOf(
+                        if (palette.glassRimTop != Color.Unspecified) palette.glassRimTop else Color.White,
+                        if (palette.glassRimBottom != Color.Unspecified) palette.glassRimBottom else Color(0xFF7DD3FC).copy(alpha = 0.45f)
+                    )
                 )
             )
         }
         palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT ->
             BorderStroke(1.dp, Color(0xFF67E8F9).copy(alpha = 0.34f))
+        palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ->
+            remember {
+                BorderStroke(
+                    width = 1.1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color(0xFFFDE68A).copy(alpha = 0.46f),
+                            Color(0xFF60A5FA).copy(alpha = 0.28f)
+                        )
+                    )
+                )
+            }
         palette.atmosphere == AppThemeAtmosphere.AURELIA_LANTERN_NIGHT ||
             palette.atmosphere == AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM ->
             BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))

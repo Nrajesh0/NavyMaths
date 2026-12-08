@@ -698,7 +698,7 @@ fun HomeScreen(
                 firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
                 todayEpochDay = todayEpochDay
             )
-            if (GameCatalog.SHOW_AURELIA_EVENT && !aureliaOwned && aureliaDaysLeft > 0) {
+            if (GameCatalog.isAureliaEventActive && !aureliaOwned && aureliaDaysLeft > 0) {
                 item(key = "home_limited_trial_aurelia") {
                     Surface(
                         onClick = {
@@ -946,7 +946,7 @@ fun HomeScreen(
                                             .height(5.dp)
                                             .clip(RoundedCornerShape(50)),
                                         color = palette.emerald,
-                                        trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                        trackColor = if (palette.isSpatialGlass) palette.glassSubtleSurface else palette.subtleSurface,
                                         strokeCap = StrokeCap.Round,
                                         gapSize = 0.dp,
                                         drawStopIndicator = {}
@@ -1145,7 +1145,7 @@ fun HomeScreen(
                             trailing = {
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = palette.subtleSurface
+                                    color = if (palette.isSpatialGlass) palette.glassSubtleSurface else palette.subtleSurface
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(3.dp),
@@ -1161,7 +1161,9 @@ fun HomeScreen(
                                                     selectedGoalsTab = tab
                                                 },
                                                 shape = RoundedCornerShape(50),
-                                                color = if (isSel) MaterialTheme.colorScheme.surface else Color.Transparent,
+                                                color = if (isSel) {
+                                                    if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface
+                                                } else Color.Transparent,
                                                 modifier = Modifier.testTag("goals_tab_${tab.name.lowercase()}")
                                             ) {
                                                 Row(

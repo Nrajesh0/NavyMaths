@@ -812,52 +812,159 @@ class MathQuestionGeneratorTest {
     }
 
     @Test
-    fun `aurelia stays preserved in catalog while hidden from shop and ui themes when disabled`() {
-        assertFalse(GameCatalog.SHOW_AURELIA_EVENT)
-        val trialMascots = GameCatalog.mascots.filter { it.isTrial }
-        assertEquals(1, trialMascots.size)
-        val aurelia = trialMascots.first()
-        assertEquals(GameCatalog.AURELIA_MASCOT_ID, aurelia.id)
-        assertEquals(0, aurelia.costCoins)
-        assertTrue(aurelia.isLimitedTime)
+    fun `aurelia stays preserved in catalog while hidden from shop and ui themes when disabled and unhides with getlimited2`() {
+        GameCatalog.resetHiddenEventOverridesForTesting()
+        try {
+            assertFalse(GameCatalog.SHOW_AURELIA_EVENT)
+            assertFalse(GameCatalog.isAureliaEventActive)
+            assertEquals("GETLIMITED2", GameCatalog.LIMITED_2_PROMO_CODE)
+            val trialMascots = GameCatalog.mascots.filter { it.isTrial }
+            assertEquals(1, trialMascots.size)
+            val aurelia = trialMascots.first()
+            assertEquals(GameCatalog.AURELIA_MASCOT_ID, aurelia.id)
+            assertEquals(0, aurelia.costCoins)
+            assertTrue(aurelia.isLimitedTime)
 
-        val tiara = GameCatalog.rewards.first { it.id == "hat_sun_diadem" }
-        assertEquals(0, tiara.costCoins)
-        assertEquals(GameCatalog.AURELIA_MASCOT_ID, tiara.exclusiveMascotId)
+            val tiara = GameCatalog.rewards.first { it.id == "hat_sun_diadem" }
+            assertEquals(0, tiara.costCoins)
+            assertEquals(GameCatalog.AURELIA_MASCOT_ID, tiara.exclusiveMascotId)
 
-        val aureliaGearIds = listOf(
-            "hat_floral_braid_crown",
-            "hat_pascal_pal",
-            "color_sundrop_silk",
-            "color_twilight_lagoon",
-            "fx_sky_lanterns",
-            "fx_sundrop_bloom"
-        )
-        aureliaGearIds.forEach { id ->
-            val reward = GameCatalog.rewards.first { it.id == id }
-            assertEquals(GameCatalog.AURELIA_MASCOT_ID, reward.exclusiveMascotId)
-            assertTrue("Expected $id to cost > 0 coins", reward.costCoins > 0)
-            assertFalse(
-                "Expected Aurelia item $id to be hidden while SHOW_AURELIA_EVENT is false",
-                GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID, id), 20_000L, 20_000L)
+            val aureliaGearIds = listOf(
+                "hat_floral_braid_crown",
+                "hat_pascal_pal",
+                "color_sundrop_silk",
+                "color_twilight_lagoon",
+                "fx_sky_lanterns",
+                "fx_sundrop_bloom"
             )
-        }
+            aureliaGearIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertEquals(GameCatalog.AURELIA_MASCOT_ID, reward.exclusiveMascotId)
+                assertTrue("Expected $id to cost > 0 coins", reward.costCoins > 0)
+                assertFalse(
+                    "Expected Aurelia item $id to be hidden while isAureliaEventActive is false",
+                    GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID, id), 20_000L, 20_000L)
+                )
+            }
 
-        assertFalse(
-            "Expected Aurelia to be hidden from shop while SHOW_AURELIA_EVENT is false",
-            GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
-        )
-        assertEquals(
-            com.example.ui.theme.AppThemeAtmosphere.NONE,
-            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
-        )
-        assertEquals(
-            com.example.ui.theme.AppThemeAtmosphere.NONE,
-            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
-        )
-        assertEquals(
-            com.example.ui.theme.AppThemeAtmosphere.NONE,
-            com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_aurora")
-        )
+            assertFalse(
+                "Expected Aurelia to be hidden from shop while isAureliaEventActive is false",
+                GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
+            )
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.NONE,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
+            )
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.NONE,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
+            )
+
+            // Unhiding Limited #2 via GETLIMITED2 flag makes Aurelia, her items, themes, and quips available
+            GameCatalog.aureliaUnhiddenByCode = true
+            assertTrue(GameCatalog.isAureliaEventActive)
+            assertTrue(
+                GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
+            )
+            aureliaGearIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertTrue(
+                    "Expected Aurelia item $id to be visible after GETLIMITED2",
+                    GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID), 20_000L, 20_000L)
+                )
+            }
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.AURELIA_LANTERN_NIGHT,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
+            )
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
+            )
+        } finally {
+            GameCatalog.resetHiddenEventOverridesForTesting()
+        }
+    }
+
+    @Test
+    fun `ella is hidden by default as 3rd limited character and unhides via getlimited3 with 8 exclusives 2 UI themes and 8 playful replies`() {
+        GameCatalog.resetHiddenEventOverridesForTesting()
+        try {
+            assertFalse(GameCatalog.SHOW_CINDERELLA_EVENT)
+            assertFalse(GameCatalog.isCinderellaEventActive)
+            assertEquals("GETLIMITED3", GameCatalog.LIMITED_3_PROMO_CODE)
+
+            val ella = GameCatalog.mascots.first { it.id == GameCatalog.CINDERELLA_MASCOT_ID }
+            assertEquals("Ella", ella.name)
+            assertEquals(5500, ella.costCoins)
+            assertEquals("+25% All Rewards", ella.perkLabel)
+            assertTrue(ella.isLimitedTime)
+            assertFalse(ella.isTrial)
+
+            val dayZero = 20_000L
+            // Hidden by default before GETLIMITED3
+            assertFalse(GameCatalog.isMascotVisibleInShop(ella, isOwned = false, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
+            assertFalse(GameCatalog.isMascotVisibleInShop(ella, isOwned = true, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
+
+            val ellaGearIds = listOf(
+                "hat_glass_tiara",
+                "hat_bibbidi_fascinator",
+                "fx_fairy_godmother",
+                "fx_midnight_chime",
+                GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID,
+                GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID,
+                "color_midnight_waltz",
+                "color_pink_blossom_gown"
+            )
+            ellaGearIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertEquals(GameCatalog.CINDERELLA_MASCOT_ID, reward.exclusiveMascotId)
+                assertTrue("Expected Ella item $id description to start with Ella Exclusive", reward.description.startsWith("Ella Exclusive"))
+                assertFalse("Expected Ella item $id to be hidden by default", GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.CINDERELLA_MASCOT_ID, id), dayZero, dayZero))
+            }
+
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.NONE,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID)
+            )
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.NONE,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID)
+            )
+
+            // Unhiding Limited #3 via GETLIMITED3 flag makes Ella, her items, themes, and quips available
+            GameCatalog.cinderellaUnhiddenByCode = true
+            assertTrue(GameCatalog.isCinderellaEventActive)
+            assertTrue(GameCatalog.isMascotVisibleInShop(ella, isOwned = false, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
+            assertTrue(GameCatalog.isMascotVisibleInShop(ella, isOwned = true, firstSeenEpochDay = dayZero, todayEpochDay = dayZero + 120))
+
+            ellaGearIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertTrue("Expected Ella item $id to be visible after GETLIMITED3", GameCatalog.isRewardVisibleInShop(reward, emptySet(), dayZero, dayZero))
+                assertTrue("Expected Ella item $id to cost > 0 coins", reward.costCoins > 0)
+            }
+
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID)
+            )
+            assertEquals(
+                com.example.ui.theme.AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER,
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID)
+            )
+
+            val replies = (1..8).map {
+                com.example.data.model.CompanionVoice.playfulReply(GameCatalog.CINDERELLA_MASCOT_ID, "Alex", it)
+            }.toSet()
+            assertEquals(8, replies.size)
+
+            ellaGearIds.forEach { id ->
+                val itemName = GameCatalog.rewards.first { it.id == id }.name
+                val reaction = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.CINDERELLA_MASCOT_ID, itemName, 0)
+                assertTrue("Expected bespoke Ella reaction for $itemName", reaction.isNotBlank())
+            }
+        } finally {
+            GameCatalog.resetHiddenEventOverridesForTesting()
+        }
     }
 }

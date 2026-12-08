@@ -678,7 +678,7 @@ fun StatsProgressionCard(
     val trendColor = when (selectedMetric) {
         StatsTrendMetric.SPEED -> palette.emerald
         StatsTrendMetric.ACCURACY -> palette.sky
-        StatsTrendMetric.SCORE -> palette.amber
+        StatsTrendMetric.SCORE -> if (palette.isDark) palette.amber else palette.amberDeep
     }
 
     CleanCard(

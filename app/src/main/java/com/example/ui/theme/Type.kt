@@ -9,20 +9,28 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * 2026 Neo-Grotesque Display Font: Bricolage Grotesque gives screen titles, bento numerals,
- * and buttons an unmistakable contemporary 2026 editorial-tech character.
+ * Display Font: Outfit provides crisp, balanced geometry across both translucent Spatial Glass
+ * and royal Midnight Ball / Crystal Slipper surfaces without cramped ink-traps.
  */
-val BricolageFontFamily = FontFamily(
-    Font(R.font.bricolage_grotesque, FontWeight.Normal),
-    Font(R.font.bricolage_grotesque, FontWeight.Medium),
-    Font(R.font.bricolage_grotesque, FontWeight.SemiBold),
-    Font(R.font.bricolage_grotesque, FontWeight.Bold),
-    Font(R.font.bricolage_grotesque, FontWeight.ExtraBold)
+val OutfitFontFamily = FontFamily(
+    Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
+    Font(R.font.outfit, FontWeight.SemiBold),
+    Font(R.font.outfit, FontWeight.Bold),
+    Font(R.font.outfit, FontWeight.ExtraBold)
 )
 
-// Keep NunitoFontFamily exported as an alias to BricolageFontFamily so every secondary screen
-// immediately upgrades to the cohesive 2026 display typography without breaking imports.
-val NunitoFontFamily = BricolageFontFamily
+// Keep BricolageFontFamily and NunitoFontFamily exported so all screens inherit the
+// harmonious typography scale cleanly.
+val BricolageFontFamily = OutfitFontFamily
+
+val NunitoFontFamily = FontFamily(
+    Font(R.font.nunito, FontWeight.Normal),
+    Font(R.font.nunito, FontWeight.Medium),
+    Font(R.font.nunito, FontWeight.SemiBold),
+    Font(R.font.nunito, FontWeight.Bold),
+    Font(R.font.nunito, FontWeight.ExtraBold)
+)
 
 val SpaceGroteskFontFamily = FontFamily(
     Font(R.font.space_grotesk, FontWeight.Normal),
@@ -45,60 +53,60 @@ val JetBrainsMonoFontFamily = FontFamily(
 )
 
 /**
- * 2026 Expressive Type Scale:
- * - Tight-tracked Bricolage Grotesque for impactful display headers and hero numerals
+ * Harmonized Expressive Type Scale:
+ * - Crisp Outfit display titles with breathable tracking across all light/dark/glass themes
  * - Plus Jakarta Sans for clean, effortless body and UI controls
  * - JetBrains Mono for tabular metrics, equations, and telemetry
  */
 val NumSparkTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = BricolageFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 44.sp,
-        lineHeight = 48.sp,
-        letterSpacing = (-1.2).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = BricolageFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.9).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = BricolageFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 29.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.8).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = BricolageFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 26.sp,
-        lineHeight = 31.sp,
-        letterSpacing = (-0.6).sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = BricolageFontFamily,
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 21.sp,
-        lineHeight = 26.sp,
+        fontSize = 42.sp,
+        lineHeight = 47.sp,
         letterSpacing = (-0.4).sp
     ),
-    titleLarge = TextStyle(
-        fontFamily = BricolageFontFamily,
+    displayMedium = TextStyle(
+        fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.Bold,
+        fontSize = 31.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.3).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 25.sp,
+        lineHeight = 31.sp,
+        letterSpacing = (-0.2).sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 21.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.1).sp
+    ),
+    titleLarge = TextStyle(
+        fontFamily = OutfitFontFamily,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp,
         lineHeight = 24.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 15.5.sp,
         lineHeight = 21.sp,
-        letterSpacing = (-0.1).sp
+        letterSpacing = 0.sp
     ),
     titleSmall = TextStyle(
         fontFamily = PlusJakartaFontFamily,

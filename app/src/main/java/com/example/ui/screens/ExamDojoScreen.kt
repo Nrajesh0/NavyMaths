@@ -276,7 +276,7 @@ fun ExamDojoScreen(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surface,
+                                color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.2.dp, palette.emerald.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -344,20 +344,27 @@ fun ExamDojoScreen(
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(tags) { tag ->
                                     val isSel = selectedTag == tag
+                                    val chipSelBg = if (palette.isSpatialGlass && palette.dockActiveBg != Color.Unspecified) {
+                                        palette.dockActiveBg
+                                    } else palette.heroSurface
+                                    val chipSelInk = if (palette.isSpatialGlass && palette.dockActiveInk != Color.Unspecified) {
+                                        palette.dockActiveInk
+                                    } else palette.heroInk
+                                    val chipUnselBg = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface
                                     Surface(
                                         onClick = {
                                             SoundEffectEngine.playTap()
                                             selectedTag = tag
                                         },
                                         shape = RoundedCornerShape(50),
-                                        color = if (isSel) palette.heroSurface else MaterialTheme.colorScheme.surface,
+                                        color = if (isSel) chipSelBg else chipUnselBg,
                                         border = if (isSel) null else BorderStroke(1.dp, palette.border),
-                                        shadowElevation = if (palette.isDark || isSel) 0.dp else 1.dp,
+                                        shadowElevation = if (palette.isDark || palette.isSpatialGlass || isSel) 0.dp else 1.dp,
                                         modifier = Modifier.testTag("dojo_filter_${tag.lowercase().replace(" ", "_")}")
                                     ) {
                                         Text(
                                             text = tag,
-                                            color = if (isSel) palette.heroInk else MaterialTheme.colorScheme.onSurface,
+                                            color = if (isSel) chipSelInk else MaterialTheme.colorScheme.onSurface,
                                             style = MaterialTheme.typography.labelMedium.copy(
                                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
                                             ),
@@ -372,10 +379,15 @@ fun ExamDojoScreen(
                         items(filtered, key = { it.id }) { lesson ->
                             val isMastered = completedIds.contains(lesson.id)
                             val lessonAccent = Color(lesson.accentHex)
+                            val darkSafeAccent = Color(
+                                red = lessonAccent.red * 0.42f + 0.58f,
+                                green = lessonAccent.green * 0.42f + 0.58f,
+                                blue = lessonAccent.blue * 0.42f + 0.58f
+                            )
                             Surface(
                                 onClick = { openLesson(lesson) },
                                 shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surface,
+                                color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     width = if (isMastered) 1.4.dp else 1.dp,
                                     color = if (isMastered) palette.success.copy(alpha = 0.55f) else palette.border
@@ -396,28 +408,36 @@ fun ExamDojoScreen(
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = lessonAccent.copy(alpha = if (palette.isDark) 0.22f else 0.14f)
+                                                color = lessonAccent.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
                                             ) {
                                                 Text(
                                                     text = lesson.examTag,
-                                                    color = if (palette.isDark) lessonAccent else palette.indigoDeep,
+                                                    color = if (palette.isDark) darkSafeAccent else palette.indigoDeep,
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
                                             val tierCol = Color(lesson.tier.accentHex)
+                                            val darkSafeTier = Color(
+                                                red = tierCol.red * 0.42f + 0.58f,
+                                                green = tierCol.green * 0.42f + 0.58f,
+                                                blue = tierCol.blue * 0.42f + 0.58f
+                                            )
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = tierCol.copy(alpha = if (palette.isDark) 0.20f else 0.14f)
+                                                color = tierCol.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
                                             ) {
                                                 Text(
                                                     text = lesson.tier.label,
-                                                    color = if (palette.isDark) tierCol else MaterialTheme.colorScheme.onSurface,
+                                                    color = if (palette.isDark) darkSafeTier else MaterialTheme.colorScheme.onSurface,
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
-                                            Surface(shape = RoundedCornerShape(8.dp), color = palette.subtleSurface) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (palette.isSpatialGlass) palette.glassSubtleSurface else palette.subtleSurface
+                                            ) {
                                                 Text(
                                                     text = lesson.speedGainLabel,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -441,7 +461,7 @@ fun ExamDojoScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.MonetizationOn,
                                                     contentDescription = null,
-                                                    tint = palette.amber,
+                                                    tint = if (palette.isDark) palette.amber else palette.amberDeep,
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                                 Text(

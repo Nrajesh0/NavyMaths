@@ -60,7 +60,10 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         dao.observeQuestProgress().map { list -> list.associateBy { it.nodeId } }
     val unlockedRewardIds: Flow<Set<String>> =
         dao.observeUnlockedRewards().map { list ->
-            list.map { it.rewardId }.toSet() + setOf(
+            val rawSet = list.map { it.rewardId }.toSet()
+            GameCatalog.aureliaUnhiddenByCode = GameCatalog.UNHIDE_LIMITED_2_MARKER in rawSet
+            GameCatalog.cinderellaUnhiddenByCode = GameCatalog.UNHIDE_LIMITED_3_MARKER in rawSet
+            rawSet + setOf(
                 "mascot_pip",
                 "title_spark",
                 "hat_none",
@@ -92,6 +95,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
 
     suspend fun ensureInitialized() {
         val today = currentEpochDay()
+        GameCatalog.aureliaUnhiddenByCode = dao.isRewardUnlocked(GameCatalog.UNHIDE_LIMITED_2_MARKER)
+        GameCatalog.cinderellaUnhiddenByCode = dao.isRewardUnlocked(GameCatalog.UNHIDE_LIMITED_3_MARKER)
         val existing = dao.getProfileOnce()
         if (existing == null) {
             dao.upsertProfile(
@@ -109,28 +114,47 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 add("mascot_solenne")
                 add("mascot_lyra")
                 add("mascot_seraphina")
-                if (!GameCatalog.SHOW_AURELIA_EVENT) add(GameCatalog.AURELIA_MASCOT_ID)
+                if (!GameCatalog.isAureliaEventActive) add(GameCatalog.AURELIA_MASCOT_ID)
+                if (!GameCatalog.isCinderellaEventActive) add(GameCatalog.CINDERELLA_MASCOT_ID)
             }
             val removedHats = buildSet {
                 add("hat_nyx_eclipse")
                 add("hat_shen_celestial")
                 add("hat_kuro_kitsune")
-                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                if (!GameCatalog.isAureliaEventActive) {
                     add("hat_sun_diadem")
                     add("hat_floral_braid_crown")
                     add("hat_pascal_pal")
                 }
+                if (!GameCatalog.isCinderellaEventActive) {
+                    add("hat_glass_tiara")
+                    add("hat_bibbidi_fascinator")
+                }
             }
             val removedThemes = buildSet {
-                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                if (!GameCatalog.isAureliaEventActive) {
                     add("fx_sky_lanterns")
                     add("fx_sundrop_bloom")
                 }
+                if (!GameCatalog.isCinderellaEventActive) {
+                    add(GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID)
+                    add(GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID)
+                }
+            }
+            val removedFx = buildSet {
+                if (!GameCatalog.isCinderellaEventActive) {
+                    add("fx_fairy_godmother")
+                    add("fx_midnight_chime")
+                }
             }
             val removedColors = buildSet {
-                if (!GameCatalog.SHOW_AURELIA_EVENT) {
+                if (!GameCatalog.isAureliaEventActive) {
                     add("color_sundrop_silk")
                     add("color_twilight_lagoon")
+                }
+                if (!GameCatalog.isCinderellaEventActive) {
+                    add("color_midnight_waltz")
+                    add("color_pink_blossom_gown")
                 }
             }
             val cleanMascot = if (existing.equippedMascotId in removedMascots) "mascot_pip" else existing.equippedMascotId
@@ -145,6 +169,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             val cleanFx = when {
                 existing.equippedFxId in GameCatalog.fullAppThemeRewardIds -> "fx_none"
                 existing.equippedFxId in removedThemes -> "fx_none"
+                existing.equippedFxId in removedFx -> "fx_none"
                 else -> existing.equippedFxId
             }
             val firstSeenFrost = if (existing.frostEventFirstSeenEpochDay <= 0L) today else existing.frostEventFirstSeenEpochDay
@@ -386,7 +411,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
-            GameCatalog.FROST_QUEEN_MASCOT_ID -> {
+            GameCatalog.FROST_QUEEN_MASCOT_ID, GameCatalog.CINDERELLA_MASCOT_ID -> {
                 xpEarned = (xpEarned * 1.25).roundToInt()
                 coinsEarned = (coinsEarned * 1.25).roundToInt()
             }
@@ -740,7 +765,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun buyOrEquipMascot(mascot: MascotDefinition, alreadyUnlocked: Boolean): Boolean {
-        if (!GameCatalog.SHOW_AURELIA_EVENT && mascot.id == GameCatalog.AURELIA_MASCOT_ID) return false
+        if (!GameCatalog.isAureliaEventActive && mascot.id == GameCatalog.AURELIA_MASCOT_ID) return false
+        if (!GameCatalog.isCinderellaEventActive && mascot.id == GameCatalog.CINDERELLA_MASCOT_ID) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(mascot.id)
         if (!isOwnedInDb) {
@@ -796,7 +822,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
     }
 
     suspend fun purchaseOrEquipReward(item: RewardItem, alreadyUnlocked: Boolean): Boolean {
-        if (!GameCatalog.SHOW_AURELIA_EVENT && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID) return false
+        if (!GameCatalog.isAureliaEventActive && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID) return false
+        if (!GameCatalog.isCinderellaEventActive && item.exclusiveMascotId == GameCatalog.CINDERELLA_MASCOT_ID) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(item.id)
         val requiredMascotId = item.exclusiveMascotId
@@ -1076,6 +1103,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
      * Promo & Tester Redeem Codes:
      * - "FRENCHFRIES": grants Spark Coins without bypassing unlocks.
      * - "GETFREYA": unlocks the limited-time Freya mascot permanently if redeemed within 30 days.
+     * - "GETLIMITED2": unhides & unlocks Limited Character #2 (Aurelia) and all her collectibles/themes/quips/sounds.
+     * - "GETLIMITED3": unhides & unlocks Limited Character #3 (Ella) and all her collectibles/themes/quips/sounds.
      */
     suspend fun redeemCode(rawCode: String): RedeemCodeResult {
         ensureInitialized()
@@ -1122,6 +1151,35 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                     )
                 )
                 RedeemCodeResult.MascotUnlocked(mascot = freya, alreadyOwned = false)
+            }
+            GameCatalog.LIMITED_2_PROMO_CODE -> {
+                val alreadyUnhidden = dao.isRewardUnlocked(GameCatalog.UNHIDE_LIMITED_2_MARKER)
+                GameCatalog.aureliaUnhiddenByCode = true
+                dao.insertUnlockedReward(UnlockedRewardEntity(GameCatalog.UNHIDE_LIMITED_2_MARKER))
+                val aurelia = GameCatalog.getMascotById(GameCatalog.AURELIA_MASCOT_ID)
+                dao.insertUnlockedReward(UnlockedRewardEntity(aurelia.id))
+                dao.insertUnlockedReward(UnlockedRewardEntity("hat_sun_diadem"))
+                dao.upsertProfile(
+                    p.copy(
+                        equippedMascotId = aurelia.id,
+                        equippedColorId = "color_default"
+                    )
+                )
+                RedeemCodeResult.MascotUnlocked(mascot = aurelia, alreadyOwned = alreadyUnhidden)
+            }
+            GameCatalog.LIMITED_3_PROMO_CODE -> {
+                val alreadyUnhidden = dao.isRewardUnlocked(GameCatalog.UNHIDE_LIMITED_3_MARKER)
+                GameCatalog.cinderellaUnhiddenByCode = true
+                dao.insertUnlockedReward(UnlockedRewardEntity(GameCatalog.UNHIDE_LIMITED_3_MARKER))
+                val ella = GameCatalog.getMascotById(GameCatalog.CINDERELLA_MASCOT_ID)
+                dao.insertUnlockedReward(UnlockedRewardEntity(ella.id))
+                dao.upsertProfile(
+                    p.copy(
+                        equippedMascotId = ella.id,
+                        equippedColorId = "color_default"
+                    )
+                )
+                RedeemCodeResult.MascotUnlocked(mascot = ella, alreadyOwned = alreadyUnhidden)
             }
             else -> RedeemCodeResult.Failed("Invalid code.")
         }

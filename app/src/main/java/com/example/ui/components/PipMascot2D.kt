@@ -70,6 +70,8 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
         "color_midnight_glacier" -> MascotCoatColors(Color(0xFF1E3A8A), Color(0xFF0F172A), Color(0xFFE0F2FE), Color(0xFF67E8F9))
         "color_sundrop_silk" -> MascotCoatColors(Color(0xFFBE185D), Color(0xFF831843), Color(0xFFFEF3C7), Color(0xFFFBBF24))
         "color_twilight_lagoon" -> MascotCoatColors(Color(0xFF3730A3), Color(0xFF1E1B4B), Color(0xFFE9D5FF), Color(0xFFFDE047))
+        "color_midnight_waltz" -> MascotCoatColors(Color(0xFF1D4ED8), Color(0xFF0F172A), Color(0xFFDBEAFE), Color(0xFFFCD34D))
+        "color_pink_blossom_gown" -> MascotCoatColors(Color(0xFFF472B6), Color(0xFFBE185D), Color(0xFFFDF2F8), Color(0xFFFDE68A))
         else -> when (mascotId) {
             "mascot_mochi" -> MascotCoatColors(Color(0xFFFCE7F3), Color(0xFFF9A8D4), Color(0xFFFFFFFF), Color(0xFFF472B6))
             "mascot_kibo" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFF0F9FF), Color(0xFFFBBF24))
@@ -83,6 +85,8 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
             "mascot_frost_queen" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0369A1), Color(0xFFE0F7FF), Color(0xFF5EEAD4))
             // Aurelia: Storybook Royal Lavender Gown + Pastel Lilac Inset + Sundrop Gold Filigree
             "mascot_aurelia" -> MascotCoatColors(Color(0xFFA855F7), Color(0xFF7E22CE), Color(0xFFF3E8FF), Color(0xFFFBBF24))
+            // Cinderella: Starlight Periwinkle Ballroom Gown + Royal Sapphire Shade + Champagne Gold Accent
+            "mascot_cinderella" -> MascotCoatColors(Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFFEFF6FF), Color(0xFFFDE68A))
             else -> MascotCoatColors(Color(0xFF2ED48F), Color(0xFF15A96C), Color(0xFFECFDF5), Color(0xFFFDA4AF))
         }
     }
@@ -118,6 +122,16 @@ fun MascotAvatar2D(
     val frostCache = remember(needsFrostCache, coat) {
         if (needsFrostCache) FrostBrushCache(coat) else null
     }
+    val needsCinderellaCache = mascotId == "mascot_cinderella" ||
+        hatId == "hat_glass_tiara" ||
+        hatId == "hat_bibbidi_fascinator" ||
+        fxId == "fx_fairy_godmother" ||
+        fxId == "fx_midnight_chime" ||
+        fxId == "theme_midnight_ball" ||
+        fxId == "theme_glass_slipper"
+    val cinderellaCache = remember(needsCinderellaCache, coat) {
+        if (needsCinderellaCache) CinderellaBrushCache(coat) else null
+    }
     val isLifecycleStarted = if (animated) rememberIsLifecycleStarted() else false
     val shouldAnimate = animated && isLifecycleStarted
 
@@ -131,6 +145,7 @@ fun MascotAvatar2D(
             "mascot_pebble" -> 1420
             "mascot_astro" -> 1500
             "mascot_frost_queen" -> 1720
+            "mascot_cinderella" -> 1780
             "mascot_aurelia" -> 1920
             "mascot_solenne" -> 2040
             else -> 1650
@@ -145,6 +160,7 @@ fun MascotAvatar2D(
         mascotId == "mascot_astro" ||
         mascotId == "mascot_bloop" ||
         mascotId == "mascot_frost_queen" ||
+        mascotId == "mascot_cinderella" ||
         mascotId == "mascot_aurelia" ||
         mascotId == "mascot_solenne"
 
@@ -248,6 +264,7 @@ fun MascotAvatar2D(
     LaunchedEffect(trickNonce, mascotId) {
         if (trickNonce <= baselineTrickNonce) return@LaunchedEffect
         val isEightTrickMascot = mascotId == "mascot_frost_queen" ||
+            mascotId == "mascot_cinderella" ||
             mascotId == "mascot_aurelia" ||
             mascotId == "mascot_solenne"
         val trickCount = if (isEightTrickMascot) 8 else 4
@@ -268,11 +285,13 @@ fun MascotAvatar2D(
     }
 
     val isPrincessMascot = mascotId == "mascot_frost_queen" ||
+        mascotId == "mascot_cinderella" ||
         mascotId == "mascot_aurelia" ||
         mascotId == "mascot_solenne"
     val effectiveHat = when {
         activeMood == PipMood.VICTORY && hatId == "hat_none" -> when (mascotId) {
             "mascot_frost_queen" -> "hat_frost_tiara"
+            "mascot_cinderella" -> "hat_glass_tiara"
             "mascot_aurelia", "mascot_solenne" -> "hat_sun_diadem"
             else -> "hat_crown"
         }
@@ -299,7 +318,7 @@ fun MascotAvatar2D(
         val isTrickExcited = isTrickActive || rig.burstProgress.value < 0.98f
 
         // Background FX (Aurora / Orbit back layer)
-        drawMascotFxBehind(fxId, cx + shiftX * w, h * 0.54f, w, h, fxPhase, frostCache = frostCache)
+        drawMascotFxBehind(fxId, cx + shiftX * w, h * 0.54f, w, h, fxPhase, frostCache = frostCache, cinderellaCache = cinderellaCache)
 
         // Dispatch by mascot art style & unique motion signature!
         when (mascotId) {
@@ -321,6 +340,26 @@ fun MascotAvatar2D(
                     w = w,
                     h = h,
                     frostCache = frostCache
+                )
+            }
+            "mascot_cinderella" -> {
+                drawCinderellaMascot(
+                    coat = coat,
+                    mood = activeMood,
+                    effectiveHat = effectiveHat,
+                    isBlinking = isBlinking,
+                    breath = breath,
+                    fxPhase = fxPhase,
+                    jumpVal = jumpVal,
+                    shiftX = shiftX,
+                    tiltDeg = tiltDeg,
+                    scaleX = scaleX,
+                    scaleY = scaleY,
+                    extraPose = extraPose,
+                    isTrickExcited = isTrickExcited,
+                    w = w,
+                    h = h,
+                    cinderellaCache = cinderellaCache
                 )
             }
             "mascot_aurelia" -> {
@@ -1444,7 +1483,8 @@ private fun DrawScope.drawMascotFxBehind(
     w: Float,
     h: Float,
     phase: Float,
-    frostCache: FrostBrushCache? = null
+    frostCache: FrostBrushCache? = null,
+    cinderellaCache: CinderellaBrushCache? = null
 ) {
     when (fxId) {
         "fx_aurora" -> {
@@ -1477,6 +1517,12 @@ private fun DrawScope.drawMascotFxBehind(
         }
         "fx_glacier_palace" -> {
             drawGlacierPalaceFxBehind(cx, cy, w, h, phase, frostCache = frostCache)
+        }
+        "fx_fairy_godmother", "theme_glass_slipper" -> {
+            drawFairyGodmotherFxBehind(cx, cy, w, h, phase, cinderellaCache = cinderellaCache)
+        }
+        "fx_midnight_chime", "theme_midnight_ball" -> {
+            drawMidnightChimeFxBehind(cx, cy, w, h, phase, cinderellaCache = cinderellaCache)
         }
         "fx_sky_lanterns" -> {
             drawSkyLanternFestivalFxBehind(cx, cy, w, h, phase)
@@ -1546,6 +1592,12 @@ private fun DrawScope.drawMascotFxFront(
         }
         "fx_sundrop_bloom" -> {
             drawSundropBloomFxFront(w, h, phase)
+        }
+        "fx_fairy_godmother", "theme_glass_slipper" -> {
+            drawFairyGodmotherFxFront(w, h, phase)
+        }
+        "fx_midnight_chime", "theme_midnight_ball" -> {
+            drawMidnightChimeFxFront(w, h, phase)
         }
     }
 
@@ -1667,7 +1719,8 @@ internal fun DrawScope.drawMascotHat(
     eyeY: Float,
     w: Float,
     h: Float,
-    frostCache: FrostBrushCache? = null
+    frostCache: FrostBrushCache? = null,
+    cinderellaCache: CinderellaBrushCache? = null
 ) {
     when (hatId) {
         "hat_crown" -> {
@@ -1784,6 +1837,12 @@ internal fun DrawScope.drawMascotHat(
         }
         "hat_frost_veil_crown" -> {
             drawSnowflakeCoronetHat(cx, headTop, bodyW, w, h)
+        }
+        "hat_glass_tiara" -> {
+            drawGlassSlipperTiara(cx, headTop, bodyW, w, h, cinderellaCache = cinderellaCache)
+        }
+        "hat_bibbidi_fascinator" -> {
+            drawBibbidiCircletHat(cx, headTop, bodyW, w, h)
         }
         "hat_sun_diadem" -> {
             drawSunDiademTiara(cx, headTop, bodyW, w, h)

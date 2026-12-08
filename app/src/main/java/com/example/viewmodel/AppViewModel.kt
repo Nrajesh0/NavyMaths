@@ -333,9 +333,11 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 !ok -> _toastMessage.value = "Need ${item.costCoins} coins to unlock ${item.name}"
                 !alreadyUnlocked -> {
                     val isFrostGear = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
-                    val isAureliaGear = GameCatalog.SHOW_AURELIA_EVENT && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
+                    val isCinderellaGear = GameCatalog.isCinderellaEventActive && item.exclusiveMascotId == GameCatalog.CINDERELLA_MASCOT_ID
+                    val isAureliaGear = GameCatalog.isAureliaEventActive && item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
                     when {
                         isFrostGear -> SoundEffectEngine.playMascotUnlockFanfare(GameCatalog.FROST_QUEEN_MASCOT_ID)
+                        isCinderellaGear -> SoundEffectEngine.playMascotUnlockFanfare(GameCatalog.CINDERELLA_MASCOT_ID)
                         isAureliaGear -> SoundEffectEngine.playMascotUnlockFanfare(GameCatalog.AURELIA_MASCOT_ID)
                         else -> SoundEffectEngine.playUnlockFanfare()
                     }
@@ -367,13 +369,20 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                 else -> {
                     val isFrostEquip = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID ||
                         profile.value.equippedMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
-                    val isAureliaEquip = GameCatalog.SHOW_AURELIA_EVENT &&
+                    val isCinderellaEquip = GameCatalog.isCinderellaEventActive &&
+                        (item.exclusiveMascotId == GameCatalog.CINDERELLA_MASCOT_ID ||
+                            profile.value.equippedMascotId == GameCatalog.CINDERELLA_MASCOT_ID)
+                    val isAureliaEquip = GameCatalog.isAureliaEventActive &&
                         (item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID ||
                             profile.value.equippedMascotId == GameCatalog.AURELIA_MASCOT_ID)
                     when {
                         isFrostEquip -> SoundEffectEngine.playMascotJoy(
                             variant = (System.currentTimeMillis() % 12L).toInt(),
                             mascotId = GameCatalog.FROST_QUEEN_MASCOT_ID
+                        )
+                        isCinderellaEquip -> SoundEffectEngine.playMascotJoy(
+                            variant = (System.currentTimeMillis() % 12L).toInt(),
+                            mascotId = GameCatalog.CINDERELLA_MASCOT_ID
                         )
                         isAureliaEquip -> SoundEffectEngine.playMascotJoy(
                             variant = (System.currentTimeMillis() % 12L).toInt(),
@@ -587,14 +596,20 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                         SoundEffectEngine.playMascotJoy(variant = 0, mascotId = result.mascot.id)
                         _toastMessage.value = "You already own ${result.mascot.name}! Equipped as your buddy."
                     } else {
-                        openThemeTourAfterUnlock = true
+                        val isFreya = result.mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
+                        openThemeTourAfterUnlock = isFreya
                         SoundEffectEngine.playMascotUnlockFanfare(result.mascot.id)
                         val p = profile.value
+                        val note = when (result.mascot.id) {
+                            GameCatalog.AURELIA_MASCOT_ID -> "Unlocked via GETLIMITED2 · All Aurelia Hats, Coats & UI Themes Unhidden in Studio!"
+                            GameCatalog.CINDERELLA_MASCOT_ID -> "Unlocked via GETLIMITED3 · All Ella Hats, Effects, Coats & UI Themes Unhidden in Studio!"
+                            else -> "Unlocked via GETFREYA · Includes 2 Free Full-App UI Themes in Studio → Themes!"
+                        }
                         _unlockEvent.value = UnlockCelebrationEvent(
                             id = result.mascot.id,
                             title = result.mascot.name,
                             subtitle = "${result.mascot.speciesLabel} · ${result.mascot.personality}",
-                            rarityLabel = "LIMITED EDITION GIVEAWAY",
+                            rarityLabel = "LIMITED EDITION UNLOCKED",
                             perkLabel = result.mascot.perkLabel,
                             mascotId = result.mascot.id,
                             hatId = p.equippedHatId,
@@ -602,7 +617,7 @@ class AppViewModel(private val repository: NumSparkRepository) : ViewModel() {
                             fxId = p.equippedFxId,
                             accentHex = result.mascot.accentHex,
                             isMascot = true,
-                            customNote = "Unlocked via GETFREYA · Includes 2 Free Full-App UI Themes in Studio → Themes!"
+                            customNote = note
                         )
                     }
                 }

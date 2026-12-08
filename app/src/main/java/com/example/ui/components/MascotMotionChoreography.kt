@@ -1432,6 +1432,271 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
+        // =========================================================================
+        // 12. CINDERELLA (Midnight Princess) — 8 Signature Ballroom Dances & Magic Reveals!
+        // =========================================================================
+        "mascot_cinderella" -> when (trickIndex % 8) {
+            0 -> {
+                // 1. Royal Waltz 360° Pirouette: poised plié curtsy prep -> buoyant soaring 360° gown spin -> soft landing
+                onMoodChange(PipMood.VICTORY)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(880, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
+                        delay(340)
+                        rig.extraPoseAnim.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.12f, tween(95, easing = FastOutSlowInEasing))
+                        rig.scaleXAnim.animateTo(0.92f, tween(140, easing = FastOutSlowInEasing))
+                        delay(260)
+                        rig.scaleXAnim.animateTo(1.08f, tween(100))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.88f, tween(95, easing = FastOutSlowInEasing))
+                        rig.scaleYAnim.animateTo(1.10f, tween(140, easing = FastOutSlowInEasing))
+                        delay(260)
+                        rig.scaleYAnim.animateTo(0.92f, tween(100))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.10f, tween(95, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.05f, tween(250, easing = FastOutSlowInEasing))
+                        delay(160)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.66f, stiffness = Spring.StiffnessLow))
+                    }
+                    launch {
+                        delay(95)
+                        rig.tiltAnim.animateTo(360f, tween(560, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.snapTo(0f)
+                    }
+                }
+            }
+            1 -> {
+                // 2. Deep Ballroom Curtsy: sweeping skirt-wide curtsy dip (-0.18f) -> graceful gleaming rise
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(820, easing = LinearEasing)) }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.18f, tween(180, easing = FastOutSlowInEasing))
+                        delay(230)
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.60f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.83f, tween(180, easing = FastOutSlowInEasing))
+                        delay(230)
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.60f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.18f, tween(180, easing = FastOutSlowInEasing))
+                        delay(210)
+                        rig.jumpAnim.animateTo(0.20f, tween(170, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.64f))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-11f, tween(180, easing = FastOutSlowInEasing))
+                        delay(200)
+                        rig.tiltAnim.animateTo(4f, tween(150))
+                        rig.tiltAnim.animateTo(0f, spring(dampingRatio = 0.65f))
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(160))
+                        delay(300)
+                        rig.extraPoseAnim.animateTo(0f, tween(260))
+                    }
+                }
+            }
+            2 -> {
+                // 3. Bibbidi-Bobbidi Starlight Leap: plié crouch prep -> high balletic leap (1.42f) -> gentle sway
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(900, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+                        delay(340)
+                        rig.extraPoseAnim.animateTo(0f, tween(260, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.14f, tween(105, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.42f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMedium))
+                        delay(90)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.14f, tween(105))
+                        rig.scaleXAnim.animateTo(0.89f, tween(130))
+                        delay(220)
+                        rig.scaleXAnim.animateTo(1.12f, tween(110))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.56f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.86f, tween(105))
+                        rig.scaleYAnim.animateTo(1.15f, tween(130))
+                        delay(220)
+                        rig.scaleYAnim.animateTo(0.89f, tween(110))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.56f))
+                    }
+                    launch {
+                        delay(110)
+                        rig.tiltAnim.animateTo(-7f, tween(140))
+                        rig.tiltAnim.animateTo(7f, tween(170))
+                        rig.tiltAnim.animateTo(0f, spring(dampingRatio = 0.65f))
+                    }
+                }
+            }
+            3 -> {
+                // 4. 11:59 Midnight XII Suspension: serene zero-gravity levitation + clock pendulum poise
+                onMoodChange(PipMood.VICTORY)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(960, easing = LinearEasing)) }
+                    launch {
+                        rig.jumpAnim.animateTo(1.16f, tween(310, easing = FastOutSlowInEasing))
+                        delay(300)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(240))
+                        delay(380)
+                        rig.extraPoseAnim.animateTo(0f, tween(280))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-8f, tween(220, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(8f, tween(260, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.06f, tween(280))
+                        delay(280)
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.65f))
+                    }
+                }
+            }
+            4 -> {
+                // 5. Pumpkin Carriage 3/4 Waltz: flowing 3-beat ballroom sweep (-0.15f -> +0.15f -> 0f) with bouncy gown billow
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(920, easing = LinearEasing)) }
+                    launch {
+                        rig.shiftXAnim.animateTo(-0.15f, tween(185, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0.15f, tween(250, easing = FastOutSlowInEasing))
+                        rig.shiftXAnim.animateTo(0f, spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-12f, tween(185, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(12f, tween(250, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.animateTo(0f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(0.68f, tween(165, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0.20f, tween(145, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0.76f, tween(165, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.10f, tween(180))
+                        rig.scaleXAnim.animateTo(1.04f, tween(200))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.60f))
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(160))
+                        delay(380)
+                        rig.extraPoseAnim.animateTo(0f, tween(240))
+                    }
+                }
+            }
+            5 -> {
+                // 6. Fairy Wand Ribbon Twirl: dainty anticipation -> counter-clockwise (-360°) wand spin + curtsy finish
+                onMoodChange(PipMood.FEVER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(860, easing = LinearEasing)) }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(150))
+                        delay(340)
+                        rig.extraPoseAnim.animateTo(0f, tween(240))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.08f, tween(80))
+                        rig.jumpAnim.animateTo(0.92f, tween(220, easing = FastOutSlowInEasing))
+                        delay(170)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        delay(80)
+                        rig.tiltAnim.animateTo(-360f, tween(550, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.snapTo(0f)
+                    }
+                }
+            }
+            6 -> {
+                // 7. Crystal Slipper Double Heel-Click: crisp two-beat ballet hop clicking crystal heels mid-air!
+                onMoodChange(PipMood.CHEER)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(840, easing = LinearEasing)) }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.10f, tween(80))
+                        rig.jumpAnim.animateTo(0.88f, tween(155, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0.18f, tween(135, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.28f, tween(165, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.60f))
+                    }
+                    launch {
+                        rig.tiltAnim.animateTo(-10f, tween(150))
+                        rig.tiltAnim.animateTo(10f, tween(170))
+                        rig.tiltAnim.animateTo(0f, spring(dampingRatio = 0.62f))
+                    }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.10f, tween(80))
+                        rig.scaleXAnim.animateTo(0.93f, tween(150))
+                        rig.scaleXAnim.animateTo(1.10f, tween(130))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.58f))
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(140))
+                        delay(380)
+                        rig.extraPoseAnim.animateTo(0f, tween(220))
+                    }
+                }
+            }
+            else -> {
+                // 8. Stroke-of-Midnight Grand Finale: double anticipation -> sky-high 360° spin + full gown bloom
+                onMoodChange(PipMood.VICTORY)
+                coroutineScope {
+                    launch { rig.burstProgress.animateTo(1f, tween(1020, easing = LinearEasing)) }
+                    launch {
+                        rig.scaleXAnim.animateTo(1.18f, tween(110, easing = FastOutSlowInEasing))
+                        rig.scaleXAnim.animateTo(0.88f, tween(140, easing = FastOutSlowInEasing))
+                        delay(260)
+                        rig.scaleXAnim.animateTo(1.10f, tween(110))
+                        rig.scaleXAnim.animateTo(1f, spring(dampingRatio = 0.56f))
+                    }
+                    launch {
+                        rig.scaleYAnim.animateTo(0.82f, tween(110, easing = FastOutSlowInEasing))
+                        rig.scaleYAnim.animateTo(1.16f, tween(140, easing = FastOutSlowInEasing))
+                        delay(260)
+                        rig.scaleYAnim.animateTo(0.90f, tween(110))
+                        rig.scaleYAnim.animateTo(1f, spring(dampingRatio = 0.56f))
+                    }
+                    launch {
+                        rig.jumpAnim.animateTo(-0.14f, tween(110, easing = FastOutSlowInEasing))
+                        rig.jumpAnim.animateTo(1.46f, spring(dampingRatio = 0.46f, stiffness = Spring.StiffnessMediumLow))
+                        delay(200)
+                        rig.jumpAnim.animateTo(0f, spring(dampingRatio = 0.64f, stiffness = Spring.StiffnessLow))
+                    }
+                    launch {
+                        delay(110)
+                        rig.tiltAnim.animateTo(360f, tween(580, easing = FastOutSlowInEasing))
+                        rig.tiltAnim.snapTo(0f)
+                    }
+                    launch {
+                        rig.extraPoseAnim.animateTo(1f, tween(180))
+                        delay(420)
+                        rig.extraPoseAnim.animateTo(0f, tween(280))
+                    }
+                }
+            }
+        }
+
         else -> {
             // Safe fallback
             onMoodChange(PipMood.CHEER)
@@ -2151,6 +2416,123 @@ internal fun DrawScope.drawMascotTrickBurst(
                     flicker = 1f,
                     softBokeh = false
                 )
+            }
+        }
+
+        "mascot_cinderella" -> {
+            // Cinderella (Midnight Princess): Pumpkin Coach, Golden XII Clockwork, Crystal Slippers & Bibbidi Ribbons
+            val center = Offset(cx, h * 0.46f)
+            val gold = Color(0xFFFDE68A)
+            val sapphire = Color(0xFF93C5FD)
+            when (trickIndex % 8) {
+                0 -> {
+                    // Expanding sapphire-gold ballroom waltz halo + swirling fairy stardust
+                    drawCircle(
+                        color = gold.copy(alpha = alpha * 0.74f),
+                        radius = w * (0.20f + bp * 0.34f),
+                        center = center,
+                        style = Stroke(width = (w * 0.022f * alpha).coerceAtLeast(1f))
+                    )
+                    for (i in 0 until 8) {
+                        val a = (i / 8.0) * 2.0 * PI + bp * 1.4
+                        val dist = w * (0.22f + bp * 0.30f)
+                        drawStarSpark(
+                            Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist * 0.90f).toFloat()),
+                            w * 0.048f * alpha,
+                            if (i % 2 == 0) gold.copy(alpha = alpha) else sapphire.copy(alpha = alpha)
+                        )
+                    }
+                }
+                4 -> {
+                    // Gliding Enchanted Pumpkin Coach sweeping beneath her waltz + golden starlight spokes
+                    val glideX = cx + (-0.30f + bp * 0.60f) * w
+                    drawPumpkinCoachSilhouette(
+                        center = Offset(glideX, h * 0.80f),
+                        width = w * 0.42f,
+                        phase = bp * 5.0f,
+                        goldColor = gold.copy(alpha = alpha * 0.92f),
+                        carriageColor = sapphire.copy(alpha = alpha * 0.86f),
+                        strokeWidth = (w * 0.015f).coerceAtLeast(1.0f)
+                    )
+                    for (i in 0 until 6) {
+                        val a = (i / 6.0) * 2.0 * PI + bp * 1.5
+                        val dist = w * (0.22f + bp * 0.28f)
+                        drawStarSpark(
+                            Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist * 0.85f).toFloat()),
+                            w * 0.042f * alpha,
+                            if (i % 2 == 0) gold.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
+                        )
+                    }
+                }
+                1, 6 -> {
+                    // Twin orbiting faceted Crystal Glass Slippers + sparkling heel-click diamond dust
+                    for (k in 0..1) {
+                        val a = bp * 1.8 * PI + k * PI
+                        val sx = cx + (cos(a) * w * (0.24f + bp * 0.16f)).toFloat()
+                        val sy = center.y + (sin(a) * h * 0.16f).toFloat()
+                        drawCrystalGlassSlipper(Offset(sx, sy), w * 0.115f, flipped = k == 1, alpha = alpha)
+                    }
+                    for (i in 0 until 6) {
+                        val a = (i / 6.0) * 2.0 * PI - bp
+                        val dist = w * (0.18f + bp * 0.28f)
+                        drawStarSpark(
+                            Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist).toFloat()),
+                            w * 0.044f * alpha,
+                            if (i % 2 == 0) Color.White.copy(alpha = alpha) else sapphire.copy(alpha = alpha)
+                        )
+                    }
+                }
+                2, 5 -> {
+                    // Bibbidi-Bobbidi sweeping dual fairy-dust ribbon arcs & golden stars
+                    for (ring in 0..2) {
+                        val arcR = w * (0.18f + bp * 0.28f + ring * 0.06f)
+                        drawArc(
+                            color = (when (ring) {
+                                0 -> gold
+                                1 -> sapphire
+                                else -> Color.White
+                            }).copy(alpha = alpha * 0.86f),
+                            startAngle = -145f + bp * 130f + ring * 52f,
+                            sweepAngle = 128f,
+                            useCenter = false,
+                            topLeft = Offset(cx - arcR, center.y - arcR * 0.85f),
+                            size = Size(arcR * 2f, arcR * 1.70f),
+                            style = Stroke(width = (w * (0.022f - ring * 0.004f) * alpha).coerceAtLeast(1.0f), cap = StrokeCap.Round)
+                        )
+                    }
+                    for (i in 0 until 7) {
+                        val a = (i / 7.0) * 2.0 * PI + bp * 1.6
+                        val dist = w * (0.19f + bp * 0.30f)
+                        drawStarSpark(
+                            Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist).toFloat()),
+                            w * 0.050f * alpha,
+                            if (i % 2 == 0) gold.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
+                        )
+                    }
+                }
+                else -> {
+                    // Stroke-of-Midnight Grand Clock Mandala + chime ripple + hovering crystal slipper crest
+                    drawCircle(
+                        color = sapphire.copy(alpha = alpha * 0.45f),
+                        radius = w * (0.24f + bp * 0.38f),
+                        center = center,
+                        style = Stroke(width = (w * 0.014f * alpha).coerceAtLeast(0.9f))
+                    )
+                    drawMidnightClockMandala(
+                        center = center,
+                        radius = w * (0.20f + bp * 0.34f),
+                        phase = bp * 3f,
+                        goldColor = gold.copy(alpha = alpha * 0.90f),
+                        accentColor = sapphire.copy(alpha = alpha * 0.85f),
+                        strokeWidth = (w * 0.018f * alpha).coerceAtLeast(1f)
+                    )
+                    drawCrystalGlassSlipper(
+                        center = Offset(cx, h * (0.26f - bp * 0.14f)),
+                        size = w * 0.125f,
+                        flipped = false,
+                        alpha = alpha
+                    )
+                }
             }
         }
 

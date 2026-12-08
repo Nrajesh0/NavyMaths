@@ -3,21 +3,48 @@ package com.example.data.model
 object GameCatalog {
 
     const val FROST_QUEEN_MASCOT_ID = "mascot_frost_queen"
+    const val CINDERELLA_MASCOT_ID = "mascot_cinderella"
     const val AURELIA_MASCOT_ID = "mascot_aurelia"
 
-    // Feature toggle to keep Aurelia completely hidden from user-facing UI until ready to launch
+    // Feature toggles to keep Aurelia (Limited #2) and Ella (Limited #3) hidden from user-facing UI until ready to launch
     const val SHOW_AURELIA_EVENT = false
+    const val SHOW_CINDERELLA_EVENT = false
 
     const val FROST_EVENT_DURATION_DAYS = 30
     const val FROST_PROMO_MAX_POPUPS = 3
     const val FROST_PROMO_CODE = "GETFREYA"
+    const val LIMITED_2_PROMO_CODE = "GETLIMITED2"
+    const val LIMITED_3_PROMO_CODE = "GETLIMITED3"
+    const val UNHIDE_LIMITED_2_MARKER = "secret_unhide_limited_2"
+    const val UNHIDE_LIMITED_3_MARKER = "secret_unhide_limited_3"
+
+    @Volatile
+    var aureliaUnhiddenByCode: Boolean = false
+
+    @Volatile
+    var cinderellaUnhiddenByCode: Boolean = false
+
+    val isAureliaEventActive: Boolean
+        get() = SHOW_AURELIA_EVENT || aureliaUnhiddenByCode
+
+    val isCinderellaEventActive: Boolean
+        get() = SHOW_CINDERELLA_EVENT || cinderellaUnhiddenByCode
+
+    fun resetHiddenEventOverridesForTesting() {
+        aureliaUnhiddenByCode = false
+        cinderellaUnhiddenByCode = false
+    }
     const val DEFAULT_THEME_ID = "theme_default"
     const val FROST_THEME_BOREALIS_ID = "fx_frost_blizzard"
     const val FROST_THEME_GLACIER_ID = "fx_glacier_palace"
+    const val CINDERELLA_THEME_MIDNIGHT_BALL_ID = "theme_midnight_ball"
+    const val CINDERELLA_THEME_GLASS_SLIPPER_ID = "theme_glass_slipper"
     val frostGiftThemeIds: List<String> = listOf(FROST_THEME_BOREALIS_ID, FROST_THEME_GLACIER_ID)
     val fullAppThemeRewardIds: Set<String> = setOf(
         FROST_THEME_BOREALIS_ID,
         FROST_THEME_GLACIER_ID,
+        CINDERELLA_THEME_MIDNIGHT_BALL_ID,
+        CINDERELLA_THEME_GLASS_SLIPPER_ID,
         "fx_sky_lanterns",
         "fx_sundrop_bloom"
     )
@@ -94,6 +121,19 @@ object GameCatalog {
             costCoins = 6000,
             defaultColorHex = 0xFF38BDF8,
             accentHex = 0xFF38BDF8,
+            isLimitedTime = true,
+            limitedDurationDays = FROST_EVENT_DURATION_DAYS,
+            limitedTagline = "30-Day Limited Event · Keep Forever Once Unlocked"
+        ),
+        MascotDefinition(
+            id = CINDERELLA_MASCOT_ID,
+            name = "Ella",
+            speciesLabel = "Midnight Princess",
+            personality = "Graceful ballroom dreamer with twinkling glass slippers & Bibbidi-Bobbidi starlight",
+            perkLabel = "+25% All Rewards",
+            costCoins = 5500,
+            defaultColorHex = 0xFF60A5FA,
+            accentHex = 0xFF3B82F6,
             isLimitedTime = true,
             limitedDurationDays = FROST_EVENT_DURATION_DAYS,
             limitedTagline = "30-Day Limited Event · Keep Forever Once Unlocked"
@@ -240,6 +280,8 @@ object GameCatalog {
         RewardItem("hat_pebble_chef", "Holo HUD Crest", "Aero Exclusive · Holographic cyan HUD & golden ear-fins", RewardCategory.HAT, 1600, 0xFFDC2626, "chef", exclusiveMascotId = "mascot_pebble"),
         RewardItem("hat_frost_tiara", "Glacier Diadem", "Freya Exclusive · Sculpted diamond-ice crown with hovering crystal prism", RewardCategory.HAT, 1800, 0xFF38BDF8, "frost_tiara", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("hat_frost_veil_crown", "Snowflake Coronet", "Freya Exclusive · Woven crystal-braid snowflakes & floating ice halo", RewardCategory.HAT, 950, 0xFF7DD3FC, "frost_veil_crown", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("hat_glass_tiara", "Glass Slipper Tiara", "Ella Exclusive · Faceted diamond crystal crown with sapphire heart crest", RewardCategory.HAT, 1400, 0xFF60A5FA, "glass_tiara", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("hat_bibbidi_fascinator", "Bibbidi Silk Bow", "Ella Exclusive · Velvet sapphire satin ribbon bow with pearl clasp", RewardCategory.HAT, 850, 0xFFFDE68A, "bibbidi_bow", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("hat_sun_diadem", "Solstice Tiara", "Aurelia Exclusive · Golden filigree diadem with amethyst jewel (Free Trial)", RewardCategory.HAT, 0, 0xFFFBBF24, "sun_diadem", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("hat_floral_braid_crown", "Wildflower Garland", "Aurelia Exclusive · Woven blossom flower crown & perched golden butterfly", RewardCategory.HAT, 650, 0xFFC084FC, "floral_crown", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("hat_pascal_pal", "Crownling Pal", "Aurelia Exclusive · Tiny crowned emerald chameleon perched on her hair", RewardCategory.HAT, 980, 0xFF10B981, "pascal_pal", exclusiveMascotId = AURELIA_MASCOT_ID),
@@ -251,11 +293,15 @@ object GameCatalog {
         RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 780, 0xFF6366F1, "orbit"),
         RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 1150, 0xFF18B86A, "lightning"),
         RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 1850, 0xFFEC4899, "aurora"),
+        RewardItem("fx_fairy_godmother", "Bibbidi Sparkle", "Ella Exclusive · Golden fairy-wand ribbons & rising ballroom stardust", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("fx_midnight_chime", "Midnight XII Chime", "Ella Exclusive · Rotating golden XII clockwork mandala & crystal slippers", RewardCategory.FX, 1150, 0xFF60A5FA, "midnight_chime", exclusiveMascotId = CINDERELLA_MASCOT_ID),
 
         // Full-App UI Themes (Separate from Mascot Effects!)
         RewardItem(DEFAULT_THEME_ID, "Standard UI", "Uses your Settings palette & accent color", RewardCategory.THEME, 0, 0xFF94A3B8, "default"),
         RewardItem(FROST_THEME_BOREALIS_ID, "Borealis Night UI", "Freya Gift · Full-app northern lights theme, aurora veil & crystal snowfall", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
         RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · Frosted Arctic glass cards, crystal rims & icy mist", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Midnight Ball UI", "Ella Exclusive · Royal palace chandeliers, XII clockwork dials, gilded card filigree & gliding pumpkin coach", RewardCategory.THEME, 1200, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Crystal Slipper UI", "Ella Exclusive · Grand palace staircase prisms, crystal slipper watermarks & rising fairy starlight", RewardCategory.THEME, 1400, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("fx_sky_lanterns", "Lantern Night UI", "Aurelia Exclusive · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 950, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("fx_sundrop_bloom", "Sundrop Bloom UI", "Aurelia Exclusive · Full-app sunlit ivory & violet theme with drifting blossoms", RewardCategory.THEME, 1450, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID),
 
@@ -268,6 +314,8 @@ object GameCatalog {
         RewardItem("color_midnight", "Obsidian Star", "Sleek midnight indigo collector coat", RewardCategory.COLOR, 1450, 0xFF334155, "midnight"),
         RewardItem("color_aurora_emerald", "Borealis Gown", "Freya Exclusive · Shimmering northern-lights emerald & amethyst frost silk", RewardCategory.COLOR, 850, 0xFF2DD4BF, "aurora_emerald", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("color_midnight_glacier", "Sapphire Solstice", "Freya Exclusive · Deep royal obsidian ice velvet & silver-cyan lattice", RewardCategory.COLOR, 1350, 0xFF0284C7, "midnight_glacier", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("color_midnight_waltz", "Midnight Velvet", "Ella Exclusive · Deep royal sapphire velvet gown with spun champagne-gold filigree", RewardCategory.COLOR, 950, 0xFF2563EB, "midnight_waltz", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("color_pink_blossom_gown", "Ballroom Rose Silk", "Ella Exclusive · Fairytale pastel blush-rose silk gown with pearl sash", RewardCategory.COLOR, 750, 0xFFF472B6, "pink_blossom_gown", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("color_sundrop_silk", "Corona Sun-Gown", "Aurelia Exclusive · Royal magenta corset with spun champagne-gold silk", RewardCategory.COLOR, 780, 0xFFF59E0B, "sundrop_silk", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("color_twilight_lagoon", "Lantern Velvet", "Aurelia Exclusive · Midnight twilight indigo velvet & glowing lilac trim", RewardCategory.COLOR, 1100, 0xFF6D28D9, "twilight_lagoon", exclusiveMascotId = AURELIA_MASCOT_ID),
 
@@ -343,7 +391,8 @@ object GameCatalog {
         firstSeenEpochDay: Long,
         todayEpochDay: Long
     ): Boolean {
-        if (!SHOW_AURELIA_EVENT && mascot.id == AURELIA_MASCOT_ID) return false
+        if (!isAureliaEventActive && mascot.id == AURELIA_MASCOT_ID) return false
+        if (!isCinderellaEventActive && mascot.id == CINDERELLA_MASCOT_ID) return false
         if (!mascot.isLimitedTime) return true
         if (isOwned) return true
         return limitedEventDaysRemaining(firstSeenEpochDay, todayEpochDay, mascot.limitedDurationDays) > 0
@@ -360,7 +409,8 @@ object GameCatalog {
         todayEpochDay: Long
     ): Boolean {
         val requiredMascotId = item.exclusiveMascotId ?: return true
-        if (!SHOW_AURELIA_EVENT && requiredMascotId == AURELIA_MASCOT_ID) return false
+        if (!isAureliaEventActive && requiredMascotId == AURELIA_MASCOT_ID) return false
+        if (!isCinderellaEventActive && requiredMascotId == CINDERELLA_MASCOT_ID) return false
         if (unlockedRewardIds.contains(item.id)) return true
         val mascot = mascots.firstOrNull { it.id == requiredMascotId } ?: return true
         val ownsMascot = unlockedRewardIds.contains(requiredMascotId)

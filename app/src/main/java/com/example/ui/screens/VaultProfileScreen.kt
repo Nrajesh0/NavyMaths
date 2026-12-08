@@ -170,8 +170,21 @@ fun VaultProfileScreen(
         )
     }
     val trialMascots = visibleMascots.filter { it.isTrial }
-    val promoLimitedMascots = visibleMascots.filter { it.isLimitedTime && !it.isTrial && !unlockedRewardIds.contains(it.id) }
-    val gridMascots = visibleMascots.filterNot { it.isTrial || (it.isLimitedTime && !unlockedRewardIds.contains(it.id)) }
+    val promoLimitedMascots = visibleMascots.filter {
+        it.isLimitedTime && !it.isTrial &&
+            it.id != GameCatalog.CINDERELLA_MASCOT_ID &&
+            !unlockedRewardIds.contains(it.id)
+    }
+    val cinderellaShowcaseMascots = visibleMascots.filter {
+        !it.isTrial &&
+            it.id == GameCatalog.CINDERELLA_MASCOT_ID &&
+            !unlockedRewardIds.contains(it.id)
+    }
+    val gridMascots = visibleMascots.filterNot {
+        it.isTrial ||
+            (it.isLimitedTime && !unlockedRewardIds.contains(it.id)) ||
+            (it.id == GameCatalog.CINDERELLA_MASCOT_ID && !unlockedRewardIds.contains(it.id))
+    }
     val filteredRewards = GameCatalog.rewards.filter { reward ->
         reward.category == selectedCategory && GameCatalog.isRewardVisibleInShop(
             item = reward,
@@ -462,19 +475,44 @@ fun VaultProfileScreen(
                     ) {
                         items(RewardCategory.entries) { cat ->
                             val selected = selectedCategory == cat
+                            val catSelectedFill = if (palette.isSpatialGlass && palette.dockActiveBg != Color.Unspecified) {
+                                palette.dockActiveBg
+                            } else {
+                                palette.heroSurface
+                            }
+                            val catSelectedInk = if (palette.isSpatialGlass && palette.dockActiveInk != Color.Unspecified) {
+                                palette.dockActiveInk
+                            } else {
+                                palette.heroInk
+                            }
+                            val catUnselectedFill = if (palette.isSpatialGlass) {
+                                palette.glassCardSurface
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
+                            val catBorder = when {
+                                selected -> null
+                                palette.isSpatialGlass -> BorderStroke(
+                                    0.95.dp,
+                                    Brush.linearGradient(listOf(palette.glassRimTop, palette.glassRimBottom))
+                                )
+                                palette.isDark -> BorderStroke(0.8.dp, palette.border.copy(alpha = 0.45f))
+                                else -> BorderStroke(0.8.dp, palette.border.copy(alpha = 0.35f))
+                            }
                             Surface(
                                 onClick = {
                                     SoundEffectEngine.playTap()
                                     selectedCategory = cat
                                 },
                                 shape = RoundedCornerShape(50),
-                                color = if (selected) palette.dockSurface else MaterialTheme.colorScheme.surface,
-                                shadowElevation = if (selected || palette.isDark) 0.dp else 1.dp,
+                                color = if (selected) catSelectedFill else catUnselectedFill,
+                                border = catBorder,
+                                shadowElevation = if (selected || palette.isDark || palette.isSpatialGlass) 0.dp else 1.dp,
                                 modifier = Modifier.testTag("vault_cat_${cat.name.lowercase()}")
                             ) {
                                 Text(
                                     text = cat.label,
-                                    color = if (selected) palette.heroInk else MaterialTheme.colorScheme.onSurface,
+                                    color = if (selected) catSelectedInk else MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                                     ),
@@ -488,7 +526,7 @@ fun VaultProfileScreen(
 
             // FEATURED FREE TRIAL + LIMITED-TIME SHOWCASE + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
             if (selectedCategory == RewardCategory.MASCOT) {
-                if (GameCatalog.SHOW_AURELIA_EVENT) {
+                if (GameCatalog.isAureliaEventActive) {
                     items(trialMascots, key = { "trial_${it.id}" }) { mascot ->
                         val unlocked = unlockedRewardIds.contains(mascot.id)
                         val equipped = profile.equippedMascotId == mascot.id
@@ -536,6 +574,28 @@ fun VaultProfileScreen(
                             onBuyOrEquipMascot(mascot)
                         }
                     )
+                }
+
+                if (GameCatalog.isCinderellaEventActive) {
+                    items(cinderellaShowcaseMascots, key = { "showcase_${it.id}" }) { mascot ->
+                        val unlocked = unlockedRewardIds.contains(mascot.id)
+                        val equipped = profile.equippedMascotId == mascot.id
+                        CinderellaShowcaseCard(
+                            mascot = mascot,
+                            unlocked = unlocked,
+                            equipped = equipped,
+                            sparkCoins = profile.sparkCoins,
+                            hapticsEnabled = profile.hapticsEnabled,
+                            onBuyOrEquip = {
+                                val canProceed = unlocked || profile.sparkCoins >= mascot.costCoins || mascot.costCoins == 0
+                                if (canProceed) {
+                                    lastEquippedLabel = mascot.name
+                                    equipNonce++
+                                }
+                                onBuyOrEquipMascot(mascot)
+                            }
+                        )
+                    }
                 }
 
                 items(gridMascots.chunked(2)) { pair ->
@@ -719,7 +779,7 @@ fun VaultProfileScreen(
                                     Icon(
                                         Icons.Rounded.Star,
                                         contentDescription = null,
-                                        tint = palette.amber,
+                                        tint = if (palette.isDark) palette.amber else palette.amberDeep,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -829,6 +889,7 @@ fun VaultProfileScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     val isFrostExclusive = item.exclusiveMascotId == GameCatalog.FROST_QUEEN_MASCOT_ID
+                                    val isCinderellaExclusive = item.exclusiveMascotId == GameCatalog.CINDERELLA_MASCOT_ID
                                     val isAureliaExclusive = item.exclusiveMascotId == GameCatalog.AURELIA_MASCOT_ID
                                     val isThemeCategory = item.category == RewardCategory.THEME
                                     val isFullAppTheme = isThemeCategory && item.id != GameCatalog.DEFAULT_THEME_ID
@@ -850,11 +911,37 @@ fun VaultProfileScreen(
                                                 ),
                                                 shape = previewShape
                                             )
+                                        item.id == GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID -> Modifier
+                                            .fillMaxWidth()
+                                            .height(80.dp)
+                                            .clip(previewShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFFFFFFFF), Color(0xFFDBEAFE))
+                                                )
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                brush = Brush.linearGradient(
+                                                    listOf(Color.White, Color(0xFF93C5FD).copy(alpha = 0.65f))
+                                                ),
+                                                shape = previewShape
+                                            )
                                         isFrostExclusive -> Modifier
                                             .fillMaxWidth()
                                             .height(80.dp)
                                             .clip(previewShape)
                                             .background(Color(0xFF0A203A))
+                                        isCinderellaExclusive -> Modifier
+                                            .fillMaxWidth()
+                                            .height(80.dp)
+                                            .clip(previewShape)
+                                            .background(Color(0xFF0A1636))
+                                            .border(
+                                                width = 1.dp,
+                                                color = Color(0xFFFDE68A).copy(alpha = 0.36f),
+                                                shape = previewShape
+                                            )
                                         isAureliaExclusive -> Modifier
                                             .fillMaxWidth()
                                             .height(80.dp)
@@ -865,6 +952,11 @@ fun VaultProfileScreen(
                                             .height(80.dp)
                                             .clip(previewShape)
                                             .background(palette.subtleSurface)
+                                            .border(
+                                                width = 1.dp,
+                                                color = palette.border.copy(alpha = 0.48f),
+                                                shape = previewShape
+                                            )
                                     }
                                     Box(
                                         modifier = previewModifier,
@@ -886,7 +978,7 @@ fun VaultProfileScreen(
                                                     else -> "fx_none"
                                                 },
                                                 size = 64.dp,
-                                                animated = equipped || (isFullAppTheme && (isFrostExclusive || isAureliaExclusive))
+                                                animated = equipped || (isFullAppTheme && (isFrostExclusive || isCinderellaExclusive || isAureliaExclusive))
                                             )
                                         } else {
                                             Box(
@@ -918,7 +1010,11 @@ fun VaultProfileScreen(
                                         } else if (isFullAppTheme) {
                                             Surface(
                                                 shape = RoundedCornerShape(50),
-                                                color = if (isFrostExclusive) Color(0xFF67E8F9) else Color(0xFFFBBF24),
+                                                color = when {
+                                                    isFrostExclusive -> Color(0xFF67E8F9)
+                                                    isCinderellaExclusive -> Color(0xFFFDE68A)
+                                                    else -> Color(0xFFFBBF24)
+                                                },
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .padding(6.dp)
@@ -930,7 +1026,11 @@ fun VaultProfileScreen(
                                                         fontWeight = FontWeight.ExtraBold,
                                                         fontSize = 9.sp
                                                     ),
-                                                    color = if (isFrostExclusive) Color(0xFF041629) else Color(0xFF251202),
+                                                    color = when {
+                                                        isFrostExclusive -> Color(0xFF041629)
+                                                        isCinderellaExclusive -> Color(0xFF221703)
+                                                        else -> Color(0xFF251202)
+                                                    },
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -959,7 +1059,8 @@ fun VaultProfileScreen(
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center,
-                                            maxLines = 1,
+                                            maxLines = 2,
+                                            minLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
@@ -984,7 +1085,7 @@ fun VaultProfileScreen(
                                                     )
                                                     Spacer(Modifier.width(4.dp))
                                                     Text(
-                                                        text = if (item.isGift) "Gift w/ Freya" else "Locked",
+                                                        text = if (item.isGift) "Gift w/ ${exclusiveMascot.name}" else "Locked",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -1597,3 +1698,275 @@ private fun TrialSunLanternShowcaseCard(
         }
     }
 }
+
+@Composable
+private fun CinderellaShowcaseCard(
+    mascot: MascotDefinition,
+    unlocked: Boolean,
+    equipped: Boolean,
+    sparkCoins: Int,
+    hapticsEnabled: Boolean,
+    onBuyOrEquip: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var previewTrickNonce by remember { mutableIntStateOf(0) }
+    val canAfford = sparkCoins >= mascot.costCoins
+
+    val borderColor = when {
+        equipped -> Color(0xFFFDE68A)
+        unlocked -> Color(0xFF60A5FA).copy(alpha = 0.78f)
+        else -> Color(0xFFFBBF24).copy(alpha = 0.56f)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF061026),
+        border = BorderStroke(if (equipped) 1.6.dp else 1.1.dp, borderColor),
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cinderella_showcase_${mascot.id}")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithCache {
+                    val bgGradient = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF060F26),
+                            Color(0xFF0D214F),
+                            Color(0xFF17316B)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height)
+                    )
+                    val ballroomGlow = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF60A5FA).copy(alpha = 0.28f),
+                            Color(0xFFFBBF24).copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.24f, size.height * 0.54f),
+                        radius = size.width * 0.58f
+                    )
+                    val chandelierShimmer = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFFDE68A).copy(alpha = 0.18f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.90f, size.height * 0.14f),
+                        radius = size.width * 0.44f
+                    )
+                    onDrawBehind {
+                        drawRect(brush = bgGradient)
+                        drawRect(brush = ballroomGlow)
+                        drawRect(brush = chandelierShimmer)
+                    }
+                }
+                .padding(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF132652),
+                        border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.62f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color(0xFFFDE68A),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "ROYAL BALLROOM",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                color = Color(0xFFFFFBEB),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF15315E),
+                        border = BorderStroke(0.8.dp, Color(0xFF60A5FA).copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = mascot.perkLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color(0xFFBAE6FD),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(116.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF0A1636))
+                                .drawWithCache {
+                                    val halo = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFFDE68A).copy(alpha = 0.28f),
+                                            Color(0xFF60A5FA).copy(alpha = 0.16f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                    onDrawBehind {
+                                        drawCircle(brush = halo)
+                                    }
+                                }
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    previewTrickNonce++
+                                    if (hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    SoundEffectEngine.playMascotJoy(previewTrickNonce, mascot.id)
+                                }
+                                .testTag("cinderella_preview_tap_${mascot.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MascotAvatar2D(
+                                mascotId = mascot.id,
+                                mood = PipMood.IDLE,
+                                hatId = "hat_glass_tiara",
+                                colorId = "color_default",
+                                fxId = "fx_fairy_godmother",
+                                size = 108.dp,
+                                animated = true,
+                                trickNonce = previewTrickNonce
+                            )
+                        }
+                        Text(
+                            text = "Tap to waltz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFDE68A).copy(alpha = 0.88f)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = mascot.name,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = BricolageFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = mascot.speciesLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = Color(0xFFFDE68A),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Crystal glass slippers, spinning fairy star wand, 8 waltz animations & exclusive Midnight Ball + Crystal Slipper UI themes!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFDBEAFE).copy(alpha = 0.90f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(Modifier.height(2.dp))
+
+                        when {
+                            equipped -> {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF173566),
+                                    border = BorderStroke(1.dp, Color(0xFFFDE68A).copy(alpha = 0.78f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(40.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFDE68A),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Active Companion",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    }
+                                }
+                            }
+                            unlocked -> {
+                                ChunkyButton(
+                                    text = "Select ${mascot.name}",
+                                    containerColor = Color(0xFF60A5FA),
+                                    contentColor = Color(0xFF041226),
+                                    height = 40.dp,
+                                    onClick = onBuyOrEquip,
+                                    testTag = "equip_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            else -> {
+                                ChunkyButton(
+                                    text = "Unlock · 5,500c",
+                                    containerColor = if (canAfford) Color(0xFFFDE68A) else Color(0xFF172C57),
+                                    contentColor = if (canAfford) Color(0xFF221703) else Color(0xFFBAE6FD),
+                                    height = 40.dp,
+                                    onClick = onBuyOrEquip,
+                                    testTag = "buy_${mascot.id}",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

@@ -16,6 +16,12 @@ import java.util.Calendar
  */
 object CompanionVoice {
 
+    private fun resolveVisibleMascotId(mascotId: String): String = when {
+        mascotId == GameCatalog.AURELIA_MASCOT_ID && !GameCatalog.isAureliaEventActive -> "mascot_pip"
+        mascotId == GameCatalog.CINDERELLA_MASCOT_ID && !GameCatalog.isCinderellaEventActive -> "mascot_pip"
+        else -> mascotId
+    }
+
     private fun timeOfDayGreeting(hour: Int): String = when (hour) {
         in 5..11 -> "Morning"
         in 12..16 -> "Hey"
@@ -30,16 +36,18 @@ object CompanionVoice {
         totalSolved: Int,
         hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     ): String {
+        val visibleMascotId = resolveVisibleMascotId(mascotId)
         val greet = timeOfDayGreeting(hour)
         val firstName = userName.trim().ifEmpty { "friend" }
         if (streak >= 5 && totalSolved % 3 == 0) {
-            return when (mascotId) {
+            return when (visibleMascotId) {
                 "mascot_mochi" -> "$streak days together, $firstName! Soft & steady!"
                 "mascot_kibo" -> "$streak-day cadence, $firstName. Statistically rare."
                 "mascot_pebble" -> "$streak days at Mach speed, $firstName! Arc core at 100%!"
                 "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
                 "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
                 "mascot_frost_queen" -> "$streak days of glacial poise, $firstName. Unstoppable grace!"
+                "mascot_cinderella" -> "$streak days shining brighter than a glass slipper, $firstName! Every stroke of midnight brings a new record!"
                 "mascot_aurelia" -> "$streak glowing days together, $firstName! Every lantern shines brighter!"
                 "mascot_solenne" -> "$streak days of stained-glass radiance, $firstName! The cathedral rose shines for you!"
                 "mascot_lyra" -> "$streak-DAY PAINT STREAK, $firstName!! Pascal and I painted a golden trophy on the wall!"
@@ -48,7 +56,7 @@ object CompanionVoice {
             }
         }
 
-        return when (mascotId) {
+        return when (visibleMascotId) {
             "mascot_mochi" -> when (hour) {
                 in 5..11 -> "Soft morning, $firstName~ Ready for a cozy round?"
                 in 22..23, in 0..4 -> "Midnight clouds, $firstName. One gentle sprint?"
@@ -78,6 +86,12 @@ object CompanionVoice {
                 in 12..16 -> "Welcome back, $firstName. Poise, precision, and crystal speed."
                 in 17..20 -> "Twilight frost settles in, $firstName. Ready for a radiant run?"
                 else -> "The aurora dances bright tonight, $firstName. Shall we begin?"
+            }
+            "mascot_cinderella" -> when (hour) {
+                in 5..11 -> "Morning bells chime, $firstName! A kind heart and sharp mind beat any clock!"
+                in 12..16 -> "Welcome to the palace ballroom, $firstName~ Ready for a sparkling run?"
+                in 17..20 -> "Golden twilight before the ball, $firstName! Glass slippers laced and ready!"
+                else -> "Nearly twelve midnight, $firstName — let's claim one final crystal victory!"
             }
             "mascot_aurelia" -> when (hour) {
                 in 5..11 -> "Golden sunrise, $firstName! Let's light up a brand-new day!"
@@ -116,8 +130,9 @@ object CompanionVoice {
         userName: String,
         hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     ): String {
+        val visibleMascotId = resolveVisibleMascotId(mascotId)
         val firstName = userName.trim().ifEmpty { "friend" }
-        return when (mascotId) {
+        return when (visibleMascotId) {
             "mascot_mochi" -> "Yay, wardrobe time, $firstName! Pastel mood today?"
             "mascot_kibo" -> "Select precision gear, $firstName."
             "mascot_pebble" -> "Armor bay open, $firstName! Which paint job are we flying?"
@@ -127,6 +142,11 @@ object CompanionVoice {
                 in 5..11 -> "Morning light in the ice atelier, $firstName. Shall we weave a new look?"
                 in 20..23, in 0..4 -> "Starlight shimmers across the crystal hall, $firstName. Pick our regalia."
                 else -> "The ice palace atelier awaits, $firstName. Ready for frost couture?"
+            }
+            "mascot_cinderella" -> when (hour) {
+                in 5..11 -> "Morning sunlight in the royal dressing room, $firstName! Shall we style our gown?"
+                in 20..23, in 0..4 -> "Midnight stardust fills the ballroom mirror, $firstName~ Tap me to dance!"
+                else -> "Welcome to the ballroom atelier, $firstName! Pick our tiara or glass-slipper theme!"
             }
             "mascot_aurelia" -> when (hour) {
                 in 5..11 -> "Sunlight through the studio window, $firstName! Let's try a fairy-tale look~"
@@ -147,9 +167,10 @@ object CompanionVoice {
         seed: Int,
         inStudio: Boolean
     ): String {
+        val visibleMascotId = resolveVisibleMascotId(mascotId)
         val firstName = userName.trim().ifEmpty { "friend" }
         val pool = if (inStudio) {
-            when (mascotId) {
+            when (visibleMascotId) {
                 "mascot_mochi" -> listOf(
                     "Do fluffy ears go with everything?",
                     "Cloud colors feel extra lucky today~",
@@ -190,6 +211,14 @@ object CompanionVoice {
                     "You unlocked a 30-day sovereign, $firstName — let's shine forever!",
                     "Tap me again if you want to see another frost spell!"
                 )
+                "mascot_cinderella" -> listOf(
+                    "Even before midnight strikes twelve, a calm mind finishes well ahead of the clock!",
+                    "Bibbidi-Bobbidi-Boo! Watch golden wand sparks weave around our ballroom gown~",
+                    "Try Midnight Ball UI or Crystal Slipper UI in Themes — both transform the whole app!",
+                    "Notice my crystal glass slippers peeking out whenever I leap? Tap me to see!",
+                    "Poise in the first second makes every answer glide like a waltz, $firstName.",
+                    "Tap me again — I've practiced 8 royal dances just for this studio!"
+                )
                 "mascot_aurelia" -> listOf(
                     "Watch my golden braid sway — I wove fresh wildflowers in just for today!",
                     "Every floating lantern holds a tiny math wish, $firstName~",
@@ -224,7 +253,7 @@ object CompanionVoice {
                 )
             }
         } else {
-            when (mascotId) {
+            when (visibleMascotId) {
                 "mascot_mochi" -> listOf(
                     "Tiny breath in, crisp tap out~",
                     "Even 60 seconds blooms a streak!",
@@ -266,6 +295,14 @@ object CompanionVoice {
                     "A calm mind calculates twice as fast as a rushed one.",
                     "Your +25% sovereign blessing is active — go claim those coins!",
                     "Ready for a flurry of perfect streaks, $firstName?"
+                )
+                "mascot_cinderella" -> listOf(
+                    "Beat the stroke of midnight with crisp rhythmic taps, $firstName!",
+                    "12² = 144 — twelve chimes at midnight, twelve hours in gold~",
+                    "A gentle waltz beat keeps your focus steady under pressure.",
+                    "Every +25% coin and XP blessing adds royal stardust to your streak!",
+                    "Believe in the magic of practice — one crisp step at a time, $firstName!",
+                    "Crystal slipper precision: zero panic, pure confidence!"
                 )
                 "mascot_aurelia" -> listOf(
                     "Follow the golden glow, $firstName — every step lights the next!",
@@ -309,8 +346,9 @@ object CompanionVoice {
         userName: String,
         nonce: Int
     ): String {
+        val visibleMascotId = resolveVisibleMascotId(mascotId)
         val firstName = userName.trim().ifEmpty { "friend" }
-        val pool = when (mascotId) {
+        val pool = when (visibleMascotId) {
             "mascot_mochi" -> listOf(
                 "Eep! That tickles, $firstName~",
                 "Sending marshmallow luck!",
@@ -350,6 +388,16 @@ object CompanionVoice {
                 "Look up — I wove the northern lights across the sky!",
                 "A sovereign's curtsy for my favorite speedster~",
                 "Crystal supernova! Not even the fastest clock can melt our focus!"
+            )
+            "mascot_cinderella" -> listOf(
+                "A royal ballroom pirouette just for you, $firstName!",
+                "A graceful crystal curtsy — see how the glass slippers gleam?",
+                "Bibbidi-Bobbidi-Boo!! Pure fairy-wand stardust everywhere~",
+                "Eleven chimes... almost twelve! Hovering in midnight starlight!",
+                "Sweep the ballroom floor! Care to waltz to our next personal best?",
+                "Starlight wand twirl!! Golden magic ribbons across the hall!",
+                "Click-click! Even mid-air, glass slippers never lose their rhythm~",
+                "Stroke-of-Midnight Grand Finale!! Twelve golden chimes of triumph!"
             )
             "mascot_aurelia" -> listOf(
                 "Make a wish, $firstName! Watch our golden sky lanterns rise into twilight~",
@@ -406,7 +454,8 @@ object CompanionVoice {
         itemName: String,
         nonce: Int
     ): String {
-        return when (mascotId) {
+        val visibleMascotId = resolveVisibleMascotId(mascotId)
+        return when (visibleMascotId) {
             "mascot_mochi" -> listOf(
                 "Ooh, $itemName feels so soft and pretty!",
                 "Yay!! Look how cute $itemName is!",
@@ -448,6 +497,22 @@ object CompanionVoice {
                     "Now this is palace-worthy styling with $itemName!"
                 )[Math.floorMod(nonce, 6)]
             }
+            "mascot_cinderella" -> when (itemName) {
+                "Glass Slipper Tiara" -> "Oh, look how the sapphire diamond heart catches the chandelier light!"
+                "Bibbidi Silk Bow" -> "Crisp sapphire silk and champagne pearl — ready for the royal carriage!"
+                "Bibbidi Sparkle" -> "Bibbidi-Bobbidi-Boo! Fairy stardust and golden ribbons everywhere~"
+                "Midnight XII Chime" -> "Listen closely — twelve golden chimes and orbiting glass slippers!"
+                "Midnight Ball UI" -> "The whole palace just turned midnight sapphire and champagne gold!"
+                "Crystal Slipper UI" -> "Frosted pearl glass across every screen — clear and radiant as crystal!"
+                "Midnight Velvet" -> "Deep royal sapphire velvet with champagne filigree — pure midnight majesty!"
+                "Ballroom Rose Silk" -> "A rose-pink gown spun with love and ribbon — straight from a fairytale!"
+                else -> listOf(
+                    "$itemName feels straight out of the royal ballroom!",
+                    "Ooh, $itemName catches every wand sparkle beautifully~",
+                    "Graceful, luminous, and timeless — $itemName suits us!",
+                    "Glass slippers + $itemName? Unbeatable fairytale style!"
+                )[Math.floorMod(nonce, 4)]
+            }
             "mascot_aurelia", "mascot_solenne", "mascot_lyra", "mascot_seraphina" -> when (itemName) {
                 "Solstice Tiara" -> "Ooh, the Solstice Tiara! Look how the amethyst catches the golden glow!"
                 "Wildflower Garland" -> "Wisteria, sakura, and a golden butterfly — fresh out of Corona's meadow!"
@@ -471,13 +536,14 @@ object CompanionVoice {
         }
     }
 
-    fun unlockWelcomeLine(mascotId: String): String = when (mascotId) {
+    fun unlockWelcomeLine(mascotId: String): String = when (resolveVisibleMascotId(mascotId)) {
         "mascot_mochi" -> "\"Let's float through every combo!\""
         "mascot_kibo" -> "\"Precision precedes velocity.\""
         "mascot_pebble" -> "\"Arc core online — let's fly past every limit!\""
         "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
         "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
         "mascot_frost_queen" -> "\"Let the frost awaken — crystal clarity is ours!\""
+        "mascot_cinderella" -> "\"Glass slippers laced, starlight awake — before midnight strikes, every goal is ours!\""
         "mascot_aurelia" -> "\"Look up — every glowing lantern is a new adventure waiting for us!\""
         "mascot_solenne" -> "\"Through stained glass and golden sunbeams, our story shines forever!\""
         "mascot_lyra" -> "\"Brushes up, chameleon ready — let's paint the whole tower in gold!\""

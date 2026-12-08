@@ -137,6 +137,12 @@ fun UnlockCelebrationOverlay(
                     popScale.animateTo(1.12f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
                 }
+                current.isMascot && current.mascotId == "mascot_cinderella" -> {
+                    // Cinderella royal midnight waltz entrance
+                    popScale.snapTo(0.28f)
+                    popScale.animateTo(1.13f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
+                    popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
+                }
                 current.isMascot && (
                     current.mascotId == "mascot_aurelia" ||
                         current.mascotId == "mascot_solenne" ||
@@ -225,6 +231,7 @@ fun UnlockCelebrationOverlay(
                         "mascot_bloop" -> drawByteCrtMatrixReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_astro" -> drawLumiBioluminescentLagoonReveal(cx, cy, accent, brightAccent, wave, loopAngle, pulse)
                         "mascot_frost_queen" -> drawFrostQueenAuroraReveal(cx, cy, wave, loopAngle, pulse)
+                        "mascot_cinderella" -> drawCinderellaBallroomReveal(cx, cy, wave, loopAngle, pulse)
                         "mascot_aurelia", "mascot_solenne", "mascot_lyra", "mascot_seraphina" ->
                             drawSunLanternFestivalReveal(cx, cy, wave, loopAngle, pulse)
                         else -> drawStudioShowcaseReveal(cx, cy, accent, brightAccent, wave, pulse)
@@ -292,8 +299,9 @@ fun UnlockCelebrationOverlay(
                 Text(
                     text = current.title,
                     style = MaterialTheme.typography.displaySmall.copy(
-                        fontFamily = NunitoFontFamily,
-                        fontWeight = FontWeight.ExtraBold
+                        fontFamily = com.example.ui.theme.BricolageFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.25).sp
                     ),
                     color = Color.White,
                     textAlign = TextAlign.Center
@@ -1038,3 +1046,132 @@ private fun DrawScope.drawSunLanternFestivalReveal(
         )
     }
 }
+
+/** 9. Cinderella: Midnight Ballroom Reveal — Golden XII clock mandala, sweeping Bibbidi starlight ribbon & crystal slippers */
+private fun DrawScope.drawCinderellaBallroomReveal(
+    cx: Float,
+    cy: Float,
+    wave: Float,
+    loopAngle: Float,
+    pulse: Float
+) {
+    val phase = Math.toRadians(loopAngle.toDouble()).toFloat()
+
+    // Deep royal sapphire & champagne-gold ballroom aura
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFFFDE68A).copy(alpha = 0.36f),
+                Color(0xFF60A5FA).copy(alpha = 0.24f),
+                Color(0xFF1D4ED8).copy(alpha = 0.16f),
+                Color.Transparent
+            ),
+            center = Offset(cx, cy),
+            radius = 280.dp.toPx() * pulse
+        ),
+        radius = 280.dp.toPx() * pulse,
+        center = Offset(cx, cy)
+    )
+
+    // Twin layered Bibbidi-Bobbidi golden starlight & sapphire tulle ribbons
+    val ribbonShift = sin(phase * 1.4f) * 28.dp.toPx()
+    val fairyRibbon = studioRevealScratchPath.apply {
+        reset()
+        moveTo(0f, cy + 54.dp.toPx() + ribbonShift)
+        cubicTo(
+            size.width * 0.28f, cy - 165.dp.toPx() - ribbonShift,
+            size.width * 0.72f, cy - 58.dp.toPx() + ribbonShift,
+            size.width, cy - 150.dp.toPx() - ribbonShift
+        )
+    }
+    drawPath(
+        path = fairyRibbon,
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFFFDE68A).copy(alpha = 0.34f),
+                Color(0xFF93C5FD).copy(alpha = 0.36f),
+                Color.White.copy(alpha = 0.30f),
+                Color.Transparent
+            )
+        ),
+        style = Stroke(width = 44.dp.toPx(), cap = StrokeCap.Round)
+    )
+    val fineRibbon = studioRevealScratchPath.apply {
+        reset()
+        moveTo(0f, cy + 36.dp.toPx() - ribbonShift * 0.6f)
+        cubicTo(
+            size.width * 0.32f, cy - 125.dp.toPx() + ribbonShift * 0.7f,
+            size.width * 0.68f, cy - 28.dp.toPx() - ribbonShift * 0.5f,
+            size.width, cy - 120.dp.toPx() + ribbonShift * 0.6f
+        )
+    }
+    drawPath(
+        path = fineRibbon,
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFFFDE68A).copy(alpha = 0.70f),
+                Color.White.copy(alpha = 0.75f),
+                Color(0xFF93C5FD).copy(alpha = 0.62f),
+                Color.Transparent
+            )
+        ),
+        style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+    )
+
+    // Golden Midnight XII Clock Mandala behind Cinderella
+    drawMidnightClockMandala(
+        center = Offset(cx, cy),
+        radius = 152.dp.toPx() * pulse,
+        phase = phase * 0.5f,
+        goldColor = Color(0xFFFDE68A).copy(alpha = 0.42f),
+        accentColor = Color(0xFF93C5FD).copy(alpha = 0.36f),
+        strokeWidth = 2.2.dp.toPx()
+    )
+
+    // Gliding Enchanted Pumpkin Coach silhouette sweeping beneath her ballroom stage
+    val coachSwayX = sin(phase * 0.85f) * 32.dp.toPx()
+    drawPumpkinCoachSilhouette(
+        center = Offset(cx + coachSwayX, cy + 148.dp.toPx()),
+        width = 86.dp.toPx(),
+        phase = phase * 2.2f,
+        goldColor = Color(0xFFFDE68A).copy(alpha = 0.58f),
+        carriageColor = Color(0xFF93C5FD).copy(alpha = 0.50f),
+        strokeWidth = 2.0.dp.toPx()
+    )
+
+    // Orbiting Crystal Glass Slippers & diamond starlight sparks
+    for (i in 0 until 10) {
+        val a = Math.toRadians(loopAngle * 0.8 + i * 36.0)
+        val dist = (114.dp.toPx() + (i % 2) * 28.dp.toPx()) * (0.95f + 0.05f * pulse)
+        val sx = cx + (cos(a) * dist).toFloat()
+        val sy = cy + (sin(a) * dist * 0.88f).toFloat()
+        if (i == 0 || i == 5) {
+            drawCrystalGlassSlipper(
+                center = Offset(sx, sy),
+                size = 24.dp.toPx(),
+                flipped = i == 5,
+                alpha = 0.90f
+            )
+        } else {
+            drawStarSpark(
+                center = Offset(sx, sy),
+                r = if (i % 2 == 0) 8.5.dp.toPx() else 6.5.dp.toPx(),
+                color = if (i % 2 == 0) Color(0xFFFDE68A).copy(alpha = 0.92f) else Color.White.copy(alpha = 0.92f)
+            )
+        }
+    }
+
+    // Expanding champagne-crystal ballroom shockwave
+    if (wave < 0.98f) {
+        val r = 48.dp.toPx() + 245.dp.toPx() * wave
+        drawCircle(
+            color = Color(0xFFFDE68A).copy(alpha = (1f - wave) * 0.92f),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
+        )
+    }
+}
+

@@ -659,7 +659,7 @@ fun MemoryVaultScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         LegendDot("Fast", palette.success)
-                                        LegendDot("Slow", palette.amber)
+                                        LegendDot("Slow", if (palette.isDark) palette.amber else palette.amberDeep)
                                         LegendDot("Miss", palette.coral)
                                     }
                                 }
@@ -680,7 +680,7 @@ fun MemoryVaultScreen(
                                         FactMasteryTier.INSTANT -> palette.successSoft
                                         FactMasteryTier.HESITANT -> palette.amberSoft
                                         FactMasteryTier.NEEDS_WORK -> palette.coralSoft
-                                        FactMasteryTier.UNSEEN -> MaterialTheme.colorScheme.surface
+                                        FactMasteryTier.UNSEEN -> if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface
                                     }
                                     val tileInk = when (tier) {
                                         FactMasteryTier.INSTANT -> palette.successDeep

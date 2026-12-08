@@ -106,6 +106,7 @@ object SoundEffectEngine {
         "mascot_bloop",
         "mascot_pebble",
         "mascot_frost_queen",
+        "mascot_cinderella",
         "mascot_aurelia",
         "mascot_solenne",
         "mascot_lyra",
@@ -113,7 +114,7 @@ object SoundEffectEngine {
     )
 
     private fun isFourVariantPrincess(id: String): Boolean =
-        id == "mascot_frost_queen" || id == "mascot_aurelia" ||
+        id == "mascot_frost_queen" || id == "mascot_cinderella" || id == "mascot_aurelia" ||
             id == "mascot_solenne" || id == "mascot_lyra" || id == "mascot_seraphina"
 
     private enum class SynthInstrument {
@@ -194,10 +195,16 @@ object SoundEffectEngine {
                 preloadPackInternal(pool, dir, active)
 
                 // 2. Preload expressive Mascot Voices & Unlock Fanfares
-                val hiddenIds = if (GameCatalog.SHOW_AURELIA_EVENT) {
-                    emptySet()
-                } else {
-                    setOf(GameCatalog.AURELIA_MASCOT_ID, "mascot_solenne", "mascot_lyra", "mascot_seraphina")
+                val hiddenIds = buildSet {
+                    if (!GameCatalog.isAureliaEventActive) {
+                        add(GameCatalog.AURELIA_MASCOT_ID)
+                        add("mascot_solenne")
+                        add("mascot_lyra")
+                        add("mascot_seraphina")
+                    }
+                    if (!GameCatalog.isCinderellaEventActive) {
+                        add(GameCatalog.CINDERELLA_MASCOT_ID)
+                    }
                 }
                 for (id in mascotIds) {
                     if (id in hiddenIds) continue
@@ -471,10 +478,10 @@ object SoundEffectEngine {
      */
     fun playMascotJoy(variant: Int = 0, mascotId: String? = null) {
         if (!enabled || !mascotVoicesEnabled) return
-        val effectiveInput = if (!GameCatalog.SHOW_AURELIA_EVENT && mascotId == GameCatalog.AURELIA_MASCOT_ID) {
-            "mascot_pip"
-        } else {
-            mascotId
+        val effectiveInput = when {
+            !GameCatalog.isAureliaEventActive && mascotId == GameCatalog.AURELIA_MASCOT_ID -> "mascot_pip"
+            !GameCatalog.isCinderellaEventActive && mascotId == GameCatalog.CINDERELLA_MASCOT_ID -> "mascot_pip"
+            else -> mascotId
         }
         val resolvedId = if (effectiveInput != null && effectiveInput in mascotIds) effectiveInput else "mascot_pip"
         val variantCount = if (isFourVariantPrincess(resolvedId)) 4 else 3
@@ -484,10 +491,10 @@ object SoundEffectEngine {
 
     fun playMascotUnlockFanfare(mascotId: String) {
         if (!enabled) return
-        val effectiveInput = if (!GameCatalog.SHOW_AURELIA_EVENT && mascotId == GameCatalog.AURELIA_MASCOT_ID) {
-            "mascot_pip"
-        } else {
-            mascotId
+        val effectiveInput = when {
+            !GameCatalog.isAureliaEventActive && mascotId == GameCatalog.AURELIA_MASCOT_ID -> "mascot_pip"
+            !GameCatalog.isCinderellaEventActive && mascotId == GameCatalog.CINDERELLA_MASCOT_ID -> "mascot_pip"
+            else -> mascotId
         }
         val resolvedId = if (effectiveInput in mascotIds) effectiveInput else "mascot_pip"
         playClip(key = "unlock_$resolvedId", priority = 6) { synthMascotUnlockFanfare(resolvedId) }
@@ -963,6 +970,59 @@ object SoundEffectEngine {
                 finalizePcm(buf)
             }
 
+            "mascot_cinderella" -> {
+                // CINDERELLA (Midnight Princess): 4 crystal-ballroom motifs —
+                // Royal 3/4 harp waltz, Bibbidi fairy-dust celesta cascade, Midnight XII clock chimes & glass slipper glissando!
+                val buf = DoubleArray((SAMPLE_RATE * 760) / 1000)
+                val cindyVariant = Math.floorMod(variant, 4)
+                val events = mutableListOf<NoteEvent>()
+
+                when (cindyVariant) {
+                    0 -> {
+                        // 1. Royal Ballroom Waltz: warm Rhodes base + ascending harp & sparkling celesta waltz
+                        val waltz = doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98)
+                        events.add(NoteEvent(261.63, 0, 660, SynthInstrument.RHODES_CHORD, gain = 0.28, attackMs = 16.0))
+                        events.add(NoteEvent(392.00, 40, 620, SynthInstrument.RHODES_CHORD, gain = 0.24, attackMs = 18.0))
+                        waltz.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 24 + idx * 62, 270, SynthInstrument.LIQUID_HARP, gain = 0.46 + idx * 0.02))
+                            events.add(NoteEvent(hz * 2.0, 46 + idx * 62, 230, SynthInstrument.CELESTA_BELL, gain = 0.30, malletClick = 0.40))
+                        }
+                    }
+                    1 -> {
+                        // 2. Bibbidi-Bobbidi Sparkle Sweep: shimmering fairy dust + buoyant golden wand bells
+                        mixSnowFlurryDustInto(buf, startMs = 0, durationMs = 560, gain = 0.28, seed = 4102L)
+                        val bibbidi = doubleArrayOf(587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00, 2349.32)
+                        bibbidi.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 20 + idx * 48, 250, SynthInstrument.CELESTA_BELL, gain = 0.46 + idx * 0.02, malletClick = 0.44))
+                            events.add(NoteEvent(hz * 0.5, 36 + idx * 48, 230, SynthInstrument.LIQUID_HARP, gain = 0.28))
+                        }
+                    }
+                    2 -> {
+                        // 3. Midnight XII Clock Chimes + Crystal Slipper Echoes
+                        mixIceCrackleFreezeInto(buf, startMs = 40, count = 8, spreadMs = 340, baseFreqHz = 2400.0, gain = 0.30, seed = 4103L)
+                        val chimes = doubleArrayOf(659.25, 783.99, 987.77, 1318.51, 1567.98, 1975.53)
+                        events.add(NoteEvent(329.63, 0, 680, SynthInstrument.RHODES_CHORD, gain = 0.26, attackMs = 18.0))
+                        chimes.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 32 + idx * 68, 300, SynthInstrument.CELESTA_BELL, gain = 0.48, malletClick = 0.48))
+                        }
+                    }
+                    else -> {
+                        // 4. Crystal Curtsy Harp Glissando: swift royal harp run up to starlight F#6/G6
+                        val gliss = doubleArrayOf(493.88, 659.25, 783.99, 987.77, 1174.66, 1567.98, 1975.53, 2349.32)
+                        events.add(NoteEvent(246.94, 0, 660, SynthInstrument.RHODES_CHORD, gain = 0.25, attackMs = 15.0))
+                        gliss.forEachIndexed { idx, hz ->
+                            events.add(NoteEvent(hz, 18 + idx * 42, 260, SynthInstrument.LIQUID_HARP, gain = 0.48))
+                            if (idx >= 4) {
+                                events.add(NoteEvent(hz, 38 + idx * 42, 240, SynthInstrument.CELESTA_BELL, gain = 0.36, malletClick = 0.38))
+                            }
+                        }
+                    }
+                }
+                mixEventsInto(buf, events)
+                applyStudioReverb(buf, wet = 0.44)
+                finalizePcm(buf)
+            }
+
             "mascot_aurelia" -> {
                 // AURELIA (Sun-Lantern Princess): 4 luminous Rapunzel-inspired soundscapes —
                 // Sundrop vocal hum, golden harp glissandos, chameleon chirps & twilight lantern chimes!
@@ -1267,6 +1327,25 @@ object SoundEffectEngine {
                 )
                 mixEventsInto(buf, events)
                 applyStudioReverb(buf, wet = 0.42)
+                finalizePcm(buf)
+            }
+            "mascot_cinderella" -> {
+                // Midnight Ballroom & Crystal Slipper Grand Unlock Fanfare
+                val buf = DoubleArray((SAMPLE_RATE * 1000) / 1000)
+                mixSnowFlurryDustInto(buf, startMs = 0, durationMs = 620, gain = 0.26, seed = 4201L)
+                mixIceCrackleFreezeInto(buf, startMs = 110, count = 10, spreadMs = 360, baseFreqHz = 2300.0, gain = 0.30, seed = 4202L)
+                val cindyNotes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1174.66, 1318.51, 1567.98, 2093.00)
+                val events = cindyNotes.mapIndexed { i, hz ->
+                    NoteEvent(hz, i * 58, 360, SynthInstrument.LIQUID_HARP, gain = 0.64)
+                } + cindyNotes.takeLast(4).mapIndexed { i, hz ->
+                    NoteEvent(hz, 240 + i * 70, 340, SynthInstrument.CELESTA_BELL, gain = 0.56, malletClick = 0.42)
+                } + listOf(
+                    NoteEvent(261.63, 0, 900, SynthInstrument.RHODES_CHORD, gain = 0.34, attackMs = 16.0),
+                    NoteEvent(329.63, 100, 820, SynthInstrument.RHODES_CHORD, gain = 0.30, attackMs = 16.0),
+                    NoteEvent(392.00, 200, 740, SynthInstrument.RHODES_CHORD, gain = 0.30, attackMs = 16.0)
+                )
+                mixEventsInto(buf, events)
+                applyStudioReverb(buf, wet = 0.48)
                 finalizePcm(buf)
             }
             "mascot_aurelia" -> {

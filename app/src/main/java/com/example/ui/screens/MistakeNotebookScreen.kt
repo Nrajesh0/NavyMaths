@@ -388,7 +388,7 @@ fun MistakeNotebookScreen(
                                                 Icon(
                                                     Icons.Rounded.Lightbulb,
                                                     contentDescription = null,
-                                                    tint = palette.amber,
+                                                    tint = if (palette.isDark) palette.amber else palette.amberDeep,
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                                 Text(

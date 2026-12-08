@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -365,9 +366,16 @@ fun QuestMapScreen(
                                     showAtlasSheet = true
                                 },
                                 shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, palette.border),
-                                shadowElevation = if (palette.isDark) 0.dp else 1.5.dp,
+                                color = if (palette.isSpatialGlass) palette.glassCardSurface else MaterialTheme.colorScheme.surface,
+                                border = if (palette.isSpatialGlass) {
+                                    BorderStroke(
+                                        1.dp,
+                                        Brush.linearGradient(listOf(palette.glassRimTop, palette.glassRimBottom))
+                                    )
+                                } else {
+                                    BorderStroke(1.dp, palette.border)
+                                },
+                                shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp,
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 38.dp)
                                     .testTag("quest_open_atlas_button")

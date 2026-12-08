@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -91,6 +92,17 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+private val DefaultThemeStoryPhaseState: State<Float> = mutableFloatStateOf(0.25f)
+
+/**
+ * Shared 0..1 ambient story animation phase provided by [AtmosphericScreenCanvas].
+ * Read strictly inside draw lambdas ([onDrawBehind]) so zero recompositions occur while
+ * backdrops, hero cards, bento cards, and headers animate in synchronized 60fps story motion.
+ */
+internal val LocalThemeStoryPhase = staticCompositionLocalOf<State<Float>> {
+    DefaultThemeStoryPhaseState
+}
+
 /**
  * 2026 Ambient Spatial Canvas wrapper: projects a whisper-soft radial aura behind the top
  * of each tab so borderless bento tiles feel luminous and grounded rather than flat.
@@ -103,9 +115,26 @@ fun AtmosphericScreenCanvas(
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val isLifecycleStarted = rememberIsLifecycleStarted()
+    val storyPhaseState: State<Float> = if (palette.atmosphere != AppThemeAtmosphere.NONE && isLifecycleStarted) {
+        val infinite = rememberInfiniteTransition(label = "ui_atmosphere")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "atmosphere_phase"
+        )
+    } else {
+        remember { mutableFloatStateOf(0.25f) }
+    }
     val resolvedAura = when (palette.atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> Color(0xFF38BDF8)
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> Color(0xFF67E8F9)
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> Color(0xFFFDE68A)
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> Color(0xFF60A5FA)
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> Color(0xFFFBBF24)
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> Color(0xFF9333EA)
         AppThemeAtmosphere.NONE -> auraColor
@@ -113,39 +142,46 @@ fun AtmosphericScreenCanvas(
     val auraAlpha = when (palette.atmosphere) {
         AppThemeAtmosphere.FREYA_BOREALIS_NIGHT -> 0.17f
         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> 0.20f
+        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> 0.16f
+        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> 0.20f
         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> 0.17f
         AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM -> 0.11f
         AppThemeAtmosphere.NONE -> if (palette.isDark) 0.14f else 0.08f
     }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .drawWithCache {
-                val auraCenter = Offset(size.width * 0.82f, size.height * 0.05f)
-                val auraRadius = (size.width * 0.85f).coerceAtLeast(1f)
-                val auraBrush = Brush.radialGradient(
-                    colors = listOf(
-                        resolvedAura.copy(alpha = auraAlpha),
-                        Color.Transparent
-                    ),
-                    center = auraCenter,
-                    radius = auraRadius
-                )
-                onDrawBehind {
-                    drawCircle(
-                        brush = auraBrush,
-                        radius = auraRadius,
-                        center = auraCenter
+    CompositionLocalProvider(LocalThemeStoryPhase provides storyPhaseState) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .drawWithCache {
+                    val auraCenter = Offset(size.width * 0.82f, size.height * 0.05f)
+                    val auraRadius = (size.width * 0.85f).coerceAtLeast(1f)
+                    val auraBrush = Brush.radialGradient(
+                        colors = listOf(
+                            resolvedAura.copy(alpha = auraAlpha),
+                            Color.Transparent
+                        ),
+                        center = auraCenter,
+                        radius = auraRadius
                     )
-                }
-            },
-        contentAlignment = contentAlignment
-    ) {
-        if (palette.atmosphere != AppThemeAtmosphere.NONE) {
-            ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
+                    onDrawBehind {
+                        drawCircle(
+                            brush = auraBrush,
+                            radius = auraRadius,
+                            center = auraCenter
+                        )
+                    }
+                },
+            contentAlignment = contentAlignment
+        ) {
+            if (palette.atmosphere != AppThemeAtmosphere.NONE) {
+                ThemeAtmosphereBackdrop(
+                    atmosphere = palette.atmosphere,
+                    phaseState = storyPhaseState
+                )
+            }
+            content()
         }
-        content()
     }
 }
 
@@ -159,34 +195,24 @@ private val SUN_BLOSSOM_COLORS = listOf(
 )
 private val backdropAuroraScratchPath = Path()
 private val backdropPrismScratchPath = Path()
+private val backdropCindyRibbonScratchPath = Path()
+private val backdropStaircaseScratchPath = Path()
+private val cardFiligreeScratchPath = Path()
 
 /**
  * Subtle, battery-friendly full-screen ambient animation expressing the equipped
- * mascot UI atmosphere (Freya's northern lights & glacier crystals, or Aurelia's lanterns & blossoms).
+ * mascot UI atmosphere (Freya's northern lights & glacier crystals, Cinderella's midnight ball
+ * & palace staircase crystal slipper quest, or Aurelia's lanterns & blossoms).
  * Reads [phaseState] strictly in the draw phase and caches Brushes/Paths via [drawWithCache]
  * so per-frame recompositions and GC allocations stay at zero.
  */
 @Composable
 fun ThemeAtmosphereBackdrop(
     atmosphere: AppThemeAtmosphere,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    phaseState: State<Float> = LocalThemeStoryPhase.current
 ) {
     if (atmosphere == AppThemeAtmosphere.NONE) return
-    val isLifecycleStarted = rememberIsLifecycleStarted()
-    val phaseState: State<Float> = if (isLifecycleStarted) {
-        val infinite = rememberInfiniteTransition(label = "ui_atmosphere")
-        infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 16000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "atmosphere_phase"
-        )
-    } else {
-        remember { mutableFloatStateOf(0.25f) }
-    }
 
     Box(
         modifier = modifier
@@ -253,6 +279,97 @@ fun ThemeAtmosphereBackdrop(
                     center = Offset.Zero,
                     radius = lightGlassLensRadiusC
                 )
+
+                // --- Cinderella Midnight Ball & Crystal Slipper Brushes ---
+                val cindyBallBotLeftCenter = Offset(w * 0.18f, h * 0.85f)
+                val cindyBallBotLeftRadius = (w * 0.76f).coerceAtLeast(1f)
+                val cindyBallBotLeftBrush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF2563EB).copy(alpha = 0.22f), Color.Transparent),
+                    center = cindyBallBotLeftCenter,
+                    radius = cindyBallBotLeftRadius
+                )
+                val cindyChandelierLeftCenter = Offset(w * 0.14f, h * 0.05f)
+                val cindyChandelierLeftRadius = (w * 0.60f).coerceAtLeast(1f)
+                val cindyChandelierLeftBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.20f),
+                        Color(0xFFFBBF24).copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = cindyChandelierLeftCenter,
+                    radius = cindyChandelierLeftRadius
+                )
+                val cindyChandelierRightCenter = Offset(w * 0.86f, h * 0.08f)
+                val cindyChandelierRightRadius = (w * 0.66f).coerceAtLeast(1f)
+                val cindyChandelierRightBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.22f),
+                        Color(0xFF60A5FA).copy(alpha = 0.08f),
+                        Color.Transparent
+                    ),
+                    center = cindyChandelierRightCenter,
+                    radius = cindyChandelierRightRadius
+                )
+                val cindyChandelierBeamBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.09f),
+                        Color(0xFF60A5FA).copy(alpha = 0.03f),
+                        Color.Transparent
+                    ),
+                    startY = 0f,
+                    endY = h * 0.48f
+                )
+                val cindyFairyRibbonBrush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFFFDE68A).copy(alpha = 0.16f),
+                        Color(0xFF93C5FD).copy(alpha = 0.16f),
+                        Color(0xFFFDE68A).copy(alpha = 0.12f),
+                        Color.Transparent
+                    )
+                )
+                val cindyFairyRibbonStroke = Stroke(width = h * 0.068f, cap = StrokeCap.Round)
+                val cindyGlassRibbonBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF3B82F6).copy(alpha = 0.12f),
+                        Color(0xFFF59E0B).copy(alpha = 0.14f),
+                        Color(0xFF60A5FA).copy(alpha = 0.15f),
+                        Color.Transparent
+                    ),
+                    start = Offset(w * 0.85f, h * 0.12f),
+                    end = Offset(w * 0.15f, h * 0.76f)
+                )
+                val cindyGlassRibbonStroke = Stroke(width = h * 0.042f, cap = StrokeCap.Round)
+                val cindyGlassGoldBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.26f),
+                        Color(0xFF93C5FD).copy(alpha = 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset.Zero,
+                    radius = lightGlassLensRadiusC
+                )
+                val cindySlipperSpotCenter = Offset(w * 0.78f, h * 0.70f)
+                val cindySlipperSpotRadius = (w * 0.30f).coerceAtLeast(1f)
+                val cindySlipperSpotBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFDE68A).copy(alpha = 0.32f),
+                        Color(0xFF60A5FA).copy(alpha = 0.20f),
+                        Color.Transparent
+                    ),
+                    center = cindySlipperSpotCenter,
+                    radius = cindySlipperSpotRadius
+                )
+                val cindySlipperBeamBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF3B82F6).copy(alpha = 0.08f),
+                        Color(0xFFFDE68A).copy(alpha = 0.16f)
+                    ),
+                    startY = h * 0.36f,
+                    endY = h * 0.73f
+                )
+                val cindyCoachWidth = (w * 0.26f).coerceAtLeast(52f)
 
                 val lanternBotLeftCenter = Offset(w * 0.16f, h * 0.86f)
                 val lanternBotLeftRadius = (w * 0.72f).coerceAtLeast(1f)
@@ -426,6 +543,270 @@ fun ThemeAtmosphereBackdrop(
                             }
                         }
 
+                        AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> {
+                            // Deep royal sapphire floor glow & twin golden palace chandelier blooms
+                            drawCircle(
+                                brush = cindyBallBotLeftBrush,
+                                radius = cindyBallBotLeftRadius,
+                                center = cindyBallBotLeftCenter,
+                                alpha = flicker
+                            )
+                            drawCircle(
+                                brush = cindyChandelierLeftBrush,
+                                radius = cindyChandelierLeftRadius,
+                                center = cindyChandelierLeftCenter,
+                                alpha = flicker
+                            )
+                            drawCircle(
+                                brush = cindyChandelierRightBrush,
+                                radius = cindyChandelierRightRadius,
+                                center = cindyChandelierRightCenter,
+                                alpha = 0.90f + 0.10f * cos(angle * 3f)
+                            )
+
+                            // Soft Palace Chandelier light beam cone fanning gently from the upper right vault
+                            val beamShift = sin(angle) * w * 0.04f
+                            backdropPrismScratchPath.rewind()
+                            backdropPrismScratchPath.moveTo(w * 0.74f, 0f)
+                            backdropPrismScratchPath.lineTo(w * 0.96f, 0f)
+                            backdropPrismScratchPath.lineTo(w * 0.62f + beamShift, h * 0.48f)
+                            backdropPrismScratchPath.lineTo(w * 0.24f + beamShift, h * 0.48f)
+                            backdropPrismScratchPath.close()
+                            drawPath(path = backdropPrismScratchPath, brush = cindyChandelierBeamBrush)
+
+                            // Sweeping Bibbidi-Bobbidi golden & sapphire ballroom ribbon
+                            val ribbonSway = sin(angle) * w * 0.06f
+                            backdropCindyRibbonScratchPath.rewind()
+                            backdropCindyRibbonScratchPath.moveTo(-w * 0.06f, h * 0.30f)
+                            backdropCindyRibbonScratchPath.cubicTo(
+                                w * 0.28f + ribbonSway, h * 0.15f,
+                                w * 0.70f - ribbonSway, h * 0.36f,
+                                w * 1.06f, h * 0.22f
+                            )
+                            drawPath(
+                                path = backdropCindyRibbonScratchPath,
+                                brush = cindyFairyRibbonBrush,
+                                style = cindyFairyRibbonStroke
+                            )
+
+                            // Glowing XII Clockwork Mandala approaching midnight (11:59) + Midnight Chime Ripple
+                            val chimePulse = (phase * 2f) % 1f
+                            drawCircle(
+                                color = Color(0xFFFDE68A).copy(alpha = (1f - chimePulse) * 0.16f),
+                                radius = w * (0.22f + chimePulse * 0.16f),
+                                center = crestCenterHigh,
+                                style = Stroke(width = stroke11)
+                            )
+                            drawMidnightClockMandala(
+                                center = crestCenterHigh,
+                                radius = w * 0.22f,
+                                phase = angle * 0.45f,
+                                goldColor = Color(0xFFFDE68A).copy(alpha = 0.16f),
+                                accentColor = Color(0xFF93C5FD).copy(alpha = 0.13f),
+                                strokeWidth = stroke14
+                            )
+
+                            // Enchanted Pumpkin Coach gliding softly across the palace courtyard horizon
+                            val coachTraverse = ((phase * 1.0f) % 1f)
+                            val coachX = -w * 0.18f + coachTraverse * (w * 1.36f)
+                            val coachAlpha = (sin(coachTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.21f
+                            if (coachAlpha > 0.01f) {
+                                drawPumpkinCoachSilhouette(
+                                    center = Offset(coachX, h * 0.87f),
+                                    width = cindyCoachWidth,
+                                    phase = angle * 2.4f,
+                                    goldColor = Color(0xFFFDE68A).copy(alpha = coachAlpha),
+                                    carriageColor = Color(0xFF93C5FD).copy(alpha = coachAlpha * 0.90f),
+                                    strokeWidth = stroke14
+                                )
+                            }
+
+                            // Fluttering crystal butterflies & candlelit ballroom motes
+                            for (i in 0 until 6) {
+                                val p = (phase * 1.15f + i * 0.167f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val sx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.4f) * drift14
+                                val sy = h * (0.90f - p * 0.78f)
+                                if (i == 1 || i == 4) {
+                                    drawCrystalButterfly(
+                                        center = Offset(sx, sy),
+                                        wingspan = w * 0.056f,
+                                        flapPhase = angle * 6f + i * 1.8f,
+                                        tiltDeg = -16f + sin(angle + i) * 10f,
+                                        primaryColor = Color(0xFF93C5FD),
+                                        accentColor = Color(0xFFFDE68A),
+                                        alpha = fade * 0.44f
+                                    )
+                                } else {
+                                    drawStarSpark(
+                                        center = Offset(sx, sy),
+                                        r = starRadii6[i] * (0.75f + 0.25f * sin(angle * 3f + i)),
+                                        color = if (i % 2 == 0) Color(0xFFFDE68A).copy(alpha = fade * 0.34f) else Color(0xFF93C5FD).copy(alpha = fade * 0.28f)
+                                    )
+                                }
+                            }
+                        }
+
+                        AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> {
+                            // Breathing crystal & royal champagne depth lenses
+                            val ax = w * 0.22f + sin(angle) * w * 0.09f
+                            val ay = h * 0.18f + cos(angle) * h * 0.05f
+                            translate(ax, ay) {
+                                drawCircle(brush = lightGlassLensBrushA, radius = lightGlassLensRadiusA, center = Offset.Zero)
+                            }
+                            val bx = w * 0.80f - sin(angle) * w * 0.08f
+                            val by = h * 0.62f + cos(angle * 0.5f) * h * 0.06f
+                            translate(bx, by) {
+                                drawCircle(brush = lightGlassLensBrushB, radius = lightGlassLensRadiusB, center = Offset.Zero, alpha = flicker)
+                            }
+                            val cxOrb = w * 0.30f + cos(angle * 0.7f) * w * 0.07f
+                            val cyOrb = h * 0.84f + sin(angle) * h * 0.04f
+                            translate(cxOrb, cyOrb) {
+                                drawCircle(brush = cindyGlassGoldBrush, radius = lightGlassLensRadiusC, center = Offset.Zero)
+                            }
+
+                            // 1. Swirling "Bibbidi-Bobbidi" Fairy Transformation Ribbon linking the 11:59 Clock Tower to the Lost Slipper
+                            val ribbonWave = sin(angle) * w * 0.05f
+                            backdropCindyRibbonScratchPath.rewind()
+                            backdropCindyRibbonScratchPath.moveTo(w * 0.92f, h * 0.12f)
+                            backdropCindyRibbonScratchPath.cubicTo(
+                                w * 0.48f - ribbonWave, h * 0.24f,
+                                w * 0.22f + ribbonWave, h * 0.52f,
+                                cindySlipperSpotCenter.x, cindySlipperSpotCenter.y
+                            )
+                            drawPath(
+                                path = backdropCindyRibbonScratchPath,
+                                brush = cindyGlassRibbonBrush,
+                                style = cindyGlassRibbonStroke
+                            )
+
+                            // 2. Grand Palace Marble Staircase & Classical Balustrade rising in perspective (h*0.64..0.78)
+                            backdropStaircaseScratchPath.rewind()
+                            val stepBaseY = h * 0.78f
+                            val stepRise = h * 0.026f
+                            backdropStaircaseScratchPath.moveTo(w * 0.08f, stepBaseY)
+                            backdropStaircaseScratchPath.lineTo(w * 0.34f, stepBaseY)
+                            backdropStaircaseScratchPath.lineTo(w * 0.34f, stepBaseY - stepRise)
+                            backdropStaircaseScratchPath.lineTo(w * 0.60f, stepBaseY - stepRise)
+                            backdropStaircaseScratchPath.lineTo(w * 0.60f, stepBaseY - stepRise * 2f)
+                            backdropStaircaseScratchPath.lineTo(w * 0.86f, stepBaseY - stepRise * 2f)
+                            backdropStaircaseScratchPath.lineTo(w * 0.86f, stepBaseY - stepRise * 3f)
+                            backdropStaircaseScratchPath.lineTo(w, stepBaseY - stepRise * 3f)
+                            drawPath(
+                                path = backdropStaircaseScratchPath,
+                                color = Color(0xFF1D4ED8).copy(alpha = 0.15f),
+                                style = Stroke(width = stroke16, cap = StrokeCap.Round)
+                            )
+                            // Gilded carpet runner line along the palace steps
+                            drawLine(
+                                color = Color(0xFFD97706).copy(alpha = 0.18f),
+                                start = Offset(w * 0.18f, stepBaseY - stepRise * 0.35f),
+                                end = Offset(w * 0.92f, stepBaseY - stepRise * 3.1f),
+                                strokeWidth = stroke14,
+                                cap = StrokeCap.Round
+                            )
+
+                            // 3. Swaying Prismatic Refraction Beam & Resonance Rings around the Lost Crystal Stiletto Pump
+                            val prismSway = sin(angle) * w * 0.035f
+                            val slipperFloatY = sin(angle * 2f) * (h * 0.006f)
+                            val activeSlipperCenter = Offset(cindySlipperSpotCenter.x, cindySlipperSpotCenter.y + slipperFloatY)
+                            backdropPrismScratchPath.rewind()
+                            backdropPrismScratchPath.moveTo(activeSlipperCenter.x - w * 0.07f, activeSlipperCenter.y)
+                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x + w * 0.07f, activeSlipperCenter.y)
+                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x + w * 0.18f + prismSway, h * 0.36f)
+                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x - w * 0.20f + prismSway, h * 0.36f)
+                            backdropPrismScratchPath.close()
+                            drawPath(path = backdropPrismScratchPath, brush = cindySlipperBeamBrush)
+
+                            // 4. Stroke of Midnight XII Clock Tower + Expanding 12:00 Chime Shockwave Rings
+                            for (ring in 0..1) {
+                                val chimeP = (phase * 1.8f + ring * 0.5f) % 1f
+                                drawCircle(
+                                    color = Color(0xFF2563EB).copy(alpha = (1f - chimeP) * 0.13f),
+                                    radius = w * (0.20f + chimeP * 0.16f),
+                                    center = crestCenterBloom,
+                                    style = Stroke(width = stroke11)
+                                )
+                            }
+                            drawMidnightClockMandala(
+                                center = crestCenterBloom,
+                                radius = w * 0.22f,
+                                phase = angle * 0.38f,
+                                goldColor = Color(0xFF1D4ED8).copy(alpha = 0.12f),
+                                accentColor = Color(0xFFD97706).copy(alpha = 0.11f),
+                                strokeWidth = stroke14
+                            )
+
+                            // 5. Enchanted Pumpkin Coach gliding softly along the lower palace terrace before reverting at midnight
+                            val coachTraverse = ((phase * 0.9f + 0.15f) % 1f)
+                            val coachX = -w * 0.16f + coachTraverse * (w * 1.32f)
+                            val coachAlpha = (sin(coachTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.16f
+                            if (coachAlpha > 0.01f) {
+                                drawPumpkinCoachSilhouette(
+                                    center = Offset(coachX, h * 0.83f),
+                                    width = cindyCoachWidth * 0.90f,
+                                    phase = angle * 2.2f,
+                                    goldColor = Color(0xFFD97706).copy(alpha = coachAlpha),
+                                    carriageColor = Color(0xFF2563EB).copy(alpha = coachAlpha * 0.95f),
+                                    strokeWidth = stroke14
+                                )
+                            }
+
+                            // 6. The Lost High-Heel Crystal Stiletto Pump resting on the Grand Duke's Royal Velvet Cushion
+                            drawCircle(
+                                brush = cindySlipperSpotBrush,
+                                radius = cindySlipperSpotRadius,
+                                center = activeSlipperCenter,
+                                alpha = flicker
+                            )
+                            val ringPulse = (phase * 2.2f) % 1f
+                            drawOval(
+                                color = Color(0xFFD97706).copy(alpha = (1f - ringPulse) * 0.22f),
+                                topLeft = Offset(
+                                    activeSlipperCenter.x - w * (0.10f + ringPulse * 0.08f),
+                                    activeSlipperCenter.y + w * 0.04f - w * (0.03f + ringPulse * 0.025f)
+                                ),
+                                size = Size(
+                                    w * (0.20f + ringPulse * 0.16f),
+                                    w * (0.06f + ringPulse * 0.05f)
+                                ),
+                                style = Stroke(width = stroke11)
+                            )
+                            drawCrystalGlassSlipper(
+                                center = activeSlipperCenter,
+                                size = w * 0.165f,
+                                flipped = false,
+                                alpha = 0.42f,
+                                outlineColor = Color(0xFF1D4ED8),
+                                showRoyalCushion = true
+                            )
+
+                            // 7. Animated Fluttering Crystal Butterflies & Rising Diamond-Dust Sparks
+                            for (i in 0 until 6) {
+                                val p = (phase + i * 0.167f) % 1f
+                                val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                                val sx = w * (0.12f + i * 0.16f) + sin(angle * 1.3f + i * 1.5f) * drift14
+                                val sy = h * (0.82f - p * 0.68f)
+                                if (i % 2 == 0) {
+                                    drawCrystalButterfly(
+                                        center = Offset(sx, sy),
+                                        wingspan = w * 0.058f,
+                                        flapPhase = angle * 6.5f + i * 1.9f,
+                                        tiltDeg = -18f + cos(angle + i) * 12f,
+                                        primaryColor = Color(0xFF2563EB),
+                                        accentColor = Color(0xFFD97706),
+                                        alpha = fade * 0.36f
+                                    )
+                                } else {
+                                    drawStarSpark(
+                                        center = Offset(sx, sy),
+                                        r = starRadii6[i] * (0.80f + 0.25f * sin(angle * 3f + i)),
+                                        color = if (i == 1 || i == 5) Color(0xFFD97706).copy(alpha = fade * 0.34f) else Color(0xFF2563EB).copy(alpha = fade * 0.28f)
+                                    )
+                                }
+                            }
+                        }
+
                         AppThemeAtmosphere.AURELIA_LANTERN_NIGHT -> {
                             drawCircle(
                                 brush = lanternBotLeftBrush,
@@ -555,27 +936,68 @@ fun AppTabHeader(
                 ),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            val palette = LocalNumSparkPalette.current
+            val storyPhaseState = LocalThemeStoryPhase.current
             if (subtitle != null) {
-                Text(
-                    text = subtitle.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.9.sp,
-                        fontSize = 11.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ||
+                        palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
+                    ) {
+                        val isMidnight = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
+                        Canvas(modifier = Modifier.size(18.dp)) {
+                            val phase = storyPhaseState.value
+                            val angle = (phase * 2.0 * PI).toFloat()
+                            val r = size.minDimension * 0.44f
+                            if (isMidnight) {
+                                drawMidnightClockMandala(
+                                    center = center,
+                                    radius = r,
+                                    phase = angle * 0.5f,
+                                    goldColor = Color(0xFFFDE68A),
+                                    accentColor = Color(0xFF93C5FD),
+                                    strokeWidth = 1.1.dp.toPx()
+                                )
+                            } else {
+                                val bob = sin(angle * 2f) * 1.dp.toPx()
+                                drawCrystalGlassSlipper(
+                                    center = Offset(center.x, center.y + bob),
+                                    size = size.minDimension * 0.88f,
+                                    flipped = false,
+                                    alpha = 0.98f,
+                                    outlineColor = Color(0xFF1D4ED8)
+                                )
+                                drawStarSpark(
+                                    center = Offset(center.x + r * 0.52f, center.y - r * 0.48f + bob),
+                                    r = size.minDimension * (0.16f + 0.06f * sin(angle * 4f)),
+                                    color = Color(0xFFD97706)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = subtitle.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.9.sp,
+                            fontSize = 11.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontFamily = BricolageFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 30.sp,
-                    letterSpacing = (-0.9).sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 29.sp,
+                    letterSpacing = (-0.3).sp
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -611,7 +1033,7 @@ fun SectionHeader(
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = BricolageFontFamily,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.4).sp
+                letterSpacing = (-0.15).sp
             ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -744,6 +1166,7 @@ fun CleanCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val storyPhaseState = LocalThemeStoryPhase.current
     val shape = RoundedCornerShape(cornerRadius)
     val resolvedContainer = when {
         containerColor != Color.Unspecified -> containerColor
@@ -781,18 +1204,128 @@ fun CleanCard(
         border = resolvedBorder,
         shadowElevation = if (palette.isDark || palette.isSpatialGlass) 0.dp else 1.5.dp
     ) {
+        val isCindyBall = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
+        val isCindySlipper = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
         Column(
             modifier = Modifier
                 .then(
-                    if (palette.isSpatialGlass && palette.glassSheenTop != Color.Unspecified) {
+                    if ((palette.isSpatialGlass && palette.glassSheenTop != Color.Unspecified) ||
+                        isCindyBall || isCindySlipper
+                    ) {
                         Modifier.drawWithCache {
-                            val sheenBrush = Brush.verticalGradient(
-                                colors = listOf(palette.glassSheenTop, Color.Transparent),
-                                startY = 0f,
-                                endY = size.height * 0.26f
-                            )
+                            val twoPi = (2.0 * PI).toFloat()
+                            val sheenBrush = if (palette.isSpatialGlass && palette.glassSheenTop != Color.Unspecified) {
+                                Brush.verticalGradient(
+                                    colors = listOf(palette.glassSheenTop, Color.Transparent),
+                                    startY = 0f,
+                                    endY = size.height * 0.26f
+                                )
+                            } else if (isCindyBall) {
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0xFFFDE68A).copy(alpha = 0.06f), Color.Transparent),
+                                    startY = 0f,
+                                    endY = size.height * 0.24f
+                                )
+                            } else null
+                            val prismGlowBrush = if (isCindySlipper) {
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFFFDE68A).copy(alpha = 0.14f),
+                                        Color(0xFF93C5FD).copy(alpha = 0.06f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.88f, size.height * 0.84f),
+                                    radius = (size.width * 0.44f).coerceAtLeast(1f)
+                                )
+                            } else null
+                            val cornerInset = 10.dp.toPx()
+                            val bracketLen = 13.dp.toPx()
+                            val filigreeStroke = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
+                            val filigreeColor = Color(0xFFFDE68A).copy(alpha = 0.30f)
+                            val slipperSize = (size.minDimension * 0.26f).coerceIn(20.dp.toPx(), 32.dp.toPx())
+                            val slipperCenter = Offset(size.width - 24.dp.toPx(), size.height - 20.dp.toPx())
+                            val bobAmp = 1.6.dp.toPx()
+                            val prismLineStroke = Stroke(width = 1.05.dp.toPx(), cap = StrokeCap.Round)
+                            val prismLineColor = Color(0xFF2563EB).copy(alpha = 0.18f)
+                            val stairGoldColor = Color(0xFFD97706).copy(alpha = 0.20f)
                             onDrawBehind {
-                                drawRect(brush = sheenBrush)
+                                val phase = storyPhaseState.value
+                                val angle = phase * twoPi
+                                if (sheenBrush != null) {
+                                    drawRect(brush = sheenBrush)
+                                }
+                                if (prismGlowBrush != null) {
+                                    drawRect(brush = prismGlowBrush)
+                                }
+                                if (isCindyBall) {
+                                    // Royal ballroom gold filigree corner brackets + twinkling chandelier spark
+                                    cardFiligreeScratchPath.rewind()
+                                    cardFiligreeScratchPath.moveTo(cornerInset, cornerInset + bracketLen)
+                                    cardFiligreeScratchPath.lineTo(cornerInset, cornerInset)
+                                    cardFiligreeScratchPath.lineTo(cornerInset + bracketLen, cornerInset)
+                                    cardFiligreeScratchPath.moveTo(size.width - cornerInset - bracketLen, size.height - cornerInset)
+                                    cardFiligreeScratchPath.lineTo(size.width - cornerInset, size.height - cornerInset)
+                                    cardFiligreeScratchPath.lineTo(size.width - cornerInset, size.height - cornerInset - bracketLen)
+                                    drawPath(cardFiligreeScratchPath, filigreeColor, style = filigreeStroke)
+                                    if (size.width > 120f && size.height > 72f) {
+                                        drawStarSpark(
+                                            center = Offset(cornerInset + 5.dp.toPx(), cornerInset + 5.dp.toPx()),
+                                            r = 3.5.dp.toPx() * (0.70f + 0.30f * sin(angle * 3f)),
+                                            color = Color(0xFFFDE68A).copy(alpha = 0.34f)
+                                        )
+                                    }
+                                } else if (isCindySlipper && size.width > 115f && size.height > 68f) {
+                                    // Top-left crystal filigree corner bracket + curling golden pumpkin-coach vine scroll
+                                    cardFiligreeScratchPath.rewind()
+                                    cardFiligreeScratchPath.moveTo(cornerInset, cornerInset + bracketLen)
+                                    cardFiligreeScratchPath.lineTo(cornerInset, cornerInset)
+                                    cardFiligreeScratchPath.lineTo(cornerInset + bracketLen, cornerInset)
+                                    cardFiligreeScratchPath.quadraticTo(
+                                        cornerInset + bracketLen * 1.45f,
+                                        cornerInset + bracketLen * 0.45f,
+                                        cornerInset + bracketLen * 1.15f,
+                                        cornerInset + bracketLen * 0.72f
+                                    )
+                                    drawPath(cardFiligreeScratchPath, prismLineColor, style = prismLineStroke)
+                                    drawStarSpark(
+                                        center = Offset(cornerInset + bracketLen * 1.35f, cornerInset + 3.dp.toPx()),
+                                        r = 3.2.dp.toPx() * (0.72f + 0.28f * sin(angle * 3f)),
+                                        color = Color(0xFFD97706).copy(alpha = 0.34f)
+                                    )
+
+                                    // Bottom-right Palace Staircase terrace steps + levitating Couture Stiletto Pump on Royal Cushion
+                                    val stepY = slipperCenter.y + slipperSize * 0.44f
+                                    cardFiligreeScratchPath.rewind()
+                                    cardFiligreeScratchPath.moveTo(slipperCenter.x - slipperSize * 1.15f, stepY)
+                                    cardFiligreeScratchPath.lineTo(slipperCenter.x - slipperSize * 0.48f, stepY)
+                                    cardFiligreeScratchPath.lineTo(slipperCenter.x - slipperSize * 0.48f, stepY - 4.dp.toPx())
+                                    cardFiligreeScratchPath.lineTo(slipperCenter.x + slipperSize * 0.65f, stepY - 4.dp.toPx())
+                                    drawPath(cardFiligreeScratchPath, stairGoldColor, style = prismLineStroke)
+
+                                    val floatY = sin(angle * 2f) * bobAmp
+                                    val animatedSlipperPos = Offset(slipperCenter.x, slipperCenter.y + floatY)
+                                    drawCrystalGlassSlipper(
+                                        center = animatedSlipperPos,
+                                        size = slipperSize,
+                                        flipped = false,
+                                        alpha = 0.22f,
+                                        outlineColor = Color(0xFF1D4ED8),
+                                        showRoyalCushion = true
+                                    )
+                                    // Fluttering Crystal Butterfly hovering above the crystal slipper toe
+                                    drawCrystalButterfly(
+                                        center = Offset(
+                                            animatedSlipperPos.x - slipperSize * 0.52f + cos(angle) * 2.dp.toPx(),
+                                            animatedSlipperPos.y - slipperSize * 0.42f
+                                        ),
+                                        wingspan = (slipperSize * 0.44f).coerceAtLeast(10f),
+                                        flapPhase = angle * 6f,
+                                        tiltDeg = -18f,
+                                        primaryColor = Color(0xFF2563EB),
+                                        accentColor = Color(0xFFD97706),
+                                        alpha = 0.26f
+                                    )
+                                }
                             }
                         }
                     } else Modifier
@@ -805,7 +1338,8 @@ fun CleanCard(
 
 /**
  * Signature 2026 Inverted Obsidian Spatial Hero Container: deep obsidian ink surface with an
- * internal luminous radial glow and ultra-fine top glass specular stroke.
+ * internal luminous radial glow, ultra-fine top glass specular stroke, and live synchronized
+ * story panorama animations on Cinderella's themes.
  */
 @Composable
 fun ObsidianHeroCard(
@@ -817,12 +1351,28 @@ fun ObsidianHeroCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalNumSparkPalette.current
+    val storyPhaseState = LocalThemeStoryPhase.current
     val shape = RoundedCornerShape(cornerRadius)
+    val isCindyBallHero = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
+    val isCindySlipperHero = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
     val heroBorder = when {
         palette.isSpatialGlass ->
-            rememberSpatialGlassBorder(palette.heroRimTop, palette.heroRimBottom, 1.05.dp)
+            rememberSpatialGlassBorder(palette.heroRimTop, palette.heroRimBottom, 1.15.dp)
         palette.atmosphere == AppThemeAtmosphere.FREYA_BOREALIS_NIGHT ->
             BorderStroke(1.1.dp, Color(0xFF67E8F9).copy(alpha = 0.30f))
+        palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ->
+            remember {
+                BorderStroke(
+                    width = 1.25.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color(0xFFFDE68A).copy(alpha = 0.55f),
+                            Color(0xFF60A5FA).copy(alpha = 0.34f),
+                            Color(0xFFFDE68A).copy(alpha = 0.38f)
+                        )
+                    )
+                )
+            }
         palette.atmosphere != AppThemeAtmosphere.NONE ->
             BorderStroke(1.1.dp, Color(0xFFFBBF24).copy(alpha = 0.28f))
         else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
@@ -849,6 +1399,7 @@ fun ObsidianHeroCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawWithCache {
+                    val twoPi = (2.0 * PI).toFloat()
                     val primaryCenter = Offset(size.width * 0.18f, size.height * 0.16f)
                     val primaryRadius = (size.width * 0.72f).coerceAtLeast(1f)
                     val primaryBrush = Brush.radialGradient(
@@ -871,18 +1422,39 @@ fun ObsidianHeroCard(
                         center = secondaryCenter,
                         radius = secondaryRadius
                     )
-                    val glassSpecularBrush = if (palette.isSpatialGlass) {
+                    val glassSpecularBrush = if (palette.isSpatialGlass || isCindyBallHero) {
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.16f),
-                                Color.White.copy(alpha = 0.03f),
+                                if (isCindyBallHero) Color(0xFFFDE68A).copy(alpha = 0.11f) else Color.White.copy(alpha = 0.16f),
+                                Color.White.copy(alpha = 0.02f),
                                 Color.Transparent
                             ),
                             startY = 0f,
-                            endY = size.height * 0.42f
+                            endY = size.height * 0.40f
                         )
                     } else null
+                    val heroRibbonBrush = if (isCindyBallHero || isCindySlipperHero) {
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color(0xFFFDE68A).copy(alpha = 0.16f),
+                                Color(0xFF93C5FD).copy(alpha = 0.18f),
+                                Color.Transparent
+                            )
+                        )
+                    } else null
+                    val heroMandalaCenter = Offset(size.width * 0.87f, size.height * 0.25f)
+                    val heroMandalaRadius = (size.minDimension * 0.28f).coerceAtLeast(24f)
+                    val heroSlipperCenter = Offset(size.width * 0.86f, size.height * 0.74f)
+                    val heroSlipperSize = (size.minDimension * 0.28f).coerceAtLeast(28f)
+                    val heroCoachCenter = Offset(size.width * 0.16f, size.height * 0.84f)
+                    val heroCoachWidth = (size.minDimension * 0.34f).coerceAtLeast(34f)
+                    val heroStrokeW = 1.25.dp.toPx()
+                    val cornerIn = 12.dp.toPx()
+                    val cornerArm = 16.dp.toPx()
                     onDrawBehind {
+                        val phase = storyPhaseState.value
+                        val angle = phase * twoPi
                         if (glassSpecularBrush != null) {
                             drawRect(brush = glassSpecularBrush)
                         }
@@ -896,6 +1468,110 @@ fun ObsidianHeroCard(
                             radius = secondaryRadius,
                             center = secondaryCenter
                         )
+                        if (isCindyBallHero || isCindySlipperHero) {
+                            // 1. Undulating Bibbidi-Bobbidi Golden & Sapphire Stardust Ribbon across the hero card
+                            if (heroRibbonBrush != null) {
+                                val wave = sin(angle) * (size.height * 0.06f)
+                                cardFiligreeScratchPath.rewind()
+                                cardFiligreeScratchPath.moveTo(size.width * 0.08f, size.height * 0.72f)
+                                cardFiligreeScratchPath.cubicTo(
+                                    size.width * 0.36f, size.height * 0.44f + wave,
+                                    size.width * 0.64f, size.height * 0.62f - wave,
+                                    size.width * 0.92f, size.height * 0.28f
+                                )
+                                drawPath(
+                                    path = cardFiligreeScratchPath,
+                                    brush = heroRibbonBrush,
+                                    style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+
+                            // 2. Top-Right: Live Ticking XII Midnight Clockwork Mandala + Expanding Chime Ripple
+                            val chimePulse = (phase * 2f) % 1f
+                            drawCircle(
+                                color = Color(0xFFFDE68A).copy(alpha = (1f - chimePulse) * 0.16f),
+                                radius = heroMandalaRadius * (1.0f + chimePulse * 0.45f),
+                                center = heroMandalaCenter,
+                                style = Stroke(width = heroStrokeW * 0.8f)
+                            )
+                            drawMidnightClockMandala(
+                                center = heroMandalaCenter,
+                                radius = heroMandalaRadius,
+                                phase = angle * 0.65f,
+                                goldColor = Color(0xFFFDE68A).copy(alpha = 0.18f),
+                                accentColor = Color(0xFF93C5FD).copy(alpha = 0.14f),
+                                strokeWidth = heroStrokeW
+                            )
+
+                            // 3. Bottom-Left: Subtle Enchanted Pumpkin Coach silhouette with spinning spoked wheels
+                            drawPumpkinCoachSilhouette(
+                                center = heroCoachCenter,
+                                width = heroCoachWidth,
+                                phase = angle * 2.2f,
+                                goldColor = Color(0xFFFDE68A).copy(alpha = 0.15f),
+                                carriageColor = Color(0xFF93C5FD).copy(alpha = 0.14f),
+                                strokeWidth = heroStrokeW * 0.85f
+                            )
+                        }
+                        if (isCindyBallHero) {
+                            // Royal Ballroom Gilded Filigree Corner Brackets
+                            cardFiligreeScratchPath.rewind()
+                            cardFiligreeScratchPath.moveTo(cornerIn, cornerIn + cornerArm)
+                            cardFiligreeScratchPath.lineTo(cornerIn, cornerIn)
+                            cardFiligreeScratchPath.lineTo(cornerIn + cornerArm, cornerIn)
+                            cardFiligreeScratchPath.moveTo(size.width - cornerIn - cornerArm, size.height - cornerIn)
+                            cardFiligreeScratchPath.lineTo(size.width - cornerIn, size.height - cornerIn)
+                            cardFiligreeScratchPath.lineTo(size.width - cornerIn, size.height - cornerIn - cornerArm)
+                            drawPath(
+                                path = cardFiligreeScratchPath,
+                                color = Color(0xFFFDE68A).copy(alpha = 0.34f),
+                                style = Stroke(width = heroStrokeW, cap = StrokeCap.Round)
+                            )
+                            drawCrystalButterfly(
+                                center = Offset(
+                                    heroMandalaCenter.x - heroMandalaRadius * 1.15f + cos(angle) * 4.dp.toPx(),
+                                    heroMandalaCenter.y + heroMandalaRadius * 0.55f + sin(angle * 2f) * 3.dp.toPx()
+                                ),
+                                wingspan = (heroMandalaRadius * 0.48f).coerceAtLeast(12f),
+                                flapPhase = angle * 6f,
+                                tiltDeg = -16f,
+                                primaryColor = Color(0xFF93C5FD),
+                                accentColor = Color(0xFFFDE68A),
+                                alpha = 0.34f
+                            )
+                        } else if (isCindySlipperHero) {
+                            // Bottom-Right: Levitating Couture Stiletto Pump on Royal Cushion + Fluttering Crystal Butterfly
+                            val floatOffset = sin(angle * 2f) * 3.dp.toPx()
+                            val activeSlipperPos = Offset(heroSlipperCenter.x, heroSlipperCenter.y + floatOffset)
+                            drawCrystalGlassSlipper(
+                                center = activeSlipperPos,
+                                size = heroSlipperSize,
+                                flipped = false,
+                                alpha = 0.36f,
+                                outlineColor = Color(0xFF93C5FD),
+                                showRoyalCushion = true
+                            )
+                            drawCrystalButterfly(
+                                center = Offset(
+                                    activeSlipperPos.x - heroSlipperSize * 0.62f + cos(angle) * 3.dp.toPx(),
+                                    activeSlipperPos.y - heroSlipperSize * 0.45f
+                                ),
+                                wingspan = (heroSlipperSize * 0.48f).coerceAtLeast(13f),
+                                flapPhase = angle * 6.5f,
+                                tiltDeg = -18f,
+                                primaryColor = Color(0xFF93C5FD),
+                                accentColor = Color(0xFFFDE68A),
+                                alpha = 0.38f
+                            )
+                            drawStarSpark(
+                                center = Offset(
+                                    activeSlipperPos.x + heroSlipperSize * 0.34f,
+                                    activeSlipperPos.y - heroSlipperSize * 0.38f
+                                ),
+                                r = 5.dp.toPx() * (0.75f + 0.25f * cos(angle * 3f)),
+                                color = Color(0xFFFDE68A).copy(alpha = 0.44f)
+                            )
+                        }
                     }
                 }
                 .padding(contentPadding),
@@ -998,7 +1674,7 @@ fun ChunkyButton(
                     fontFamily = BricolageFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = labelSize,
-                    letterSpacing = (-0.2).sp
+                    letterSpacing = 0.sp
                 )
             )
         }
@@ -1100,7 +1776,7 @@ fun StreakChip(streak: Int, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Rounded.LocalFireDepartment,
                 contentDescription = "Daily streak",
-                tint = palette.amber,
+                tint = if (palette.isDark) palette.amber else palette.amberDeep,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
@@ -1138,7 +1814,7 @@ fun CoinsChip(coins: Int, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Rounded.MonetizationOn,
                 contentDescription = "Spark coins",
-                tint = palette.amber,
+                tint = if (palette.isDark) palette.amber else palette.amberDeep,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(4.dp))
@@ -1167,6 +1843,7 @@ fun UnifiedStatusPill(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
+    val iconAmberTint = if (palette.isDark) palette.amber else palette.amberDeep
     Surface(
         modifier = modifier.height(38.dp),
         shape = RoundedCornerShape(50),
@@ -1188,7 +1865,7 @@ fun UnifiedStatusPill(
                 Icon(
                     imageVector = Icons.Rounded.LocalFireDepartment,
                     contentDescription = "Daily streak",
-                    tint = palette.amber,
+                    tint = iconAmberTint,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(3.dp))
@@ -1212,7 +1889,7 @@ fun UnifiedStatusPill(
                 Icon(
                     imageVector = Icons.Rounded.MonetizationOn,
                     contentDescription = "Spark coins",
-                    tint = palette.amber,
+                    tint = iconAmberTint,
                     modifier = Modifier.size(15.dp)
                 )
                 Spacer(Modifier.width(3.dp))
