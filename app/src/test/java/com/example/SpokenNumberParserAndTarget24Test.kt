@@ -80,6 +80,30 @@ class SpokenNumberParserAndTarget24Test {
         assertNull(noMatch)
     }
 
+    @Test
+    fun spokenNumberParser_handlesStandaloneHundredAndPrefixRevisions() {
+        assertEquals(listOf(100), SpokenNumberParser.extractNumbers("a hundred"))
+        assertEquals(listOf(120), SpokenNumberParser.extractNumbers("hundred twenty"))
+        assertEquals(listOf(1000), SpokenNumberParser.extractNumbers("a thousand"))
+        assertEquals(listOf(3, 4, 6), SpokenNumberParser.extractNumbers("free floor sicks"))
+
+        // Partial revision: recognizer initially heard [4] and blasted 4, then revised partial to [42]
+        val revised = SpokenNumberParser.matchNextActiveAnswerWithPrefix(
+            numbers = listOf(42),
+            activeAnswers = setOf(42, 19),
+            consumedPrefix = listOf(4)
+        )
+        assertEquals(42 to listOf(42), revised)
+
+        // Growing partial: [42] already consumed, next partial is [42, 19] -> matches 19
+        val grown = SpokenNumberParser.matchNextActiveAnswerWithPrefix(
+            numbers = listOf(42, 19),
+            activeAnswers = setOf(42, 19),
+            consumedPrefix = listOf(42)
+        )
+        assertEquals(19 to listOf(42, 19), grown)
+    }
+
     // -------------------------------------------------------------------------
     // 2. Target24Engine & Exact Rational Arithmetic
     // -------------------------------------------------------------------------

@@ -3,8 +3,8 @@ package com.example.domain
 /**
  * Fast, allocation-light parser that extracts integer answers from live on-device
  * speech recognition transcripts (both numeric digits like "42" and spoken English
- * words like "forty two", "one hundred twenty", "negative seven", or common short
- * speech homophones like "to"/"too" -> 2, "for" -> 4, "ate" -> 8, "won" -> 1).
+ * words like "forty two", "a hundred twenty", "negative seven", or common short
+ * speech homophones like "to"/"too" -> 2, "for"/"floor" -> 4, "ate" -> 8, "won" -> 1).
  */
 object SpokenNumberParser {
 
@@ -12,14 +12,14 @@ object SpokenNumberParser {
         "zero" to 0, "oh" to 0,
         "one" to 1, "won" to 1,
         "two" to 2, "to" to 2, "too" to 2,
-        "three" to 3, "tree" to 3,
-        "four" to 4, "for" to 4, "fore" to 4,
+        "three" to 3, "tree" to 3, "free" to 3,
+        "four" to 4, "for" to 4, "fore" to 4, "floor" to 4,
         "five" to 5,
-        "six" to 6, "sex" to 6,
+        "six" to 6, "sex" to 6, "sicks" to 6,
         "seven" to 7,
         "eight" to 8, "ate" to 8,
-        "nine" to 9,
-        "ten" to 10,
+        "nine" to 9, "nein" to 9,
+        "ten" to 10, "tin" to 10,
         "eleven" to 11,
         "twelve" to 12,
         "thirteen" to 13,
@@ -48,6 +48,7 @@ object SpokenNumberParser {
      * Parses a transcript into an ordered list of integer candidates (in speech order).
      * Example: "forty two and 18" -> [42, 18]
      * Example: "one hundred twenty five" -> [125]
+     * Example: "a hundred twenty" -> [120]
      * Example: "minus seven" -> [-7]
      */
     fun extractNumbers(transcript: String): List<Int> {
@@ -87,7 +88,7 @@ object SpokenNumberParser {
                 }
             }
 
-            // Case 3: Compound English spoken number ("one hundred twenty five", "thirty six")
+            // Case 3: Compound English spoken number ("one hundred twenty five", "a hundred", "thirty six")
             val parsed = parseWordNumberAt(rawTokens, cursor)
             if (parsed != null) {
                 val (value, nextIdx) = parsed
@@ -126,6 +127,33 @@ object SpokenNumberParser {
         return null
     }
 
+    /**
+     * Resilient prefix-aware matcher for live streaming partial transcripts.
+     * Only skips earlier numbers when [numbers] still starts with [consumedPrefix]; if the
+     * speech engine revises or replaces a partial (e.g. "for" -> "42" or a fresh utterance),
+     * it cleanly matches from index 0 instead of getting stuck behind a stale token count.
+     *
+     * Returns Pair(matchedAnswer, updatedConsumedPrefix) or null if no unconsumed candidate matches.
+     */
+    fun matchNextActiveAnswerWithPrefix(
+        numbers: List<Int>,
+        activeAnswers: Set<Int>,
+        consumedPrefix: List<Int>
+    ): Pair<Int, List<Int>>? {
+        if (activeAnswers.isEmpty() || numbers.isEmpty()) return null
+        val prefixMatches = consumedPrefix.isNotEmpty() &&
+            numbers.size >= consumedPrefix.size &&
+            consumedPrefix.indices.all { numbers[it] == consumedPrefix[it] }
+        val start = if (prefixMatches) consumedPrefix.size else 0
+        for (i in start until numbers.size) {
+            val candidate = numbers[i]
+            if (candidate in activeAnswers) {
+                return candidate to numbers.subList(0, i + 1).toList()
+            }
+        }
+        return null
+    }
+
     private fun parseWordNumberAt(tokens: List<String>, startIdx: Int): Pair<Int, Int>? {
         var i = startIdx
         var total = 0
@@ -134,21 +162,30 @@ object SpokenNumberParser {
         var lastWasTens = false
         var lastWasOnes = false
 
+        // Support "a hundred" / "a thousand"
+        if (i + 1 < tokens.size && tokens[i] == "a" && (tokens[i + 1] == "hundred" || tokens[i + 1] == "thousand")) {
+            current = 1
+            consumedAny = true
+            i++
+        }
+
         while (i < tokens.size) {
             val w = tokens[i]
             when {
                 w == "and" && consumedAny -> {
                     i++
                 }
-                w == "hundred" && consumedAny && current in 1..99 -> {
-                    current *= 100
+                w == "hundred" && (!consumedAny || current in 1..99) -> {
+                    current = if (!consumedAny) 100 else current * 100
+                    consumedAny = true
                     lastWasTens = false
                     lastWasOnes = false
                     i++
                 }
-                w == "thousand" && consumedAny && current in 1..999 -> {
-                    total += current * 1000
+                w == "thousand" && (!consumedAny || current in 1..999) -> {
+                    total += (if (!consumedAny) 1 else current) * 1000
                     current = 0
+                    consumedAny = true
                     lastWasTens = false
                     lastWasOnes = false
                     i++

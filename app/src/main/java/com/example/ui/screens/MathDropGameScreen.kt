@@ -184,14 +184,21 @@ fun MathDropGameScreen(
     var inputMode by remember { mutableStateOf(MathDropInputMode.NUMPAD) }
     val onDeviceVoiceSupported = remember(context) { OnDeviceVoiceBlaster.isOnDeviceAvailable(context) }
     var voiceStatus by remember { mutableStateOf(VoiceBlasterStatus.IDLE) }
-    var voiceRms by remember { mutableFloatStateOf(0f) }
+    // Keep RMS in a MutableFloatState object NEVER read in composition (only inside Canvas draw!)
+    // so 30–50Hz mic level updates cause ZERO recompositions of MathDropGameScreen!
+    val voiceRmsState = remember { mutableFloatStateOf(0f) }
+    var voiceLocaleTag by remember { mutableStateOf("en-US") }
+    var voiceDiagnostic by remember { mutableStateOf<String?>(null) }
     var voiceTranscript by remember(restartKey) { mutableStateOf("") }
+    var voiceParsedBadge by remember(restartKey) { mutableStateOf<String?>(null) }
+    var voiceParsedMatched by remember(restartKey) { mutableStateOf(false) }
     var voiceNotice by remember { mutableStateOf<String?>(null) }
     var voiceMuted by remember { mutableStateOf(false) }
     var voiceBlastNonce by remember(restartKey) { mutableIntStateOf(0) }
     var lastVoiceBlastGolden by remember(restartKey) { mutableStateOf(false) }
     var wasPausedBeforePermission by remember { mutableStateOf(false) }
-    val consumedVoiceTokensRef = remember(restartKey) { IntArray(1) }
+    val consumedVoicePrefix = remember(restartKey) { mutableListOf<Int>() }
+    val lastVoiceHitRef = remember(restartKey) { LongArray(2) { -1L } } // [0] = answer, [1] = uptimeMs
 
     var typedInput by remember(restartKey) { mutableStateOf("") }
     var lives by remember(restartKey) { mutableIntStateOf(3) }
@@ -239,7 +246,10 @@ fun MathDropGameScreen(
         if (target == MathDropInputMode.NUMPAD) {
             inputMode = MathDropInputMode.NUMPAD
             voiceNotice = null
+            voiceDiagnostic = null
             voiceTranscript = ""
+            voiceParsedBadge = null
+            voiceParsedMatched = false
             bannerText = "Switched to Numpad — type any answer!"
             return
         }
@@ -562,44 +572,86 @@ fun MathDropGameScreen(
             if (isPaused || isGameOver) return@runCatching
             // Check voice command on primary transcript with word boundary
             if (pauseWordRegex.containsMatchIn(primary)) {
+                voiceParsedBadge = "PAUSE"
+                voiceParsedMatched = true
                 isPaused = true
                 return@runCatching
             }
-            // Match unconsumed spoken numbers from primary transcript in real time (onPartialResults!)
+
+            val primaryNumbers = SpokenNumberParser.extractNumbers(primary)
+            val nowMs = android.os.SystemClock.uptimeMillis()
+
+            // Match unconsumed spoken numbers using resilient prefix matching (works on UNSTABLE_TEXT partials!)
             var matchedAny = false
+            var lastMatchedVal: Int? = null
             var guard = 0
             while (guard < 4) {
                 val activeAnswers = blocks.map { it.question.correctAnswer }.toSet()
-                val hit = SpokenNumberParser.matchNextActiveAnswer(
-                    transcript = primary,
+                val hit = SpokenNumberParser.matchNextActiveAnswerWithPrefix(
+                    numbers = primaryNumbers,
                     activeAnswers = activeAnswers,
-                    alreadyConsumedCount = consumedVoiceTokensRef[0]
+                    consumedPrefix = consumedVoicePrefix
                 ) ?: break
-                val (matchedAnswer, nextConsumed) = hit
-                consumedVoiceTokensRef[0] = nextConsumed
+                val (matchedAnswer, nextPrefix) = hit
+                // Guard against final result repeating the exact partial hit <550ms later
+                if (isFinal && matchedAnswer.toLong() == lastVoiceHitRef[0] && (nowMs - lastVoiceHitRef[1]) < 550L) {
+                    consumedVoicePrefix.clear()
+                    consumedVoicePrefix.addAll(nextPrefix)
+                    break
+                }
+                consumedVoicePrefix.clear()
+                consumedVoicePrefix.addAll(nextPrefix)
                 if (!blastMatchingAnswer(matchedAnswer, fromVoice = true)) break
+                lastVoiceHitRef[0] = matchedAnswer.toLong()
+                lastVoiceHitRef[1] = nowMs
+                lastMatchedVal = matchedAnswer
                 matchedAny = true
                 guard++
             }
+
             // If primary missed (e.g. "floor" instead of "four"), check top alternative hypotheses once
             if (!matchedAny && alternatives.isNotEmpty()) {
                 val activeAnswers = blocks.map { it.question.correctAnswer }.toSet()
                 for (alt in alternatives) {
-                    val altHit = SpokenNumberParser.matchNextActiveAnswer(
-                        transcript = alt,
+                    val altNums = SpokenNumberParser.extractNumbers(alt)
+                    val altHit = SpokenNumberParser.matchNextActiveAnswerWithPrefix(
+                        numbers = altNums,
                         activeAnswers = activeAnswers,
-                        alreadyConsumedCount = consumedVoiceTokensRef[0]
+                        consumedPrefix = consumedVoicePrefix
                     )
                     if (altHit != null) {
-                        val (matchedAnswer, nextConsumed) = altHit
-                        consumedVoiceTokensRef[0] = nextConsumed
-                        blastMatchingAnswer(matchedAnswer, fromVoice = true)
+                        val (matchedAnswer, nextPrefix) = altHit
+                        if (isFinal && matchedAnswer.toLong() == lastVoiceHitRef[0] && (nowMs - lastVoiceHitRef[1]) < 550L) {
+                            break
+                        }
+                        consumedVoicePrefix.clear()
+                        consumedVoicePrefix.addAll(nextPrefix)
+                        if (blastMatchingAnswer(matchedAnswer, fromVoice = true)) {
+                            lastVoiceHitRef[0] = matchedAnswer.toLong()
+                            lastVoiceHitRef[1] = nowMs
+                            lastMatchedVal = matchedAnswer
+                            matchedAny = true
+                        }
                         break
                     }
                 }
             }
+
+            // Update live voice input display badge so user always sees what registered!
+            if (matchedAny && lastMatchedVal != null) {
+                voiceParsedBadge = "→ $lastMatchedVal ✓"
+                voiceParsedMatched = true
+            } else if (primaryNumbers.isNotEmpty()) {
+                val latestNum = primaryNumbers.last()
+                voiceParsedBadge = "→ $latestNum · no block"
+                voiceParsedMatched = false
+            } else if (displayClip.isNotEmpty()) {
+                voiceParsedBadge = "not a #"
+                voiceParsedMatched = false
+            }
+
             if (isFinal) {
-                consumedVoiceTokensRef[0] = 0
+                consumedVoicePrefix.clear()
             }
         }
     }
@@ -609,13 +661,17 @@ fun MathDropGameScreen(
             hostContext = context,
             onTranscript = { primary, alts, isFinal -> latestHandleTranscript(primary, alts, isFinal) },
             onStatusChanged = { st -> voiceStatus = st },
-            onRmsChanged = { level -> if (level.isFinite()) voiceRms = level },
-            onSessionReset = { consumedVoiceTokensRef[0] = 0 },
+            onRmsChanged = { level -> if (level.isFinite()) voiceRmsState.floatValue = level },
+            onSessionReset = { consumedVoicePrefix.clear() },
+            onDiagnosticsChanged = { loc, detail ->
+                voiceLocaleTag = loc
+                voiceDiagnostic = detail
+            },
             onInfoMessage = { msg ->
                 voiceNotice = msg
                 if (msg.contains("unavailable", ignoreCase = true) ||
-                    msg.contains("not installed", ignoreCase = true) ||
-                    msg.contains("Could not", ignoreCase = true)
+                    msg.contains("Could not initialize", ignoreCase = true) ||
+                    msg.contains("Could not attach", ignoreCase = true)
                 ) {
                     inputMode = MathDropInputMode.NUMPAD
                 }
@@ -634,8 +690,12 @@ fun MathDropGameScreen(
             voiceBlaster.start()
         } else {
             voiceBlaster.stop()
-            voiceTranscript = ""
-            voiceRms = 0f
+            voiceRmsState.floatValue = 0f
+            if (inputMode != MathDropInputMode.VOICE) {
+                voiceTranscript = ""
+                voiceParsedBadge = null
+                voiceParsedMatched = false
+            }
         }
     }
 
@@ -1054,8 +1114,12 @@ fun MathDropGameScreen(
                         // Animated Strict On-Device Voice Blaster Dock matched to the exact same 270dp height
                         MathDropVoiceBlasterDock(
                             status = voiceStatus,
-                            rmsLevel = voiceRms,
+                            rmsProvider = { voiceRmsState.floatValue },
+                            localeTag = voiceLocaleTag,
                             transcript = voiceTranscript,
+                            parsedBadge = voiceParsedBadge,
+                            parsedMatched = voiceParsedMatched,
+                            diagnosticDetail = voiceDiagnostic,
                             muted = voiceMuted,
                             blastNonce = voiceBlastNonce,
                             lastBlastGolden = lastVoiceBlastGolden,
@@ -1065,11 +1129,16 @@ fun MathDropGameScreen(
                             },
                             onRestartMic = {
                                 SoundEffectEngine.playTap()
+                                voiceNotice = null
                                 if (voiceMuted) {
                                     voiceMuted = false
                                 } else {
                                     voiceBlaster.restartNow()
                                 }
+                            },
+                            onDownloadPack = {
+                                SoundEffectEngine.playTap()
+                                voiceBlaster.requestOfflineModelDownload()
                             },
                             modifier = Modifier
                                 .fillMaxSize()
