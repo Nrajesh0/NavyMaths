@@ -450,13 +450,13 @@ fun ThemeAtmosphereBackdrop(
                                 style = borealisAuroraStroke
                             )
 
-                            drawFractalSnowflake(
+                            drawAuroraPrismMandala(
                                 center = crestCenterHigh,
                                 radius = w * 0.21f,
                                 rotationDeg = phase * 360f * 0.25f,
-                                color = Color(0xFFBAE6FD).copy(alpha = 0.065f),
-                                strokeWidth = stroke14,
-                                detailed = true
+                                primaryColor = Color(0xFFBAE6FD).copy(alpha = 0.085f),
+                                accentColor = Color(0xFFC4B5FD).copy(alpha = 0.075f),
+                                strokeWidth = stroke14
                             )
 
                             for (i in 0 until 6) {
@@ -464,13 +464,11 @@ fun ThemeAtmosphereBackdrop(
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
                                 val sx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.5f) * (w * 0.036f)
                                 val sy = h * (0.06f + p * 0.90f)
-                                drawFractalSnowflake(
+                                drawFacetedPrism(
                                     center = Offset(sx, sy),
-                                    radius = flakeRadii6[i],
+                                    radius = flakeRadii6[i] * 0.92f,
                                     rotationDeg = (phase * 180f * (if (i % 2 == 0) 1f else -1f) + i * 35f) % 360f,
-                                    color = Color(0xFFE0F2FE).copy(alpha = fade * 0.24f),
-                                    strokeWidth = stroke11,
-                                    detailed = i % 2 == 0
+                                    alpha = fade * 0.30f
                                 )
                             }
 
@@ -482,13 +480,13 @@ fun ThemeAtmosphereBackdrop(
                                 drawStarSpark(
                                     center = Offset(mx, my),
                                     r = starRadii6[i] * (0.7f + 0.3f * sin(angle * 3f + i)),
-                                    color = if (i % 2 == 0) Color(0xFF67E8F9).copy(alpha = fade * 0.24f) else Color(0xFF5EEAD4).copy(alpha = fade * 0.20f)
+                                    color = if (i % 2 == 0) Color(0xFF67E8F9).copy(alpha = fade * 0.26f) else Color(0xFFF472B6).copy(alpha = fade * 0.20f)
                                 )
                             }
                         }
 
                         AppThemeAtmosphere.FREYA_GLACIER_PALACE -> {
-                            // 1. Glacial aurora depth lenses breathing beneath frosted liquid-glass cards
+                            // 1. Prismatic aurora depth lenses breathing beneath frosted glass cards
                             val ax = w * 0.22f + sin(angle) * w * 0.09f
                             val ay = h * 0.18f + cos(angle) * h * 0.05f
                             translate(ax, ay) {
@@ -518,13 +516,13 @@ fun ThemeAtmosphereBackdrop(
                                 )
                             }
 
-                            // 2. Soft Arctic Aurora Veil undulating gently across the upper sky
-                            val frostWave = sin(angle) * (h * 0.035f)
+                            // 2. Soft Spectrum Aurora Veil undulating gently across the upper sky
+                            val prismWave = sin(angle) * (h * 0.035f)
                             backdropAuroraScratchPath.rewind()
                             backdropAuroraScratchPath.moveTo(-w * 0.05f, h * 0.20f)
                             backdropAuroraScratchPath.cubicTo(
-                                w * 0.28f, h * 0.09f + frostWave,
-                                w * 0.72f, h * 0.26f - frostWave,
+                                w * 0.28f, h * 0.09f + prismWave,
+                                w * 0.72f, h * 0.26f - prismWave,
                                 w * 1.05f, h * 0.14f
                             )
                             drawPath(
@@ -533,52 +531,41 @@ fun ThemeAtmosphereBackdrop(
                                 style = glacierFrostRibbonStroke
                             )
 
-                            // 3. Shaded 6-Fold Royal Frozen Crystal Crest watermark in the upper-right sky
-                            drawRoyalSnowflakeCrest(
+                            // 3. Geometric Aurora Prism Mandala watermark in the upper-right sky
+                            drawAuroraPrismMandala(
                                 center = crestCenterBloom,
                                 radius = w * 0.20f,
                                 rotationDeg = (phase * 360f * 0.15f) % 360f,
-                                primaryColor = Color(0xFF0284C7).copy(alpha = 0.09f),
-                                accentColor = Color(0xFF38BDF8).copy(alpha = 0.12f),
+                                primaryColor = Color(0xFF0284C7).copy(alpha = 0.11f),
+                                accentColor = Color(0xFF8B5CF6).copy(alpha = 0.12f),
                                 strokeWidth = stroke14
                             )
 
-                            // 4. Shaded Translucent Glacier Crystal Prisms anchored softly at the very bottom horizon
-                            drawSculptedIceSpireCluster(
-                                baseCenter = Offset(w * 0.82f, h * 0.98f),
-                                width = w * 0.30f,
-                                height = h * 0.16f,
-                                litFacetColor = Color.White.copy(alpha = 0.38f),
-                                shadowFacetColor = Color(0xFF38BDF8).copy(alpha = 0.11f)
-                            )
-
-                            // 5. Delicate drifting 6-point Frozen snowflakes & diamond-dust glints
+                            // 4. Floating faceted spectrum prisms & refracted light glints
                             for (i in 0 until 6) {
                                 val p = (phase + i * 0.167f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
                                 val fx = w * (0.10f + i * 0.16f) + sin(angle * 1.25f + i * 1.4f) * drift14
                                 val fy = h * (0.10f + p * 0.80f)
                                 if (i % 2 == 0) {
-                                    drawFractalSnowflake(
+                                    drawFacetedPrism(
                                         center = Offset(fx, fy),
-                                        radius = flakeRadii6[i] * 0.85f,
+                                        radius = flakeRadii6[i] * 0.90f,
                                         rotationDeg = (phase * 140f + i * 45f) % 360f,
-                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.18f),
-                                        strokeWidth = stroke11,
-                                        detailed = true
+                                        alpha = fade * 0.24f
                                     )
                                 } else {
                                     drawStarSpark(
                                         center = Offset(fx, fy),
                                         r = starRadii6[i] * (0.82f + 0.20f * sin(angle * 3f + i)),
-                                        color = Color(0xFF0284C7).copy(alpha = fade * 0.22f)
+                                        color = if (i == 3) Color(0xFF8B5CF6).copy(alpha = fade * 0.24f) else Color(0xFF0284C7).copy(alpha = fade * 0.22f)
                                     )
                                 }
                             }
                         }
 
                         AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL -> {
-                            // Deep royal sapphire floor glow & twin golden palace chandelier blooms
+                            // Deep starlight cosmos nebula glow & twin celestial blooms
                             drawCircle(
                                 brush = cindyBallBotLeftBrush,
                                 radius = cindyBallBotLeftRadius,
@@ -598,7 +585,7 @@ fun ThemeAtmosphereBackdrop(
                                 alpha = 0.90f + 0.10f * cos(angle * 3f)
                             )
 
-                            // Soft Palace Chandelier light beam cone fanning gently from the upper right vault
+                            // Soft Starlight Nebula beam cone fanning gently from the upper right vault
                             val beamShift = sin(angle) * w * 0.04f
                             backdropPrismScratchPath.rewind()
                             backdropPrismScratchPath.moveTo(w * 0.74f, 0f)
@@ -608,7 +595,7 @@ fun ThemeAtmosphereBackdrop(
                             backdropPrismScratchPath.close()
                             drawPath(path = backdropPrismScratchPath, brush = cindyChandelierBeamBrush)
 
-                            // Sweeping golden and sapphire ballroom ribbon
+                            // Sweeping golden and sapphire milky-way ribbon
                             val ribbonSway = sin(angle) * w * 0.06f
                             backdropCindyRibbonScratchPath.rewind()
                             backdropCindyRibbonScratchPath.moveTo(-w * 0.06f, h * 0.30f)
@@ -623,53 +610,49 @@ fun ThemeAtmosphereBackdrop(
                                 style = cindyFairyRibbonStroke
                             )
 
-                            // Glowing XII Clockwork Mandala approaching midnight (11:59) + Midnight Chime Ripple
-                            val chimePulse = (phase * 2f) % 1f
+                            // Spinning Golden Constellation Astrolabe Mandala + Starlight Pulse Ring
+                            val starPulse = (phase * 2f) % 1f
                             drawCircle(
-                                color = Color(0xFFFDE68A).copy(alpha = (1f - chimePulse) * 0.16f),
-                                radius = w * (0.22f + chimePulse * 0.16f),
+                                color = Color(0xFFFDE68A).copy(alpha = (1f - starPulse) * 0.16f),
+                                radius = w * (0.22f + starPulse * 0.16f),
                                 center = crestCenterHigh,
                                 style = Stroke(width = stroke11)
                             )
-                            drawMidnightClockMandala(
+                            drawConstellationChartMandala(
                                 center = crestCenterHigh,
                                 radius = w * 0.22f,
                                 phase = angle * 0.45f,
-                                goldColor = Color(0xFFFDE68A).copy(alpha = 0.16f),
-                                accentColor = Color(0xFF93C5FD).copy(alpha = 0.13f),
+                                goldColor = Color(0xFFFDE68A).copy(alpha = 0.18f),
+                                accentColor = Color(0xFF93C5FD).copy(alpha = 0.14f),
                                 strokeWidth = stroke14
                             )
 
-                            // Enchanted Pumpkin Coach gliding softly across the palace courtyard horizon
-                            val coachTraverse = ((phase * 1.0f) % 1f)
-                            val coachX = -w * 0.18f + coachTraverse * (w * 1.36f)
-                            val coachAlpha = (sin(coachTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.21f
-                            if (coachAlpha > 0.01f) {
-                                drawPumpkinCoachSilhouette(
-                                    center = Offset(coachX, h * 0.87f),
-                                    width = cindyCoachWidth,
-                                    phase = angle * 2.4f,
-                                    goldColor = Color(0xFFFDE68A).copy(alpha = coachAlpha),
-                                    carriageColor = Color(0xFF93C5FD).copy(alpha = coachAlpha * 0.90f),
-                                    strokeWidth = stroke14
+                            // Sweeping Golden Shooting Comet streaking gracefully across the lower horizon
+                            val cometTraverse = ((phase * 1.0f) % 1f)
+                            val cometX = -w * 0.14f + cometTraverse * (w * 1.28f)
+                            val cometY = h * (0.86f - cometTraverse * 0.16f)
+                            val cometAlpha = (sin(cometTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.40f
+                            if (cometAlpha > 0.01f) {
+                                drawShootingComet(
+                                    head = Offset(cometX, cometY),
+                                    tailLength = w * 0.22f,
+                                    angleDeg = -14f,
+                                    alpha = cometAlpha
                                 )
                             }
 
-                            // Fluttering crystal butterflies & candlelit ballroom motes
+                            // Floating golden crescents & starlight cosmos sparks
                             for (i in 0 until 6) {
                                 val p = (phase * 1.15f + i * 0.167f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
                                 val sx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.4f) * drift14
                                 val sy = h * (0.90f - p * 0.78f)
                                 if (i == 1 || i == 4) {
-                                    drawCrystalButterfly(
+                                    drawLunarCrescent(
                                         center = Offset(sx, sy),
-                                        wingspan = w * 0.056f,
-                                        flapPhase = angle * 6f + i * 1.8f,
-                                        tiltDeg = -16f + sin(angle + i) * 10f,
-                                        primaryColor = Color(0xFF93C5FD),
-                                        accentColor = Color(0xFFFDE68A),
-                                        alpha = fade * 0.44f
+                                        radius = w * 0.026f,
+                                        rotationDeg = -18f + sin(angle + i) * 12f,
+                                        alpha = fade * 0.46f
                                     )
                                 } else {
                                     drawStarSpark(
@@ -682,7 +665,7 @@ fun ThemeAtmosphereBackdrop(
                         }
 
                         AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER -> {
-                            // Breathing crystal & royal champagne depth lenses
+                            // Breathing lunar silver & celestial champagne depth lenses
                             val ax = w * 0.22f + sin(angle) * w * 0.09f
                             val ay = h * 0.18f + cos(angle) * h * 0.05f
                             translate(ax, ay) {
@@ -699,7 +682,7 @@ fun ThemeAtmosphereBackdrop(
                                 drawCircle(brush = cindyGlassGoldBrush, radius = lightGlassLensRadiusC, center = Offset.Zero)
                             }
 
-                            // 1. Swirling ribbon linking the 11:59 clock face to the crystal slipper
+                            // 1. Swirling starlight ribbon linking the upper astrolabe to the glowing lunar crescent
                             val ribbonWave = sin(angle) * w * 0.05f
                             backdropCindyRibbonScratchPath.rewind()
                             backdropCindyRibbonScratchPath.moveTo(w * 0.92f, h * 0.12f)
@@ -714,45 +697,7 @@ fun ThemeAtmosphereBackdrop(
                                 style = cindyGlassRibbonStroke
                             )
 
-                            // 2. Grand Palace Marble Staircase & Classical Balustrade rising in perspective (h*0.64..0.78)
-                            backdropStaircaseScratchPath.rewind()
-                            val stepBaseY = h * 0.78f
-                            val stepRise = h * 0.026f
-                            backdropStaircaseScratchPath.moveTo(w * 0.08f, stepBaseY)
-                            backdropStaircaseScratchPath.lineTo(w * 0.34f, stepBaseY)
-                            backdropStaircaseScratchPath.lineTo(w * 0.34f, stepBaseY - stepRise)
-                            backdropStaircaseScratchPath.lineTo(w * 0.60f, stepBaseY - stepRise)
-                            backdropStaircaseScratchPath.lineTo(w * 0.60f, stepBaseY - stepRise * 2f)
-                            backdropStaircaseScratchPath.lineTo(w * 0.86f, stepBaseY - stepRise * 2f)
-                            backdropStaircaseScratchPath.lineTo(w * 0.86f, stepBaseY - stepRise * 3f)
-                            backdropStaircaseScratchPath.lineTo(w, stepBaseY - stepRise * 3f)
-                            drawPath(
-                                path = backdropStaircaseScratchPath,
-                                color = Color(0xFF1D4ED8).copy(alpha = 0.15f),
-                                style = Stroke(width = stroke16, cap = StrokeCap.Round)
-                            )
-                            // Gilded carpet runner line along the palace steps
-                            drawLine(
-                                color = Color(0xFFD97706).copy(alpha = 0.18f),
-                                start = Offset(w * 0.18f, stepBaseY - stepRise * 0.35f),
-                                end = Offset(w * 0.92f, stepBaseY - stepRise * 3.1f),
-                                strokeWidth = stroke14,
-                                cap = StrokeCap.Round
-                            )
-
-                            // 3. Swaying Prismatic Refraction Beam & Resonance Rings around the Lost Crystal Stiletto Pump
-                            val prismSway = sin(angle) * w * 0.035f
-                            val slipperFloatY = sin(angle * 2f) * (h * 0.006f)
-                            val activeSlipperCenter = Offset(cindySlipperSpotCenter.x, cindySlipperSpotCenter.y + slipperFloatY)
-                            backdropPrismScratchPath.rewind()
-                            backdropPrismScratchPath.moveTo(activeSlipperCenter.x - w * 0.07f, activeSlipperCenter.y)
-                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x + w * 0.07f, activeSlipperCenter.y)
-                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x + w * 0.18f + prismSway, h * 0.36f)
-                            backdropPrismScratchPath.lineTo(activeSlipperCenter.x - w * 0.20f + prismSway, h * 0.36f)
-                            backdropPrismScratchPath.close()
-                            drawPath(path = backdropPrismScratchPath, brush = cindySlipperBeamBrush)
-
-                            // 4. Stroke of Midnight XII Clock Tower + Expanding 12:00 Chime Shockwave Rings
+                            // 2. Spinning Constellation Astrolabe & Expanding Starlight Resonance Rings
                             for (ring in 0..1) {
                                 val chimeP = (phase * 1.8f + ring * 0.5f) % 1f
                                 drawCircle(
@@ -762,74 +707,63 @@ fun ThemeAtmosphereBackdrop(
                                     style = Stroke(width = stroke11)
                                 )
                             }
-                            drawMidnightClockMandala(
+                            drawConstellationChartMandala(
                                 center = crestCenterBloom,
                                 radius = w * 0.22f,
                                 phase = angle * 0.38f,
-                                goldColor = Color(0xFF1D4ED8).copy(alpha = 0.12f),
-                                accentColor = Color(0xFFD97706).copy(alpha = 0.11f),
+                                goldColor = Color(0xFF1D4ED8).copy(alpha = 0.14f),
+                                accentColor = Color(0xFFD97706).copy(alpha = 0.13f),
                                 strokeWidth = stroke14
                             )
 
-                            // 5. Enchanted Pumpkin Coach gliding softly along the lower palace terrace before reverting at midnight
-                            val coachTraverse = ((phase * 0.9f + 0.15f) % 1f)
-                            val coachX = -w * 0.16f + coachTraverse * (w * 1.32f)
-                            val coachAlpha = (sin(coachTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.16f
-                            if (coachAlpha > 0.01f) {
-                                drawPumpkinCoachSilhouette(
-                                    center = Offset(coachX, h * 0.83f),
-                                    width = cindyCoachWidth * 0.90f,
-                                    phase = angle * 2.2f,
-                                    goldColor = Color(0xFFD97706).copy(alpha = coachAlpha),
-                                    carriageColor = Color(0xFF2563EB).copy(alpha = coachAlpha * 0.95f),
-                                    strokeWidth = stroke14
+                            // 3. Sweeping silver-gold shooting comet streaking across the lower sky
+                            val cometTraverse = ((phase * 0.9f + 0.15f) % 1f)
+                            val cometX = -w * 0.14f + cometTraverse * (w * 1.28f)
+                            val cometAlpha = (sin(cometTraverse * PI).toFloat().coerceIn(0f, 1f)) * 0.30f
+                            if (cometAlpha > 0.01f) {
+                                drawShootingComet(
+                                    head = Offset(cometX, h * 0.82f),
+                                    tailLength = w * 0.20f,
+                                    angleDeg = -10f,
+                                    alpha = cometAlpha
                                 )
                             }
 
-                            // 6. The Lost High-Heel Crystal Stiletto Pump resting on the Grand Duke's Royal Velvet Cushion
+                            // 4. Luminous Floating Golden Lunar Crescent resting inside concentric starlight halo
+                            val moonFloatY = sin(angle * 2f) * (h * 0.008f)
+                            val activeMoonCenter = Offset(cindySlipperSpotCenter.x, cindySlipperSpotCenter.y + moonFloatY)
                             drawCircle(
                                 brush = cindySlipperSpotBrush,
                                 radius = cindySlipperSpotRadius,
-                                center = activeSlipperCenter,
+                                center = activeMoonCenter,
                                 alpha = flicker
                             )
                             val ringPulse = (phase * 2.2f) % 1f
-                            drawOval(
+                            drawCircle(
                                 color = Color(0xFFD97706).copy(alpha = (1f - ringPulse) * 0.22f),
-                                topLeft = Offset(
-                                    activeSlipperCenter.x - w * (0.10f + ringPulse * 0.08f),
-                                    activeSlipperCenter.y + w * 0.04f - w * (0.03f + ringPulse * 0.025f)
-                                ),
-                                size = Size(
-                                    w * (0.20f + ringPulse * 0.16f),
-                                    w * (0.06f + ringPulse * 0.05f)
-                                ),
+                                radius = w * (0.09f + ringPulse * 0.08f),
+                                center = activeMoonCenter,
                                 style = Stroke(width = stroke11)
                             )
-                            drawCrystalGlassSlipper(
-                                center = activeSlipperCenter,
-                                size = w * 0.165f,
-                                flipped = false,
-                                alpha = 0.42f,
-                                outlineColor = Color(0xFF1D4ED8),
-                                showRoyalCushion = true
+                            drawLunarCrescent(
+                                center = activeMoonCenter,
+                                radius = w * 0.072f,
+                                rotationDeg = -18f + sin(angle) * 8f,
+                                alpha = 0.56f
                             )
 
-                            // 7. Animated Fluttering Crystal Butterflies & Rising Diamond-Dust Sparks
+                            // 5. Rising miniature lunar crescents & golden star sparks
                             for (i in 0 until 6) {
                                 val p = (phase + i * 0.167f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
                                 val sx = w * (0.12f + i * 0.16f) + sin(angle * 1.3f + i * 1.5f) * drift14
                                 val sy = h * (0.82f - p * 0.68f)
                                 if (i % 2 == 0) {
-                                    drawCrystalButterfly(
+                                    drawLunarCrescent(
                                         center = Offset(sx, sy),
-                                        wingspan = w * 0.058f,
-                                        flapPhase = angle * 6.5f + i * 1.9f,
-                                        tiltDeg = -18f + cos(angle + i) * 12f,
-                                        primaryColor = Color(0xFF2563EB),
-                                        accentColor = Color(0xFFD97706),
-                                        alpha = fade * 0.36f
+                                        radius = w * 0.022f,
+                                        rotationDeg = -22f + cos(angle + i) * 14f,
+                                        alpha = fade * 0.34f
                                     )
                                 } else {
                                     drawStarSpark(
@@ -852,22 +786,24 @@ fun ThemeAtmosphereBackdrop(
                                 center = crestCenterHigh,
                                 radius = w * 0.22f,
                                 rotationDeg = phase * 360f * 0.25f,
-                                color = Color(0xFFFDE68A).copy(alpha = 0.055f),
+                                color = Color(0xFFFDE68A).copy(alpha = 0.065f),
                                 strokeWidth = stroke14
                             )
 
                             for (i in 0 until 6) {
                                 val p = (phase + i * 0.167f) % 1f
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
-                                val lx = w * BACKDROP_ANCHORS_6[i] + sin(angle + i * 1.4f) * (w * 0.032f)
+                                val lx = w * BACKDROP_ANCHORS_6[i] + sin(angle * 1.4f + i * 1.4f) * (w * 0.042f)
                                 val ly = h * (0.96f - p * 0.92f)
-                                drawFloatingSkyLantern(
+                                drawSolarButterfly(
                                     center = Offset(lx, ly),
-                                    sizeUnit = lanternUnits6[i],
-                                    alpha = fade * 0.26f,
-                                    flicker = flicker,
-                                    softBokeh = i % 2 == 1,
-                                    showSunCrest = false
+                                    sizeUnit = lanternUnits6[i] * 1.05f,
+                                    wingFlap = 0.28f + 0.72f * kotlin.math.abs(sin(angle * 5f + i * 1.3f)),
+                                    headingDeg = -18f + cos(angle + i) * 18f,
+                                    primaryColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+                                    accentColor = Color(0xFFFFFBEB),
+                                    alpha = fade * 0.34f,
+                                    softBokeh = i % 2 == 1
                                 )
                             }
 
@@ -879,7 +815,7 @@ fun ThemeAtmosphereBackdrop(
                                 drawStarSpark(
                                     center = Offset(sx, sy),
                                     r = starRadii6[i] * (0.7f + 0.3f * sin(angle * 3f + i)),
-                                    color = Color(0xFFFDE68A).copy(alpha = fade * 0.22f)
+                                    color = Color(0xFFFDE68A).copy(alpha = fade * 0.24f)
                                 )
                             }
                         }
@@ -897,6 +833,14 @@ fun ThemeAtmosphereBackdrop(
                                 center = sundropBotRightCenter
                             )
 
+                            drawBloomingSunLotus(
+                                center = crestCenterBloom,
+                                radius = w * 0.18f,
+                                bloomOpen = 0.88f + 0.08f * sin(angle * 2f),
+                                rotationDeg = phase * 360f * 0.20f,
+                                alpha = 0.12f,
+                                flicker = flicker
+                            )
                             drawSunCrestMandala(
                                 center = crestCenterBloom,
                                 radius = w * 0.24f,
@@ -910,19 +854,28 @@ fun ThemeAtmosphereBackdrop(
                                 val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
                                 val fx = w * BACKDROP_ANCHORS_7[i] + sin(angle * 1.5f + i * 1.3f) * drift16
                                 val fy = h * (0.06f + p * 0.88f)
-                                if (i % 2 == 0) {
-                                    drawMiniWildflower(
+                                when (i % 3) {
+                                    0 -> drawMiniWildflower(
                                         center = Offset(fx, fy),
                                         radius = blossomRadii7[i],
                                         petalColor = SUN_BLOSSOM_COLORS[i % SUN_BLOSSOM_COLORS.size],
                                         centerColor = Color(0xFFFDE047),
-                                        alpha = fade * 0.24f
+                                        alpha = fade * 0.26f
                                     )
-                                } else {
-                                    drawStarSpark(
+                                    1 -> drawSolarButterfly(
+                                        center = Offset(fx, fy),
+                                        sizeUnit = blossomRadii7[i] * 1.4f,
+                                        wingFlap = 0.28f + 0.72f * kotlin.math.abs(sin(angle * 5.2f + i)),
+                                        headingDeg = -16f + cos(angle + i) * 18f,
+                                        primaryColor = Color(0xFFF59E0B),
+                                        accentColor = Color(0xFFFB7185),
+                                        alpha = fade * 0.28f,
+                                        softBokeh = false
+                                    )
+                                    else -> drawStarSpark(
                                         center = Offset(fx, fy),
                                         r = sunMoteRadii7[i],
-                                        color = Color(0xFFF59E0B).copy(alpha = fade * 0.22f)
+                                        color = Color(0xFFF59E0B).copy(alpha = fade * 0.24f)
                                     )
                                 }
                             }
@@ -986,9 +939,9 @@ fun AppTabHeader(
                                     val r = size.minDimension * 0.44f
                                     val sw = 1.05.dp.toPx()
                                     val pCol = if (isBorealis) Color(0xFF67E8F9) else Color(0xFF0284C7)
-                                    val aCol = if (isBorealis) Color(0xFF5EEAD4) else Color(0xFF38BDF8)
+                                    val aCol = if (isBorealis) Color(0xFFC4B5FD) else Color(0xFF8B5CF6)
                                     onDrawBehind {
-                                        drawRoyalSnowflakeCrest(
+                                        drawAuroraPrismMandala(
                                             center = center,
                                             radius = r,
                                             rotationDeg = 0f,
@@ -1002,17 +955,16 @@ fun AppTabHeader(
                     } else if (palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL ||
                         palette.atmosphere == AppThemeAtmosphere.CINDERELLA_GLASS_SLIPPER
                     ) {
-                        val isMidnight = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
+                        val isStarlight = palette.atmosphere == AppThemeAtmosphere.CINDERELLA_MIDNIGHT_BALL
                         Box(
                             modifier = Modifier
                                 .size(18.dp)
                                 .drawWithCache {
                                     val r = size.minDimension * 0.44f
                                     val sw = 1.1.dp.toPx()
-                                    val slipperW = size.minDimension * 0.88f
                                     onDrawBehind {
-                                        if (isMidnight) {
-                                            drawMidnightClockMandala(
+                                        if (isStarlight) {
+                                            drawConstellationChartMandala(
                                                 center = center,
                                                 radius = r,
                                                 phase = 0.4f,
@@ -1021,17 +973,48 @@ fun AppTabHeader(
                                                 strokeWidth = sw
                                             )
                                         } else {
-                                            drawCrystalGlassSlipper(
+                                            drawLunarCrescent(
                                                 center = center,
-                                                size = slipperW,
-                                                flipped = false,
-                                                alpha = 0.98f,
-                                                outlineColor = Color(0xFF1D4ED8)
+                                                radius = r * 0.92f,
+                                                rotationDeg = -18f,
+                                                alpha = 0.98f
                                             )
                                             drawStarSpark(
                                                 center = Offset(center.x + r * 0.52f, center.y - r * 0.48f),
                                                 r = size.minDimension * 0.18f,
                                                 color = Color(0xFFD97706)
+                                            )
+                                        }
+                                    }
+                                }
+                        )
+                    } else if (palette.atmosphere == AppThemeAtmosphere.AURELIA_LANTERN_NIGHT ||
+                        palette.atmosphere == AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM
+                    ) {
+                        val isDusk = palette.atmosphere == AppThemeAtmosphere.AURELIA_LANTERN_NIGHT
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .drawWithCache {
+                                    val r = size.minDimension * 0.44f
+                                    onDrawBehind {
+                                        if (isDusk) {
+                                            drawSolarButterfly(
+                                                center = center,
+                                                sizeUnit = r * 1.15f,
+                                                wingFlap = 0.92f,
+                                                headingDeg = -18f,
+                                                primaryColor = Color(0xFFFBBF24),
+                                                accentColor = Color(0xFFFB7185),
+                                                alpha = 0.96f
+                                            )
+                                        } else {
+                                            drawBloomingSunLotus(
+                                                center = center,
+                                                radius = r * 0.95f,
+                                                bloomOpen = 0.95f,
+                                                rotationDeg = 0f,
+                                                alpha = 0.96f
                                             )
                                         }
                                     }
@@ -1618,25 +1601,23 @@ fun ObsidianHeroCard(
                                     )
                                 }
 
-                                // 2. Top-Right: Shaded 6-Fold Royal Frozen Crystal Crest watermark (tucked cleanly in upper corner)
-                                drawRoyalSnowflakeCrest(
+                                // 2. Top-Right: Aurora Prism Mandala watermark (tucked cleanly in upper corner)
+                                drawAuroraPrismMandala(
                                     center = heroFreyaCrestCenter,
                                     radius = heroFreyaCrestRadius,
                                     rotationDeg = (phase * 90f) % 360f,
-                                    primaryColor = Color(0xFFBAE6FD).copy(alpha = 0.17f),
-                                    accentColor = Color(0xFF38BDF8).copy(alpha = 0.15f),
+                                    primaryColor = Color(0xFFBAE6FD).copy(alpha = 0.20f),
+                                    accentColor = Color(0xFFC4B5FD).copy(alpha = 0.18f),
                                     strokeWidth = freyaCrestStrokeW
                                 )
 
-                                // 3. Delicate floating miniature snowflakes & diamond star glints in the upper stage only (never over text)
-                                val leftFlakeY = size.height * 0.32f + sin(angle * 2f) * bob4Px
-                                drawFractalSnowflake(
-                                    center = Offset(size.width * 0.14f, leftFlakeY),
-                                    radius = freyaFlakeRadius,
+                                // 3. Delicate floating miniature faceted prisms & spectrum star glints in the upper stage only
+                                val leftPrismY = size.height * 0.32f + sin(angle * 2f) * bob4Px
+                                drawFacetedPrism(
+                                    center = Offset(size.width * 0.14f, leftPrismY),
+                                    radius = freyaFlakeRadius * 1.1f,
                                     rotationDeg = (phase * 160f) % 360f,
-                                    color = Color(0xFFBAE6FD).copy(alpha = 0.24f),
-                                    strokeWidth = freyaFlakeStrokeW,
-                                    detailed = true
+                                    alpha = 0.34f
                                 )
                                 drawStarSpark(
                                     center = Offset(size.width * 0.22f, size.height * 0.22f + cos(angle * 2f) * bob3Px),
@@ -1646,11 +1627,11 @@ fun ObsidianHeroCard(
                                 drawStarSpark(
                                     center = Offset(size.width * 0.76f, size.height * 0.38f + sin(angle * 2f) * bob3Px),
                                     r = spark35Px * (0.75f + 0.25f * cos(angle * 3f)),
-                                    color = Color(0xFF5EEAD4).copy(alpha = 0.32f)
+                                    color = Color(0xFFF472B6).copy(alpha = 0.32f)
                                 )
                             }
                             if (isCindyBallHero || isCindySlipperHero) {
-                                // 1. Undulating gold and sapphire stardust ribbon across the hero card
+                                // 1. Undulating gold and sapphire starlight ribbon across the hero card
                                 if (heroRibbonBrush != null) {
                                     val wave = sin(angle) * (size.height * 0.06f)
                                     cardFiligreeScratchPath.rewind()
@@ -1667,35 +1648,33 @@ fun ObsidianHeroCard(
                                     )
                                 }
 
-                                // 2. Top-Right: Live Ticking XII Midnight Clockwork Mandala + Expanding Chime Ripple
-                                val chimePulse = (phase * 2f) % 1f
+                                // 2. Top-Right: Spinning Starlight Constellation Mandala + Expanding Pulse Ring
+                                val starPulse = (phase * 2f) % 1f
                                 drawCircle(
-                                    color = Color(0xFFFDE68A).copy(alpha = (1f - chimePulse) * 0.16f),
-                                    radius = heroMandalaRadius * (1.0f + chimePulse * 0.45f),
+                                    color = Color(0xFFFDE68A).copy(alpha = (1f - starPulse) * 0.16f),
+                                    radius = heroMandalaRadius * (1.0f + starPulse * 0.45f),
                                     center = heroMandalaCenter,
                                     style = cindyChimeStroke
                                 )
-                                drawMidnightClockMandala(
+                                drawConstellationChartMandala(
                                     center = heroMandalaCenter,
                                     radius = heroMandalaRadius,
                                     phase = angle * 0.65f,
-                                    goldColor = Color(0xFFFDE68A).copy(alpha = 0.18f),
-                                    accentColor = Color(0xFF93C5FD).copy(alpha = 0.14f),
+                                    goldColor = Color(0xFFFDE68A).copy(alpha = 0.22f),
+                                    accentColor = Color(0xFF93C5FD).copy(alpha = 0.16f),
                                     strokeWidth = heroStrokeW
                                 )
 
-                                // 3. Bottom-Left: Subtle Enchanted Pumpkin Coach silhouette with spinning spoked wheels
-                                drawPumpkinCoachSilhouette(
-                                    center = heroCoachCenter,
-                                    width = heroCoachWidth,
-                                    phase = angle * 2.2f,
-                                    goldColor = Color(0xFFFDE68A).copy(alpha = 0.15f),
-                                    carriageColor = Color(0xFF93C5FD).copy(alpha = 0.14f),
-                                    strokeWidth = heroStrokeW * 0.85f
+                                // 3. Bottom-Left: Subtle Golden Shooting Comet streaking smoothly across the card corner
+                                drawShootingComet(
+                                    head = heroCoachCenter,
+                                    tailLength = heroCoachWidth * 0.95f,
+                                    angleDeg = -18f,
+                                    alpha = 0.26f
                                 )
                             }
                             if (isCindyBallHero) {
-                                // Royal Ballroom Gilded Filigree Corner Brackets
+                                // Starlight Cosmos Gilded Filigree Corner Brackets
                                 cardFiligreeScratchPath.rewind()
                                 cardFiligreeScratchPath.moveTo(cornerIn, cornerIn + cornerArm)
                                 cardFiligreeScratchPath.lineTo(cornerIn, cornerIn)
@@ -1708,46 +1687,37 @@ fun ObsidianHeroCard(
                                     color = Color(0xFFFDE68A).copy(alpha = 0.34f),
                                     style = cindyFiligreeStroke
                                 )
-                                drawCrystalButterfly(
+                                drawLunarCrescent(
                                     center = Offset(
                                         heroMandalaCenter.x - heroMandalaRadius * 1.15f + cos(angle) * bob4Px,
                                         heroMandalaCenter.y + heroMandalaRadius * 0.55f + sin(angle * 2f) * bob3Px
                                     ),
-                                    wingspan = (heroMandalaRadius * 0.48f).coerceAtLeast(12f),
-                                    flapPhase = angle * 6f,
-                                    tiltDeg = -16f,
-                                    primaryColor = Color(0xFF93C5FD),
-                                    accentColor = Color(0xFFFDE68A),
-                                    alpha = 0.34f
+                                    radius = (heroMandalaRadius * 0.32f).coerceAtLeast(10f),
+                                    rotationDeg = -16f,
+                                    alpha = 0.44f
                                 )
                             } else if (isCindySlipperHero) {
-                                // Bottom-right crystal pump on cushion and butterfly
+                                // Bottom-right glowing Golden Lunar Crescent & starlight sparks
                                 val floatOffset = sin(angle * 2f) * bob3Px
-                                val activeSlipperPos = Offset(heroSlipperCenter.x, heroSlipperCenter.y + floatOffset)
-                                drawCrystalGlassSlipper(
-                                    center = activeSlipperPos,
-                                    size = heroSlipperSize,
-                                    flipped = false,
-                                    alpha = 0.36f,
-                                    outlineColor = Color(0xFF93C5FD),
-                                    showRoyalCushion = true
-                                )
-                                drawCrystalButterfly(
-                                    center = Offset(
-                                        activeSlipperPos.x - heroSlipperSize * 0.62f + cos(angle) * bob3Px,
-                                        activeSlipperPos.y - heroSlipperSize * 0.45f
-                                    ),
-                                    wingspan = (heroSlipperSize * 0.48f).coerceAtLeast(13f),
-                                    flapPhase = angle * 6.5f,
-                                    tiltDeg = -18f,
-                                    primaryColor = Color(0xFF93C5FD),
-                                    accentColor = Color(0xFFFDE68A),
-                                    alpha = 0.38f
+                                val activeMoonPos = Offset(heroSlipperCenter.x, heroSlipperCenter.y + floatOffset)
+                                drawLunarCrescent(
+                                    center = activeMoonPos,
+                                    radius = heroSlipperSize * 0.46f,
+                                    rotationDeg = -20f + sin(angle) * 8f,
+                                    alpha = 0.48f
                                 )
                                 drawStarSpark(
                                     center = Offset(
-                                        activeSlipperPos.x + heroSlipperSize * 0.34f,
-                                        activeSlipperPos.y - heroSlipperSize * 0.38f
+                                        activeMoonPos.x - heroSlipperSize * 0.56f + cos(angle) * bob3Px,
+                                        activeMoonPos.y - heroSlipperSize * 0.36f
+                                    ),
+                                    r = spark50Px * (0.75f + 0.25f * sin(angle * 3f)),
+                                    color = Color(0xFF93C5FD).copy(alpha = 0.44f)
+                                )
+                                drawStarSpark(
+                                    center = Offset(
+                                        activeMoonPos.x + heroSlipperSize * 0.34f,
+                                        activeMoonPos.y - heroSlipperSize * 0.38f
                                     ),
                                     r = spark50Px * (0.75f + 0.25f * cos(angle * 3f)),
                                     color = Color(0xFFFDE68A).copy(alpha = 0.44f)

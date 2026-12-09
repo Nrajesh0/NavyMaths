@@ -19,10 +19,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Aurelia ("mascot_aurelia") sun-lantern mascot renderer and figure-8 waltz motion:
- * - A-line lavender corset gown with lilac-rose split panel, gold scroll trim, and puff sleeves
- * - Flower-woven golden braid cascading over the shoulder to a satin bow at the hem
- * - Dual-hand held glowing sky lantern casting warm light onto her bodice and face
+ * Aurelia ("mascot_aurelia") — Solstice Blossom mascot renderer and figure-8 waltz motion:
+ * - Solstice Blossom Festival Wrap-Gown with crossover bodice, embroidered sunburst obi sash,
+ *   draped petal bell-sleeves, and layered blooming lotus-petal skirt
+ * - Blooming golden Sun-Lotus cupped gently in her hands, encircled by live flapping solar butterflies
+ * - Tiny crowned golden sunfinch perched on her right shoulder
  */
 private val sunScratchPathA = Path()
 private val sunScratchPathB = Path()
@@ -31,42 +32,31 @@ private val sunScratchPathC = Path()
 private val SUN_DIRS = floatArrayOf(-1f, 1f)
 private val SUN_FRECKLE_OFFSETS = floatArrayOf(-0.044f, -0.028f, -0.014f, 0.014f, 0.028f, 0.044f)
 private val SUN_FLOWER_PALETTE = arrayOf(
-    Color(0xFFC084FC), // Wisteria purple
+    Color(0xFFF472B6), // Coral blossom
     Color(0xFFFFFBEB), // Cream daisy
-    Color(0xFFF9A8D4), // Sakura pink
-    Color(0xFFD8B4FE), // Soft lilac
-    Color(0xFFFDE047)  // Sun-drop gold
+    Color(0xFFFBBF24), // Solstice gold
+    Color(0xFFFB7185), // Sunset rose
+    Color(0xFFFDE047)  // Sun-lotus gold
 )
 private val SUN_LANTERN_FX_PETAL_COLS = arrayOf(
-    Color(0xFFE9D5FF),
-    Color(0xFFF9A8D4),
+    Color(0xFFFDE047),
+    Color(0xFFFB7185),
     Color(0xFFFFFBEB)
 )
 private val SUN_SUNDROP_FX_PETAL_COLS = arrayOf(
     Color(0xFFFDE047),
-    Color(0xFFC084FC),
+    Color(0xFFF97316),
     Color(0xFFF9A8D4),
     Color(0xFFFFFBEB)
 )
-private val sunBraidPtsX = FloatArray(13)
-private val sunBraidPtsY = FloatArray(13)
 private val SUN_HAIR_COLORS = listOf(Color(0xFFFFF9C4), Color(0xFFFACC15), Color(0xFFF59E0B))
 private val SUN_SKIN_HAND_COLORS = listOf(Color(0xFFFFFBEB), Color(0xFFFFF1E6), Color(0xFFF0C2AA))
 private val SUN_SKIN_FACE_COLORS = listOf(Color(0xFFFFF1E6), Color(0xFFFFF1E6), Color(0xFFFCE0CE), Color(0xFFF0C2AA))
 private val SUN_IRIS_COLORS = listOf(Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFFFDE68A))
-private val SUN_LANTERN_HALO_UNIT_BRUSH = Brush.radialGradient(
+private val SUN_LOTUS_HALO_UNIT_BRUSH = Brush.radialGradient(
     colors = listOf(
-        Color(0xFFFFF7AD).copy(alpha = 0.58f),
-        Color(0xFFF59E0B).copy(alpha = 0.28f),
-        Color.Transparent
-    ),
-    center = Offset.Zero,
-    radius = 1f
-)
-private val SUN_BRAID_GLOW_UNIT_BRUSH = Brush.radialGradient(
-    colors = listOf(
-        Color(0xFFFFF9C4),
-        Color(0xFFFBBF24).copy(alpha = 0.56f),
+        Color(0xFFFFF7AD).copy(alpha = 0.62f),
+        Color(0xFFF59E0B).copy(alpha = 0.30f),
         Color.Transparent
     ),
     center = Offset.Zero,
@@ -194,17 +184,21 @@ internal fun DrawScope.drawSunLanternMascot(
         strokeWidth = (w * (0.0085f + crestBoost * 0.004f)).coerceAtLeast(0.75f)
     )
 
-    // Distant bokeh sky lanterns drifting softly upward in the background
+    // Distant glowing bokeh solar butterflies fluttering softly upward in the background
     for (i in 0 until 4) {
         val p = ((fxPhase / twoPi) + i * 0.25f + 0.08f) % 1f
-        val lx = w * (0.12f + i * 0.25f) + sin(fxPhase + i * 1.6f) * w * 0.025f
-        val ly = h * (0.84f - p * 0.68f)
+        val lx = w * (0.12f + i * 0.25f) + sin(fxPhase * 1.4f + i * 1.6f) * w * 0.036f
+        val ly = h * (0.84f - p * 0.68f) + cos(fxPhase * 2.1f + i) * h * 0.012f
         val fade = sin(p * PI).toFloat().coerceIn(0f, 1f)
-        drawFloatingSkyLantern(
+        val flap = 0.26f + 0.74f * abs(sin(fxPhase * 4.8f + i * 1.3f))
+        drawSolarButterfly(
             center = Offset(lx, ly),
-            sizeUnit = w * (0.042f + (i % 2) * 0.008f),
-            alpha = fade * 0.62f,
-            flicker = lanternFlicker,
+            sizeUnit = w * (0.044f + (i % 2) * 0.010f),
+            wingFlap = flap,
+            headingDeg = -18f + cos(fxPhase * 1.4f + i * 1.6f) * 24f,
+            primaryColor = if (i % 2 == 0) sunGold else Color(0xFFFB7185),
+            accentColor = sunCream,
+            alpha = fade * 0.68f,
             softBokeh = true
         )
     }
@@ -311,13 +305,13 @@ internal fun DrawScope.drawSunLanternMascot(
             )
         }
 
-        // Slippers peeking underneath the gown hem
+        // Gilded sun-petal slippers peeking underneath the blooming lotus hem
         val shoeY = hemY + h * 0.020f
         for (dir in SUN_DIRS) {
-            val sx = cx + dir * w * 0.036f
+            val sx = cx + dir * w * 0.038f
             drawOval(
                 brush = Brush.verticalGradient(
-                    colors = listOf(lilacInset, gownPrimary, gownDeep),
+                    colors = listOf(sunGold, sunAmber, gownDeep),
                     startY = shoeY - h * 0.016f,
                     endY = shoeY + h * 0.022f
                 ),
@@ -330,471 +324,494 @@ internal fun DrawScope.drawSunLanternMascot(
                 size = Size(w * 0.060f, h * 0.036f),
                 style = Stroke(width = contourW * 0.85f)
             )
-            drawCircle(sunGold, w * 0.008f, Offset(sx, shoeY + h * 0.003f))
+            drawCircle(sunCream, w * 0.0085f, Offset(sx, shoeY + h * 0.002f))
         }
 
-        // A-line lavender corset gown with split petticoat and gold trim
-        val skirtSway = -shiftX * w * 0.14f + sin(fxPhase * 1.3f) * w * (0.012f + poseEnergy * 0.012f)
-        val pirouetteSkirtBoost = if (trickMod == 4) trickPulse * 0.055f else 0f
-        val skirtW = w * (0.275f + poseEnergy * 0.014f + pirouetteSkirtBoost) * squashX
-        val waistHalfW = w * 0.074f * squashX
-        val shoulderHalfW = w * 0.102f * squashX
+        // Solstice Blossom Festival Wrap-Gown: layered blooming lotus-petal skirt, crossover bodice & sunburst obi sash
+        val skirtSway = -shiftX * w * 0.14f + sin(fxPhase * 1.3f) * w * (0.014f + poseEnergy * 0.014f)
+        val pirouetteSkirtBoost = if (trickMod == 4) trickPulse * 0.062f else 0f
+        val skirtW = w * (0.285f + poseEnergy * 0.016f + pirouetteSkirtBoost) * squashX
+        val waistHalfW = w * 0.075f * squashX
+        val shoulderHalfW = w * 0.100f * squashX
+        val wrapLight = if (coat.belly == Color(0xFFF3E8FF)) Color(0xFFFFEDD5) else lilacLight
+        val petalTrim = if (roseStripe == sunGold) Color(0xFFFB7185) else roseStripe
 
-        // Delicate white lace under-hem ruffle running along the bottom of the skirt
-        val laceHemY = hemY + h * 0.008f
-        for (k in -6..6) {
-            val t = k / 6f
-            val lx = cx + t * skirtW * 0.90f + skirtSway
-            val ly = laceHemY + (1f - t * t) * h * 0.024f
-            drawCircle(
-                color = Color(0xFFFFFBF5).copy(alpha = 0.92f),
-                radius = w * 0.022f,
-                center = Offset(lx, ly)
-            )
-        }
-
-        // Main A-line royal gown silhouette (bodice + flared floor-length skirt)
-        val gownPath = sunScratchPathA.apply {
+        // Warm sunlit cream scalloped underskirt base
+        val underSkirtPath = sunScratchPathA.apply {
             rewind()
-            moveTo(cx - shoulderHalfW, shoulderY)
-            lineTo(cx + shoulderHalfW, shoulderY)
-            lineTo(cx + waistHalfW, waistY)
+            moveTo(cx - waistHalfW * 0.96f, waistY)
+            lineTo(cx + waistHalfW * 0.96f, waistY)
             cubicTo(
-                cx + skirtW * 0.56f, waistY + (hemY - waistY) * 0.36f,
-                cx + skirtW * 0.92f + skirtSway, hemY - h * 0.05f,
-                cx + skirtW + skirtSway, hemY
+                cx + skirtW * 0.62f, waistY + (hemY - waistY) * 0.34f,
+                cx + skirtW * 0.96f + skirtSway, hemY - h * 0.04f,
+                cx + skirtW * 0.98f + skirtSway, hemY + h * 0.006f
             )
-            quadraticTo(cx + skirtSway, hemY + h * 0.036f, cx - skirtW + skirtSway, hemY)
+            quadraticTo(cx + skirtSway, hemY + h * 0.040f, cx - skirtW * 0.98f + skirtSway, hemY + h * 0.006f)
             cubicTo(
-                cx - skirtW * 0.92f + skirtSway, hemY - h * 0.05f,
-                cx - skirtW * 0.56f, waistY + (hemY - waistY) * 0.36f,
-                cx - waistHalfW, waistY
+                cx - skirtW * 0.96f + skirtSway, hemY - h * 0.04f,
+                cx - skirtW * 0.62f, waistY + (hemY - waistY) * 0.34f,
+                cx - waistHalfW * 0.96f, waistY
             )
             close()
         }
         drawPath(
-            path = gownPath,
+            path = underSkirtPath,
             brush = Brush.verticalGradient(
-                colors = listOf(gownPrimary, gownPrimary, gownDeep),
-                startY = shoulderY,
-                endY = hemY + h * 0.03f
+                colors = listOf(wrapLight, Color(0xFFFEF3C7), petalTrim.copy(alpha = 0.72f)),
+                startY = waistY,
+                endY = hemY + h * 0.04f
             )
         )
+        drawPath(
+            path = underSkirtPath,
+            color = gownDeep.copy(alpha = 0.65f),
+            style = Stroke(width = contourW * 0.85f, join = StrokeJoin.Round)
+        )
 
-        // Central luminous pastel lilac-pink split petticoat panel
-        val panelTopW = w * 0.016f * squashX
-        val panelBotW = skirtW * 0.44f
-        val centerPanelPath = sunScratchPathB.apply {
+        // Outer left & right sweeping lotus-petal overskirt drapes
+        for (dir in SUN_DIRS) {
+            val petalPath = sunScratchPathB.apply {
+                rewind()
+                moveTo(cx + dir * waistHalfW * 0.15f, waistY + h * 0.008f)
+                lineTo(cx + dir * waistHalfW, waistY)
+                cubicTo(
+                    cx + dir * skirtW * 0.74f, waistY + (hemY - waistY) * 0.28f,
+                    cx + dir * skirtW * 1.06f + skirtSway, hemY - h * 0.07f,
+                    cx + dir * skirtW * 0.92f + skirtSway, hemY - h * 0.012f
+                )
+                quadraticTo(
+                    cx + dir * skirtW * 0.44f + skirtSway, hemY + h * 0.022f,
+                    cx + dir * skirtW * 0.12f + skirtSway, hemY - h * 0.042f
+                )
+                cubicTo(
+                    cx + dir * skirtW * 0.18f + skirtSway * 0.5f, waistY + (hemY - waistY) * 0.52f,
+                    cx + dir * waistHalfW * 0.25f, waistY + (hemY - waistY) * 0.20f,
+                    cx + dir * waistHalfW * 0.15f, waistY + h * 0.008f
+                )
+                close()
+            }
+            drawPath(
+                path = petalPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(gownPrimary, gownPrimary, gownDeep),
+                    startY = waistY,
+                    endY = hemY
+                )
+            )
+            // Radiant golden lotus-petal edge piping
+            drawPath(
+                path = petalPath,
+                color = sunGold.copy(alpha = 0.88f),
+                style = Stroke(width = (w * 0.010f).coerceAtLeast(0.85f), join = StrokeJoin.Round)
+            )
+            // Delicate golden botanical dewdrop filigree curving down each side petal
+            for (step in 1..4) {
+                val st = step / 5f
+                val fx = cx + dir * (waistHalfW * 0.55f + st * skirtW * 0.46f) + skirtSway * st
+                val fy = waistY + (hemY - waistY) * (0.18f + st * 0.62f)
+                drawCircle(sunGold.copy(alpha = 0.78f), w * 0.0075f, Offset(fx, fy))
+            }
+        }
+
+        // Center blooming petal-cut front apron drape with radiant sunlit sheen
+        val centerPetalPath = sunScratchPathC.apply {
             rewind()
-            moveTo(cx - panelTopW, waistY + h * 0.010f)
-            lineTo(cx + panelTopW, waistY + h * 0.010f)
+            moveTo(cx - waistHalfW * 0.62f, waistY + h * 0.010f)
+            lineTo(cx + waistHalfW * 0.62f, waistY + h * 0.010f)
             cubicTo(
-                cx + panelBotW * 0.55f, waistY + (hemY - waistY) * 0.45f,
-                cx + panelBotW * 0.92f + skirtSway, hemY - h * 0.03f,
-                cx + panelBotW + skirtSway, hemY + h * 0.012f
-            )
-            quadraticTo(
-                cx + skirtSway,
-                hemY + h * 0.034f,
-                cx - panelBotW + skirtSway,
-                hemY + h * 0.012f
+                cx + skirtW * 0.42f, waistY + (hemY - waistY) * 0.38f,
+                cx + skirtW * 0.46f + skirtSway, hemY - h * 0.06f,
+                cx + skirtSway, hemY + h * 0.016f
             )
             cubicTo(
-                cx - panelBotW * 0.92f + skirtSway, hemY - h * 0.03f,
-                cx - panelBotW * 0.55f, waistY + (hemY - waistY) * 0.45f,
-                cx - panelTopW, waistY + h * 0.010f
+                cx - skirtW * 0.46f + skirtSway, hemY - h * 0.06f,
+                cx - skirtW * 0.42f, waistY + (hemY - waistY) * 0.38f,
+                cx - waistHalfW * 0.62f, waistY + h * 0.010f
             )
             close()
         }
         drawPath(
-            path = centerPanelPath,
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    gownPrimary.copy(alpha = 0.65f),
-                    lilacInset,
-                    lilacLight,
-                    lilacInset,
-                    gownPrimary.copy(alpha = 0.65f)
-                ),
-                startX = cx - panelBotW,
-                endX = cx + panelBotW
+            path = centerPetalPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(petalTrim.copy(alpha = 0.92f), gownPrimary, gownDeep.copy(alpha = 0.94f)),
+                startY = waistY,
+                endY = hemY + h * 0.02f
             )
         )
+        drawPath(
+            path = centerPetalPath,
+            color = sunGold.copy(alpha = 0.92f),
+            style = Stroke(width = (w * 0.011f).coerceAtLeast(0.95f), join = StrokeJoin.Round)
+        )
 
-        // Satin gown sheen sweep (gentle traveling silk highlight across her skirt)
+        // Traveling golden silk shimmer sweeping smoothly across her festival petals
         val sheenProgress = (0.5f + 0.5f * sin(fxPhase * 0.85f))
-        val sheenCenterX = cx - skirtW * 0.48f + sheenProgress * skirtW * 0.96f + skirtSway
+        val sheenCenterX = cx - skirtW * 0.44f + sheenProgress * skirtW * 0.88f + skirtSway
         val sheenY = waistY + (hemY - waistY) * (0.28f + sheenProgress * 0.42f)
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(sunCream.copy(alpha = 0.22f), Color.Transparent),
+                colors = listOf(sunCream.copy(alpha = 0.28f), Color.Transparent),
                 center = Offset(sheenCenterX, sheenY),
-                radius = skirtW * 0.52f
+                radius = skirtW * 0.48f
             ),
-            topLeft = Offset(sheenCenterX - skirtW * 0.42f, sheenY - (hemY - waistY) * 0.22f),
-            size = Size(skirtW * 0.84f, (hemY - waistY) * 0.44f)
+            topLeft = Offset(sheenCenterX - skirtW * 0.38f, sheenY - (hemY - waistY) * 0.20f),
+            size = Size(skirtW * 0.76f, (hemY - waistY) * 0.40f)
         )
 
-        // Soft vertical satin pleat shading lines on outer and inner skirt
-        for (dir in SUN_DIRS) {
-            drawLine(
-                color = gownDeep.copy(alpha = 0.35f),
-                start = Offset(cx + dir * waistHalfW * 0.62f, waistY + h * 0.015f),
-                end = Offset(cx + dir * skirtW * 0.70f + skirtSway, hemY + h * 0.005f),
-                strokeWidth = (w * 0.010f).coerceAtLeast(0.8f),
-                cap = StrokeCap.Round
-            )
-            // Golden split-seam piping + botanical vine scroll dots along both sides of the center panel!
-            val seamStart = Offset(cx + dir * panelTopW, waistY + h * 0.010f)
-            val seamEnd = Offset(cx + dir * panelBotW + skirtSway, hemY + h * 0.012f)
-            drawLine(
-                color = sunGold.copy(alpha = 0.90f),
-                start = seamStart,
-                end = seamEnd,
-                strokeWidth = (w * 0.011f).coerceAtLeast(0.9f),
-                cap = StrokeCap.Round
-            )
-            for (step in 1..5) {
-                val st = step / 6f
-                val vx = seamStart.x + (seamEnd.x - seamStart.x) * st + dir * w * 0.018f
-                val vy = seamStart.y + (seamEnd.y - seamStart.y) * st
-                drawCircle(sunGold.copy(alpha = 0.85f), w * 0.0085f, Offset(vx, vy))
-                drawCircle(sunGold.copy(alpha = 0.65f), w * 0.0055f, Offset(vx + dir * w * 0.010f, vy - h * 0.010f))
-            }
-        }
-
-        // Golden hem border trim & central golden floral crest near the bottom of the petticoat
-        val hemBorderPath = sunScratchPathC.apply {
-            rewind()
-            moveTo(cx - skirtW + skirtSway, hemY - h * 0.006f)
-            quadraticTo(cx + skirtSway, hemY + h * 0.028f, cx + skirtW + skirtSway, hemY - h * 0.006f)
-        }
-        drawPath(
-            path = hemBorderPath,
-            color = sunGold.copy(alpha = 0.88f),
-            style = Stroke(width = (w * 0.011f).coerceAtLeast(0.9f), cap = StrokeCap.Round)
-        )
-        drawMiniWildflower(
-            center = Offset(cx + skirtSway, hemY - h * 0.042f),
-            radius = w * 0.022f,
-            petalColor = sunGold.copy(alpha = 0.85f),
-            centerColor = sunCream
-        )
-        for (hIdx in -2..2) {
-            if (hIdx != 0) {
-                val hx = cx + hIdx * skirtW * 0.34f + skirtSway
-                val hy = hemY - h * 0.022f + (1f - (hIdx * 0.4f) * (hIdx * 0.4f)) * h * 0.012f
-                drawCircle(sunGold.copy(alpha = 0.82f), w * 0.009f, Offset(hx, hy))
-            }
-        }
-
-        // Crisp royal gown outer contour
-        drawPath(
-            path = gownPath,
-            color = gownDeep.copy(alpha = 0.82f),
-            style = Stroke(width = contourW, join = StrokeJoin.Round)
+        // Embroidered golden sun-lotus emblem blooming near the center apron tip
+        drawBloomingSunLotus(
+            center = Offset(cx + skirtSway, hemY - h * 0.062f),
+            radius = w * 0.032f,
+            bloomOpen = 0.88f,
+            rotationDeg = 0f,
+            alpha = 0.86f,
+            flicker = lanternFlicker
         )
 
-        // Neck and laced corset bodice
+        // Neck & sculpted crossover festival wrap bodice
         drawLine(
             color = skinShade,
             start = Offset(cx, neckBaseY - h * 0.042f),
-            end = Offset(cx, shoulderY + h * 0.018f),
+            end = Offset(cx, shoulderY + h * 0.020f),
             strokeWidth = w * 0.056f,
             cap = StrokeCap.Round
         )
         drawLine(
             color = skinLight,
             start = Offset(cx, neckBaseY - h * 0.042f),
-            end = Offset(cx, shoulderY + h * 0.016f),
+            end = Offset(cx, shoulderY + h * 0.018f),
             strokeWidth = w * 0.046f,
             cap = StrokeCap.Round
         )
-        val decolletagePath = sunScratchPathB.apply {
+        val bodicePath = sunScratchPathA.apply {
             rewind()
-            moveTo(cx - w * 0.068f * squashX, shoulderY)
-            lineTo(cx + w * 0.068f * squashX, shoulderY)
-            lineTo(cx + w * 0.058f * squashX, shoulderY + h * 0.026f)
-            quadraticTo(cx, shoulderY + h * 0.032f, cx - w * 0.058f * squashX, shoulderY + h * 0.026f)
+            moveTo(cx - shoulderHalfW, shoulderY)
+            lineTo(cx + shoulderHalfW, shoulderY)
+            lineTo(cx + waistHalfW, waistY + h * 0.008f)
+            lineTo(cx - waistHalfW, waistY + h * 0.008f)
             close()
         }
-        drawPath(decolletagePath, skinMid)
-
-        // White lace-trimmed square/sweetheart neckline border
-        val necklineY = shoulderY + h * 0.026f
-        val necklinePath = sunScratchPathB.apply {
-            rewind()
-            moveTo(cx - w * 0.072f * squashX, shoulderY + h * 0.004f)
-            lineTo(cx - w * 0.060f * squashX, necklineY)
-            quadraticTo(cx, necklineY + h * 0.008f, cx + w * 0.060f * squashX, necklineY)
-            lineTo(cx + w * 0.072f * squashX, shoulderY + h * 0.004f)
-        }
         drawPath(
-            path = necklinePath,
-            color = Color(0xFFFFFBF5),
-            style = Stroke(width = (w * 0.015f).coerceAtLeast(1.1f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path = bodicePath,
+            brush = Brush.verticalGradient(
+                colors = listOf(gownPrimary, gownDeep),
+                startY = shoulderY,
+                endY = waistY + h * 0.01f
+            )
+        )
+        // Soft sunlit V-neck collarbone skin cutout
+        val vNeckPath = sunScratchPathB.apply {
+            rewind()
+            moveTo(cx - w * 0.056f * squashX, shoulderY)
+            lineTo(cx + w * 0.056f * squashX, shoulderY)
+            lineTo(cx, shoulderY + h * 0.042f)
+            close()
+        }
+        drawPath(vNeckPath, skinMid)
+
+        // Diagonal crossover wrap lapels edged in lustrous gold & coral silk
+        val leftLapel = sunScratchPathB.apply {
+            rewind()
+            moveTo(cx - w * 0.064f * squashX, shoulderY)
+            lineTo(cx + waistHalfW * 0.42f, waistY - h * 0.006f)
+        }
+        val rightLapel = sunScratchPathC.apply {
+            rewind()
+            moveTo(cx + w * 0.064f * squashX, shoulderY)
+            lineTo(cx - waistHalfW * 0.42f, waistY - h * 0.006f)
+        }
+        drawPath(leftLapel, wrapLight.copy(alpha = 0.90f), style = Stroke((w * 0.018f).coerceAtLeast(1.3f), cap = StrokeCap.Round))
+        drawPath(rightLapel, sunGold, style = Stroke((w * 0.014f).coerceAtLeast(1.1f), cap = StrokeCap.Round))
+        drawPath(leftLapel, sunGold, style = Stroke((w * 0.009f).coerceAtLeast(0.8f), cap = StrokeCap.Round))
+        drawPath(
+            path = bodicePath,
+            color = gownDeep.copy(alpha = 0.80f),
+            style = Stroke(width = contourW * 0.9f, join = StrokeJoin.Round)
         )
 
-        // Central rose-lilac corset stomacher panel with 3 golden crisscross X laces
-        val corsetTopY = necklineY + h * 0.006f
-        val corsetBotY = waistY + h * 0.012f
-        val corsetW = w * 0.036f * squashX
-        for (dir in SUN_DIRS) {
-            drawLine(
-                color = sunGold,
-                start = Offset(cx + dir * corsetW, corsetTopY),
-                end = Offset(cx + dir * corsetW * 0.72f, corsetBotY - h * 0.010f),
-                strokeWidth = (w * 0.009f).coerceAtLeast(0.75f),
-                cap = StrokeCap.Round
+        // Wide embroidered Golden Sunburst Obi Sash with fluttering festival ribbon tails on her left hip!
+        val obiTopY = waistY - h * 0.018f
+        val obiBotY = waistY + h * 0.022f
+        val obiPath = sunScratchPathB.apply {
+            rewind()
+            moveTo(cx - waistHalfW * 1.08f, obiTopY)
+            quadraticTo(cx, obiTopY + h * 0.008f, cx + waistHalfW * 1.08f, obiTopY)
+            lineTo(cx + waistHalfW * 1.12f, obiBotY)
+            quadraticTo(cx, obiBotY + h * 0.012f, cx - waistHalfW * 1.12f, obiBotY)
+            close()
+        }
+        drawPath(
+            path = obiPath,
+            brush = Brush.horizontalGradient(
+                colors = listOf(sunAmber, sunGold, Color(0xFFFFF7AD), sunGold, sunAmber),
+                startX = cx - waistHalfW * 1.12f,
+                endX = cx + waistHalfW * 1.12f
+            )
+        )
+        drawPath(obiPath, Color(0xFFB45309).copy(alpha = 0.72f), style = Stroke(contourW * 0.8f, join = StrokeJoin.Round))
+        // Glowing central blossom clasp on the obi sash
+        drawMiniWildflower(
+            center = Offset(cx, waistY + h * 0.004f),
+            radius = w * 0.018f,
+            petalColor = petalTrim,
+            centerColor = sunCream
+        )
+        // Two fluttering golden-coral sash ribbons cascading gently along her left hip!
+        val ribbonWave = sin(fxPhase * 1.75f) * w * (0.018f + poseEnergy * 0.020f)
+        for (rIdx in 0..1) {
+            val rX0 = cx - waistHalfW * (0.82f - rIdx * 0.24f)
+            val rY0 = obiBotY - h * 0.004f
+            val rLen = h * (0.18f - rIdx * 0.04f)
+            val ribbonPath = sunScratchPathC.apply {
+                rewind()
+                moveTo(rX0, rY0)
+                cubicTo(
+                    rX0 - w * 0.045f + ribbonWave * 0.5f, rY0 + rLen * 0.35f,
+                    rX0 - w * 0.070f + skirtSway * 0.6f + ribbonWave, rY0 + rLen * 0.72f,
+                    rX0 - w * 0.042f + skirtSway * 0.8f + ribbonWave * 1.25f, rY0 + rLen
+                )
+            }
+            drawPath(
+                path = ribbonPath,
+                color = if (rIdx == 0) sunGold.copy(alpha = 0.92f) else petalTrim.copy(alpha = 0.90f),
+                style = Stroke(width = (w * (0.020f - rIdx * 0.004f)).coerceAtLeast(1.4f), cap = StrokeCap.Round)
             )
         }
-        val rowStep = ((corsetBotY - corsetTopY) - h * 0.012f).coerceAtLeast(h * 0.01f) / 3f
-        for (row in 0..2) {
-            val y1 = corsetTopY + row * rowStep
-            val y2 = y1 + rowStep * 0.82f
-            val xSpan = corsetW * (0.90f - row * 0.08f)
-            drawLine(roseStripe, Offset(cx - xSpan, y1), Offset(cx + xSpan, y2), (w * 0.008f).coerceAtLeast(0.75f), StrokeCap.Round)
-            drawLine(roseStripe, Offset(cx + xSpan, y1), Offset(cx - xSpan, y2), (w * 0.008f).coerceAtLeast(0.75f), StrokeCap.Round)
-        }
 
-        // V-pointed golden waist belt with delicate lace trim
-        val vWaistPath = sunScratchPathB.apply {
-            rewind()
-            moveTo(cx - waistHalfW, waistY - h * 0.004f)
-            lineTo(cx, waistY + h * 0.018f)
-            lineTo(cx + waistHalfW, waistY - h * 0.004f)
-        }
-        drawPath(
-            path = vWaistPath,
-            color = sunGold,
-            style = Stroke(width = (w * 0.013f).coerceAtLeast(1.0f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-
-        // Striped puff sleeves and translucent lilac forearm sleeves
+        // Flowing Draped Petal Bell-Sleeves (zero puff sleeves, zero stripes!)
+        val sleeveFlutter = sin(fxPhase * 1.6f) * w * 0.012f
         for (dir in SUN_DIRS) {
-            val puffCx = cx + dir * (shoulderHalfW + w * 0.018f)
-            val puffCy = shoulderY + h * 0.034f
-            val puffW = w * 0.072f
-            val puffH = h * 0.068f
-            drawOval(
+            val shX = cx + dir * shoulderHalfW * 0.96f
+            val bellPath = sunScratchPathB.apply {
+                rewind()
+                moveTo(shX, shoulderY)
+                cubicTo(
+                    shX + dir * w * 0.068f, shoulderY + h * 0.018f,
+                    shX + dir * w * 0.095f + dir * sleeveFlutter, shoulderY + h * 0.072f,
+                    shX + dir * w * 0.066f + dir * sleeveFlutter, shoulderY + h * 0.112f
+                )
+                quadraticTo(
+                    shX + dir * w * 0.028f, shoulderY + h * 0.116f,
+                    shX + dir * w * 0.006f, shoulderY + h * 0.080f
+                )
+                close()
+            }
+            drawPath(
+                path = bellPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(lilacLight, gownPrimary, gownDeep),
-                    startY = puffCy - puffH * 0.5f,
-                    endY = puffCy + puffH * 0.5f
-                ),
-                topLeft = Offset(puffCx - puffW * 0.5f, puffCy - puffH * 0.5f),
-                size = Size(puffW, puffH)
-            )
-            // 3 vertical pastel-pink & gold puff stripes
-            for (sIdx in -1..1) {
-                val sx = puffCx + sIdx * puffW * 0.22f
-                drawLine(
-                    color = if (sIdx == 0) sunGold.copy(alpha = 0.78f) else roseStripe.copy(alpha = 0.88f),
-                    start = Offset(sx, puffCy - puffH * 0.42f),
-                    end = Offset(sx, puffCy + puffH * 0.42f),
-                    strokeWidth = (w * 0.010f).coerceAtLeast(0.8f),
-                    cap = StrokeCap.Round
+                    colors = listOf(gownPrimary, petalTrim.copy(alpha = 0.86f), wrapLight.copy(alpha = 0.90f)),
+                    startY = shoulderY,
+                    endY = shoulderY + h * 0.116f
                 )
-            }
-            drawOval(
-                color = gownDeep.copy(alpha = 0.80f),
-                topLeft = Offset(puffCx - puffW * 0.5f, puffCy - puffH * 0.5f),
-                size = Size(puffW, puffH),
-                style = Stroke(width = contourW * 0.85f)
             )
-            // White lace cuff at bottom of puff sleeve
-            drawLine(
-                color = Color(0xFFFFFBF5),
-                start = Offset(puffCx - puffW * 0.36f, puffCy + puffH * 0.46f),
-                end = Offset(puffCx + puffW * 0.36f, puffCy + puffH * 0.46f),
-                strokeWidth = (w * 0.012f).coerceAtLeast(0.95f),
-                cap = StrokeCap.Round
+            drawPath(
+                path = bellPath,
+                color = sunGold.copy(alpha = 0.85f),
+                style = Stroke(width = contourW * 0.88f, join = StrokeJoin.Round)
             )
         }
 
-        // Shoulder companion perched on her right puff sleeve
+        // Tiny Crowned Golden Sunfinch perched sweetly on her right shoulder!
         run {
-            val chamHop = if (trickMod == 3) trickPulse * h * 0.036f else 0f
-            val chamBounce = sin(fxPhase * 2.2f) * h * 0.005f - jumpVal * h * 0.015f - poseEnergy * h * 0.008f - chamHop
-            val chamPivot = Offset(
-                cx + shoulderHalfW + w * 0.026f,
-                shoulderY + h * 0.006f + chamBounce
+            val finchHop = if (trickMod == 3) trickPulse * h * 0.040f else 0f
+            val finchBounce = sin(fxPhase * 2.4f) * h * 0.005f - jumpVal * h * 0.015f - poseEnergy * h * 0.008f - finchHop
+            val finchPivot = Offset(
+                cx + shoulderHalfW + w * 0.028f,
+                shoulderY + h * 0.004f + finchBounce
             )
-            val chamBreath = 1f + 0.075f * sin(fxPhase * 2.2f)
-            val chamBodyCol = when {
-                trickMod == 3 && trickPulse > 0.1f -> {
-                    if ((burstProgress * 4f).toInt() % 2 == 0) Color(0xFF2DD4BF) else Color(0xFFC084FC)
+            val finchUnit = w * 0.036f
+            val finchTilt = -6f + sin(fxPhase * 2.6f) * 6f + (if (trickMod == 3) sin(burstProgress * 4f * PI).toFloat() * 14f else 0f)
+            val wingLift = if (trickMod == 3 || isHappy) abs(sin(fxPhase * 7.5f)) * finchUnit * 0.34f else sin(fxPhase * 2.5f) * finchUnit * 0.06f
+            rotate(degrees = finchTilt, pivot = finchPivot) {
+                // Perky fan tail feathers
+                val tailPath = sunScratchPathA.apply {
+                    rewind()
+                    moveTo(finchPivot.x + finchUnit * 0.38f, finchPivot.y - finchUnit * 0.02f)
+                    lineTo(finchPivot.x + finchUnit * 1.04f, finchPivot.y - finchUnit * 0.42f)
+                    lineTo(finchPivot.x + finchUnit * 0.94f, finchPivot.y + finchUnit * 0.10f)
+                    lineTo(finchPivot.x + finchUnit * 0.38f, finchPivot.y + finchUnit * 0.14f)
+                    close()
                 }
-                isFever -> Color(0xFFFACC15)
-                isTrickExcited -> Color(0xFF34D399)
-                else -> Color(0xFF10B981)
-            }
-            val chamBellyCol = Color(0xFFA7F3D0)
-            val chamDeepCol = Color(0xFF065F46)
-            val chamUnit = w * 0.036f
-            val tailCurlPhase = sin(fxPhase * 2.4f) * 7f + (if (trickMod == 3) trickPulse * 14f else 0f)
-            rotate(degrees = -8f + tailCurlPhase, pivot = chamPivot) {
-                // Coiled tail
-                drawArc(
-                    color = chamDeepCol,
-                    startAngle = -35f,
-                    sweepAngle = 250f,
-                    useCenter = false,
-                    topLeft = Offset(chamPivot.x + chamUnit * 0.35f, chamPivot.y - chamUnit * 0.28f),
-                    size = Size(chamUnit * 0.78f, chamUnit * 0.78f),
-                    style = Stroke(width = (chamUnit * 0.24f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
-                )
-                // Dorsal crest spines along back
-                for (sp in 0..2) {
-                    drawCircle(
-                        color = chamDeepCol.copy(alpha = 0.85f),
-                        radius = chamUnit * (0.11f - sp * 0.015f),
-                        center = Offset(chamPivot.x - chamUnit * (0.18f - sp * 0.22f), chamPivot.y - chamUnit * 0.44f * chamBreath)
-                    )
-                }
-                // Curved breathing body
+                drawPath(tailPath, Color(0xFFEA580C))
+                // Plump golden sunfinch body & cream breast
                 drawOval(
-                    color = chamBodyCol,
-                    topLeft = Offset(chamPivot.x - chamUnit * 0.55f, chamPivot.y - chamUnit * 0.42f * chamBreath),
-                    size = Size(chamUnit * 1.15f, chamUnit * 0.76f * chamBreath)
+                    color = Color(0xFFF59E0B),
+                    topLeft = Offset(finchPivot.x - finchUnit * 0.54f, finchPivot.y - finchUnit * 0.38f),
+                    size = Size(finchUnit * 1.08f, finchUnit * 0.74f)
                 )
                 drawOval(
-                    color = chamBellyCol.copy(alpha = 0.78f),
-                    topLeft = Offset(chamPivot.x - chamUnit * 0.35f, chamPivot.y - chamUnit * 0.12f),
-                    size = Size(chamUnit * 0.72f, chamUnit * 0.38f * chamBreath)
+                    color = Color(0xFFFEF3C7).copy(alpha = 0.90f),
+                    topLeft = Offset(finchPivot.x - finchUnit * 0.42f, finchPivot.y - finchUnit * 0.04f),
+                    size = Size(finchUnit * 0.64f, finchUnit * 0.34f)
                 )
-                // Head & crest facing inward
-                val headOffset = Offset(chamPivot.x - chamUnit * 0.52f, chamPivot.y - chamUnit * 0.16f)
-                drawCircle(chamBodyCol, chamUnit * 0.42f, headOffset)
-                drawCircle(chamDeepCol, chamUnit * 0.16f, Offset(headOffset.x + chamUnit * 0.14f, headOffset.y - chamUnit * 0.36f))
-                // Playful pink curled tongue flick on Trick 3
-                if (trickMod == 3 && trickPulse > 0.18f) {
-                    val tLen = chamUnit * 0.95f * trickPulse
-                    val tongueEnd = Offset(headOffset.x - chamUnit * 0.35f - tLen, headOffset.y + chamUnit * 0.06f)
-                    drawLine(
-                        color = Color(0xFFF472B6),
-                        start = Offset(headOffset.x - chamUnit * 0.28f, headOffset.y + chamUnit * 0.08f),
-                        end = tongueEnd,
-                        strokeWidth = (chamUnit * 0.14f).coerceAtLeast(1f),
-                        cap = StrokeCap.Round
-                    )
-                    drawCircle(Color(0xFFF472B6), chamUnit * 0.14f, tongueEnd)
+                // Fluttering coral-amber wing
+                drawOval(
+                    color = Color(0xFFEA580C).copy(alpha = 0.92f),
+                    topLeft = Offset(finchPivot.x - finchUnit * 0.08f, finchPivot.y - finchUnit * 0.24f - wingLift),
+                    size = Size(finchUnit * 0.58f, finchUnit * 0.34f)
+                )
+                // Head facing inward toward Aurelia, coral beak, twinkling eye & tiny 3-point crown
+                val headOff = Offset(finchPivot.x - finchUnit * 0.46f, finchPivot.y - finchUnit * 0.24f)
+                drawCircle(Color(0xFFFBBF24), finchUnit * 0.38f, headOff)
+                val beakPath = sunScratchPathB.apply {
+                    rewind()
+                    moveTo(headOff.x - finchUnit * 0.32f, headOff.y - finchUnit * 0.08f)
+                    lineTo(headOff.x - finchUnit * 0.64f, headOff.y + finchUnit * 0.04f)
+                    lineTo(headOff.x - finchUnit * 0.32f, headOff.y + finchUnit * 0.12f)
+                    close()
                 }
-                // Turret eye (blinks gently and catches golden lantern glint)
-                drawCircle(Color.White, chamUnit * 0.22f, Offset(headOffset.x - chamUnit * 0.10f, headOffset.y - chamUnit * 0.06f))
+                drawPath(beakPath, Color(0xFFF43F5E))
                 if (isBlinking) {
                     drawLine(
-                        color = chamDeepCol,
-                        start = Offset(headOffset.x - chamUnit * 0.26f, headOffset.y - chamUnit * 0.06f),
-                        end = Offset(headOffset.x + chamUnit * 0.06f, headOffset.y - chamUnit * 0.06f),
-                        strokeWidth = (chamUnit * 0.12f).coerceAtLeast(1f),
+                        color = Color(0xFF1F2937),
+                        start = Offset(headOff.x - finchUnit * 0.22f, headOff.y - finchUnit * 0.04f),
+                        end = Offset(headOff.x - finchUnit * 0.02f, headOff.y - finchUnit * 0.04f),
+                        strokeWidth = (finchUnit * 0.11f).coerceAtLeast(1f),
                         cap = StrokeCap.Round
                     )
                 } else {
-                    drawCircle(chamDeepCol, chamUnit * 0.12f, Offset(headOffset.x - chamUnit * 0.13f, headOffset.y - chamUnit * 0.06f))
-                    drawCircle(sunGold.copy(alpha = 0.85f), chamUnit * 0.055f, Offset(headOffset.x - chamUnit * 0.06f, headOffset.y - chamUnit * 0.01f))
-                    drawCircle(Color.White, chamUnit * 0.05f, Offset(headOffset.x - chamUnit * 0.16f, headOffset.y - chamUnit * 0.10f))
+                    drawCircle(Color(0xFF1F2937), finchUnit * 0.13f, Offset(headOff.x - finchUnit * 0.12f, headOff.y - finchUnit * 0.04f))
+                    drawCircle(Color.White, finchUnit * 0.05f, Offset(headOff.x - finchUnit * 0.16f, headOff.y - finchUnit * 0.08f))
+                }
+                val crY = headOff.y - finchUnit * 0.34f
+                val miniCrown = sunScratchPathC.apply {
+                    rewind()
+                    moveTo(headOff.x - finchUnit * 0.22f, crY)
+                    lineTo(headOff.x - finchUnit * 0.24f, crY - finchUnit * 0.22f)
+                    lineTo(headOff.x - finchUnit * 0.08f, crY - finchUnit * 0.08f)
+                    lineTo(headOff.x, crY - finchUnit * 0.28f)
+                    lineTo(headOff.x + finchUnit * 0.08f, crY - finchUnit * 0.08f)
+                    lineTo(headOff.x + finchUnit * 0.24f, crY - finchUnit * 0.22f)
+                    lineTo(headOff.x + finchUnit * 0.22f, crY)
+                    close()
+                }
+                drawPath(miniCrown, Color(0xFFFDE047))
+                // Sparkling song chirp motes on Trick 3
+                if (trickMod == 3 && trickPulse > 0.15f) {
+                    drawStarSpark(
+                        center = Offset(headOff.x - finchUnit * 0.85f, headOff.y - finchUnit * 0.45f * trickPulse),
+                        r = finchUnit * 0.32f * trickPulse,
+                        color = Color(0xFFFFFBEB)
+                    )
                 }
             }
         }
 
-        // Hands cupping the glowing sky lantern
-        val extraLanternLift = when (trickMod) {
+        // Hands gracefully cupping her glowing Blooming Golden Sun-Lotus flower!
+        val extraLotusLift = when (trickMod) {
             0 -> trickPulse * h * 0.048f
-            7 -> trickPulse * h * 0.028f
+            7 -> trickPulse * h * 0.030f
             else -> 0f
         }
-        val lanternLift = sin(fxPhase * 1.4f) * h * 0.013f +
+        val lotusLift = sin(fxPhase * 1.4f) * h * 0.013f +
             (if (isHappy || isTrickExcited) h * 0.022f else 0f) +
             poseEnergy * h * 0.030f +
-            extraLanternLift
-        val lanternSwingX = sin(fxPhase * 1.05f) * w * 0.010f + extraPose * w * 0.020f
-        val lanternCenter = Offset(cx + w * 0.024f + lanternSwingX, shoulderY + h * 0.104f - lanternLift)
-        val lanternSize = w * (0.106f + poseEnergy * 0.015f + (if (trickMod == 0) trickPulse * 0.012f else 0f))
+            extraLotusLift
+        val lotusSwingX = sin(fxPhase * 1.05f) * w * 0.010f + extraPose * w * 0.020f
+        val lotusCenter = Offset(cx + w * 0.018f + lotusSwingX, shoulderY + h * 0.110f - lotusLift)
+        val lotusRadius = w * (0.094f + poseEnergy * 0.018f + (if (trickMod == 0 || trickMod == 7) trickPulse * 0.020f else 0f))
 
-        // Translucent lilac lower 3/4 sleeves & warm forearms angling inward from puff sleeves to cup the lantern!
+        // Forearms angling gracefully from her draped bell-sleeves with golden wristlets
         val handRaiseY = if (trickMod == 0) -trickPulse * h * 0.018f else 0f
-        val leftElbow = Offset(cx - shoulderHalfW - w * 0.025f, shoulderY + h * 0.072f)
-        val rightElbow = Offset(cx + shoulderHalfW + w * 0.025f, shoulderY + h * 0.072f)
-        val leftWrist = Offset(lanternCenter.x - lanternSize * 0.44f, lanternCenter.y + lanternSize * 0.46f + handRaiseY)
-        val rightWrist = Offset(lanternCenter.x + lanternSize * 0.44f, lanternCenter.y + lanternSize * 0.46f + handRaiseY)
+        val leftElbow = Offset(cx - shoulderHalfW - w * 0.028f, shoulderY + h * 0.078f)
+        val rightElbow = Offset(cx + shoulderHalfW + w * 0.028f, shoulderY + h * 0.078f)
+        val leftWrist = Offset(lotusCenter.x - lotusRadius * 0.56f, lotusCenter.y + lotusRadius * 0.44f + handRaiseY)
+        val rightWrist = Offset(lotusCenter.x + lotusRadius * 0.56f, lotusCenter.y + lotusRadius * 0.44f + handRaiseY)
 
         for (armIdx in 0..1) {
             val elbow = if (armIdx == 0) leftElbow else rightElbow
             val wrist = if (armIdx == 0) leftWrist else rightWrist
-            val midForearm = Offset((elbow.x + wrist.x) * 0.52f, (elbow.y + wrist.y) * 0.52f)
-            drawLine(
-                color = lilacInset,
-                start = elbow,
-                end = midForearm,
-                strokeWidth = w * 0.042f,
-                cap = StrokeCap.Round
-            )
-            drawCircle(Color(0xFFFFFBF5), w * 0.023f, midForearm)
             drawLine(
                 color = skinLight,
-                start = midForearm,
+                start = elbow,
                 end = wrist,
-                strokeWidth = w * 0.032f,
+                strokeWidth = w * 0.031f,
                 cap = StrokeCap.Round
+            )
+            // Delicate golden festival wristlet bangle
+            drawCircle(sunGold, w * 0.019f, wrist)
+            drawCircle(sunCream.copy(alpha = 0.80f), w * 0.010f, wrist)
+        }
+
+        // Swirling Golden Sun-Ribbon & Petal Streamer flourish on Trick 2 or Trick 5!
+        if ((trickMod == 2 || trickMod == 5) && trickPulse > 0.08f) {
+            val ribbonArc = sunScratchPathB.apply {
+                rewind()
+                moveTo(leftWrist.x - w * 0.06f, leftWrist.y)
+                cubicTo(
+                    cx - w * 0.24f, lotusCenter.y - h * 0.14f * trickPulse,
+                    cx + w * 0.24f, lotusCenter.y - h * 0.18f * trickPulse,
+                    rightWrist.x + w * 0.10f, rightWrist.y - h * 0.04f
+                )
+            }
+            drawPath(
+                path = ribbonArc,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color(0xFFFB7185), sunGold, Color(0xFFFFFBEB), sunGold)
+                ),
+                style = Stroke(width = (w * 0.016f * trickPulse).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+            )
+            drawMiniWildflower(
+                center = Offset(cx + sin(burstProgress * 4f * PI).toFloat() * w * 0.14f, lotusCenter.y - h * 0.12f * trickPulse),
+                radius = w * 0.022f * trickPulse,
+                petalColor = Color(0xFFFB7185),
+                centerColor = sunCream
             )
         }
 
-        // Enchanted artist's paintbrush flourishing beside her hand on Trick 2!
-        if (trickMod == 2 && trickPulse > 0.08f) {
-            val brushPivot = Offset(rightWrist.x + w * 0.035f, rightWrist.y - h * 0.025f)
-            val brushAngle = -35f + sin(burstProgress * 3.5f * PI).toFloat() * 48f
-            rotate(degrees = brushAngle, pivot = brushPivot) {
-                drawLine(
-                    color = Color(0xFF92400E),
-                    start = Offset(brushPivot.x - w * 0.02f, brushPivot.y + h * 0.02f),
-                    end = Offset(brushPivot.x + w * 0.075f, brushPivot.y - h * 0.075f),
-                    strokeWidth = (w * 0.013f).coerceAtLeast(1.1f),
-                    cap = StrokeCap.Round
-                )
-                drawCircle(
-                    color = Color(0xFFF472B6).copy(alpha = 0.92f),
-                    radius = w * 0.017f,
-                    center = Offset(brushPivot.x + w * 0.082f, brushPivot.y - h * 0.082f)
-                )
-                drawCircle(
-                    color = sunGold,
-                    radius = w * 0.009f,
-                    center = Offset(brushPivot.x + w * 0.086f, brushPivot.y - h * 0.086f)
-                )
-            }
-        }
-
-        // Warm translucent volumetric golden candlelight radiating softly onto her corset, neck, and face
+        // Warm golden solar pollen glow radiating softly from her cupped Sun-Lotus onto her bodice and cheeks
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFFBEB).copy(alpha = (0.58f + trickPulse * 0.14f) * lanternFlicker),
-                    sunGold.copy(alpha = (0.32f + trickPulse * 0.12f) * lanternFlicker),
-                    sunAmber.copy(alpha = 0.12f * lanternFlicker),
+                    Color(0xFFFFFBEB).copy(alpha = (0.60f + trickPulse * 0.16f) * lanternFlicker),
+                    sunGold.copy(alpha = (0.34f + trickPulse * 0.14f) * lanternFlicker),
+                    sunAmber.copy(alpha = 0.14f * lanternFlicker),
                     Color.Transparent
                 ),
-                center = lanternCenter,
-                radius = lanternSize * 1.92f
+                center = lotusCenter,
+                radius = lotusRadius * 2.05f
             ),
-            radius = lanternSize * 1.92f,
-            center = lanternCenter
+            radius = lotusRadius * 2.05f,
+            center = lotusCenter
         )
 
-        // Hero glowing translucent Sky Lantern with golden botanical & sun-crest emblem
-        drawFloatingSkyLantern(
-            center = lanternCenter,
-            sizeUnit = lanternSize,
+        // Hero Blooming Golden Sun-Lotus Flower pulsing alive above her cupped palms!
+        val lotusOpen = (0.76f + 0.16f * sin(fxPhase * 1.8f) + poseEnergy * 0.14f + trickPulse * 0.18f).coerceIn(0.65f, 1.15f)
+        drawBloomingSunLotus(
+            center = lotusCenter,
+            radius = lotusRadius,
+            bloomOpen = lotusOpen,
+            rotationDeg = sin(fxPhase * 0.9f) * 8f,
             alpha = 1f,
-            flicker = lanternFlicker,
-            softBokeh = false,
-            showSunCrest = true
+            flicker = lanternFlicker
         )
 
-        // Both delicate hands & fingers cupping the bottom rim of the glowing lantern (drawn in front of the lantern base!)
+        // Two vibrant animated flapping Solar Butterflies orbiting near her blooming Sun-Lotus!
+        for (bfIdx in 0..1) {
+            val orbitA = fxPhase * (1.55f + bfIdx * 0.35f) + bfIdx * PI.toFloat()
+            val orbitRx = w * (0.20f + bfIdx * 0.05f + poseEnergy * 0.03f)
+            val orbitRy = h * (0.085f + bfIdx * 0.025f)
+            val bfPos = Offset(
+                lotusCenter.x + cos(orbitA) * orbitRx,
+                lotusCenter.y - h * 0.04f + sin(orbitA) * orbitRy
+            )
+            val wingFlap = 0.22f + 0.78f * abs(sin(fxPhase * 6.2f + bfIdx * 1.9f))
+            drawSolarButterfly(
+                center = bfPos,
+                sizeUnit = w * (0.044f + (if (isHappy || isTrickExcited) 0.008f else 0f)),
+                wingFlap = wingFlap,
+                headingDeg = (cos(orbitA) * 28f) - 12f,
+                primaryColor = if (bfIdx == 0) sunGold else Color(0xFFFB7185),
+                accentColor = if (bfIdx == 0) Color(0xFFFFFBEB) else Color(0xFFFDE047),
+                alpha = 0.95f,
+                softBokeh = false
+            )
+        }
+
+        // Both delicate hands & fingers cupping beneath the glowing Sun-Lotus bloom
         for (dir in SUN_DIRS) {
-            val handCx = lanternCenter.x + dir * lanternSize * 0.36f
-            val handCy = lanternCenter.y + lanternSize * 0.52f + handRaiseY
+            val handCx = lotusCenter.x + dir * lotusRadius * 0.44f
+            val handCy = lotusCenter.y + lotusRadius * 0.48f + handRaiseY
             drawOval(
                 brush = Brush.radialGradient(
                     colors = SUN_SKIN_HAND_COLORS,
@@ -810,175 +827,6 @@ internal fun DrawScope.drawSunLanternMascot(
                 size = Size(w * 0.052f, h * 0.028f),
                 style = Stroke(width = contourW * 0.75f)
             )
-        }
-
-        // Flower-woven golden braid draping over the left shoulder and coiling across the hem
-        val sundropActive = isHappy || isFever || isTrickExcited || poseEnergy > 0.08f
-        val braidLasso = if (trickMod == 5) sin(burstProgress * 2.0 * PI).toFloat() * trickPulse else 0f
-        val braidStart = Offset(cx - headR * 0.74f, headCenterY + headR * 0.44f)
-        val bP1 = Offset(cx - w * 0.22f, shoulderY + h * 0.06f)
-        val bP2 = Offset(cx - w * 0.28f + skirtSway * 0.4f + braidLasso * w * 0.08f, waistY + h * 0.12f)
-        val bP3 = Offset(cx - w * 0.22f + skirtSway * 0.8f + braidLasso * w * 0.12f, hemY - h * 0.025f - abs(braidLasso) * h * 0.04f)
-        val bQ1 = Offset(cx - w * 0.14f + skirtSway * 0.8f + braidLasso * w * 0.10f, hemY + h * 0.036f - abs(braidLasso) * h * 0.04f)
-        val bQ2 = Offset(cx + w * 0.06f + skirtSway * 0.6f + braidLasso * w * 0.06f, hemY + h * 0.032f - abs(braidLasso) * h * 0.03f)
-        val bQ3 = Offset(cx + w * 0.20f + skirtSway * 0.5f + braidLasso * w * 0.04f, hemY - h * 0.010f)
-
-        fun evalCubic(p0: Offset, p1: Offset, p2: Offset, p3: Offset, u: Float): Offset {
-            val inv = 1f - u
-            val b0 = inv * inv * inv
-            val b1 = 3f * inv * inv * u
-            val b2 = 3f * inv * u * u
-            val b3 = u * u * u
-            return Offset(
-                b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
-                b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y
-            )
-        }
-
-        fun evalBraidPoint(t: Float, idx: Int): Offset {
-            val base = if (t <= 0.62f) {
-                evalCubic(braidStart, bP1, bP2, bP3, (t / 0.62f).coerceIn(0f, 1f))
-            } else {
-                evalCubic(bP3, bQ1, bQ2, bQ3, ((t - 0.62f) / 0.38f).coerceIn(0f, 1f))
-            }
-            val waveAmp = w * (0.007f + t * 0.010f + poseEnergy * 0.012f + abs(braidLasso) * 0.014f)
-            val waveOffset = sin(fxPhase * 1.55f - idx * 0.44f) * waveAmp
-            val inertia = -shiftX * w * 0.24f * t
-            val xOff = (waveOffset + inertia) * (1f - t * 0.45f)
-            val yOff = waveOffset * 0.42f * t
-            return Offset(base.x + xOff, base.y + yOff)
-        }
-
-        val braidSegments = 13
-        for (seg in 0 until braidSegments) {
-            val p = evalBraidPoint(seg / (braidSegments - 1f), seg)
-            sunBraidPtsX[seg] = p.x
-            sunBraidPtsY[seg] = p.y
-        }
-
-        for (seg in 0 until braidSegments) {
-            val t = seg / (braidSegments - 1f)
-            val pt = Offset(sunBraidPtsX[seg], sunBraidPtsY[seg])
-            val prevIdx = (seg - 1).coerceAtLeast(0)
-            val nextIdx = (seg + 1).coerceAtMost(braidSegments - 1)
-            val tangentX = sunBraidPtsX[nextIdx] - sunBraidPtsX[prevIdx]
-            val tangentY = sunBraidPtsY[nextIdx] - sunBraidPtsY[prevIdx]
-            val plaitRotDeg = (atan2(tangentY, tangentX) * (180f / PI.toFloat())) - 90f
-
-            val segW = w * (0.068f - t * 0.014f)
-            val segH = h * (0.052f - t * 0.010f)
-
-            // Continuous gentle "Flower, Gleam & Glow" golden Sundrop luster wave (intensifies on touch/trick/lagoon!)
-            val glowWave = (0.5f + 0.5f * sin(fxPhase * 2.4f - seg * 0.52f)).coerceIn(0f, 1f)
-            val baseSundrop = if (sundropActive) {
-                (0.22f + glowWave * 0.34f) * (if (isFever || trickMod == 1) 1.22f else 1f)
-            } else {
-                0.08f + glowWave * 0.14f
-            }
-            val glowRadius = segW * 1.48f
-            translate(left = pt.x, top = pt.y) {
-                scale(scaleX = glowRadius, scaleY = glowRadius, pivot = Offset.Zero) {
-                    drawCircle(
-                        brush = SUN_BRAID_GLOW_UNIT_BRUSH,
-                        radius = 1f,
-                        center = Offset.Zero,
-                        alpha = baseSundrop.coerceAtMost(0.66f)
-                    )
-                }
-            }
-
-            // Plump 3D heart-woven sunlit golden plait lobes rotated smoothly along the curve!
-            rotate(degrees = plaitRotDeg, pivot = pt) {
-                for (side in SUN_DIRS) {
-                    val lobeX = pt.x + side * segW * 0.27f
-                    val lobeY = pt.y + (if (side < 0) -segH * 0.07f else segH * 0.07f)
-                    rotate(degrees = side * -24f, pivot = Offset(lobeX, lobeY)) {
-                        drawOval(
-                            color = hairBase,
-                            topLeft = Offset(lobeX - segW * 0.52f, lobeY - segH * 0.50f),
-                            size = Size(segW * 1.04f, segH)
-                        )
-                        drawOval(
-                            color = hairDeep.copy(alpha = 0.44f),
-                            topLeft = Offset(lobeX - segW * 0.52f, lobeY - segH * 0.50f),
-                            size = Size(segW * 1.04f, segH),
-                            style = Stroke(width = contourW * 0.72f)
-                        )
-                        drawLine(
-                            color = sunCream.copy(alpha = 0.80f),
-                            start = Offset(lobeX - segW * 0.22f, lobeY - segH * 0.16f),
-                            end = Offset(lobeX + segW * 0.18f, lobeY + segH * 0.12f),
-                            strokeWidth = (w * 0.008f).coerceAtLeast(0.75f),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-            }
-
-            // Dainty pastel wildflowers woven neatly along the center seam (keeping the gold braid the star!)
-            if (seg % 2 == 1) {
-                drawMiniWildflower(
-                    center = pt,
-                    radius = w * (0.017f - t * 0.002f),
-                    petalColor = flowerPalette[(seg / 2) % flowerPalette.size],
-                    centerColor = if (seg % 4 == 1) sunGold else sunCream
-                )
-            }
-        }
-
-        // Lush curling golden teardrop brush tip sweeping up from the lavender bow at the hem!
-        val lastBraidPt = Offset(sunBraidPtsX[braidSegments - 1], sunBraidPtsY[braidSegments - 1])
-        val tipSway = sin(fxPhase * 1.6f - 3.5f) * w * 0.016f
-        val braidTailPath = sunScratchPathC.apply {
-            rewind()
-            moveTo(lastBraidPt.x + w * 0.012f, lastBraidPt.y - h * 0.014f)
-            cubicTo(
-                lastBraidPt.x + w * 0.068f + tipSway, lastBraidPt.y - h * 0.026f,
-                lastBraidPt.x + w * 0.105f + tipSway, lastBraidPt.y + h * 0.014f,
-                lastBraidPt.x + w * 0.072f + tipSway, lastBraidPt.y + h * 0.036f
-            )
-            cubicTo(
-                lastBraidPt.x + w * 0.042f + tipSway * 0.5f, lastBraidPt.y + h * 0.046f,
-                lastBraidPt.x + w * 0.022f, lastBraidPt.y + h * 0.026f,
-                lastBraidPt.x + w * 0.008f, lastBraidPt.y + h * 0.014f
-            )
-            close()
-        }
-        drawPath(
-            path = braidTailPath,
-            brush = Brush.horizontalGradient(
-                colors = SUN_HAIR_COLORS,
-                startX = lastBraidPt.x,
-                endX = lastBraidPt.x + w * 0.10f
-            )
-        )
-        drawPath(braidTailPath, hairDeep.copy(alpha = 0.48f), style = Stroke(contourW * 0.78f))
-
-        // Sculpted Lavender Satin Ribbon Bow tying the end of her floor-length golden braid!
-        val bowCenter = Offset(lastBraidPt.x + w * 0.010f, lastBraidPt.y)
-        rotate(degrees = -52f, pivot = bowCenter) {
-            for (side in SUN_DIRS) {
-                val loopPath = sunScratchPathB.apply {
-                    rewind()
-                    moveTo(bowCenter.x, bowCenter.y)
-                    cubicTo(
-                        bowCenter.x + side * w * 0.042f, bowCenter.y - h * 0.022f,
-                        bowCenter.x + side * w * 0.046f, bowCenter.y + h * 0.018f,
-                        bowCenter.x, bowCenter.y + h * 0.004f
-                    )
-                    close()
-                }
-                drawPath(loopPath, lilacInset)
-                drawPath(loopPath, gownPrimary, style = Stroke((w * 0.007f).coerceAtLeast(0.7f)))
-                drawLine(
-                    color = lilacInset,
-                    start = bowCenter,
-                    end = Offset(bowCenter.x + side * w * 0.024f + tipSway * 0.3f, bowCenter.y + h * 0.034f),
-                    strokeWidth = (w * 0.011f).coerceAtLeast(0.9f),
-                    cap = StrokeCap.Round
-                )
-            }
-            drawCircle(gownPrimary, w * 0.011f, bowCenter)
         }
 
         // Face, eyes, eyebrows, and mouth
@@ -1343,19 +1191,21 @@ internal fun DrawScope.drawSunLanternMascot(
         }
     }
 
-    // Foreground rising sky lanterns and sparkles
-    val fgLanternProg = ((fxPhase / twoPi) + 0.46f) % 1f
-    val fgLanternFade = sin(fgLanternProg * PI).toFloat().coerceIn(0f, 1f)
-    drawFloatingSkyLantern(
+    // Foreground fluttering golden solar butterfly and drifting petals/sparkles
+    val fgBfProg = ((fxPhase / twoPi) + 0.46f) % 1f
+    val fgBfFade = sin(fgBfProg * PI).toFloat().coerceIn(0f, 1f)
+    drawSolarButterfly(
         center = Offset(
-            w * 0.86f + sin(fxPhase * 1.2f) * w * 0.022f,
-            h * (0.82f - fgLanternProg * 0.64f)
+            w * 0.85f + sin(fxPhase * 1.4f) * w * 0.032f,
+            h * (0.82f - fgBfProg * 0.64f)
         ),
-        sizeUnit = w * 0.050f,
-        alpha = fgLanternFade * 0.88f,
-        flicker = lanternFlicker,
-        softBokeh = false,
-        showSunCrest = true
+        sizeUnit = w * 0.056f,
+        wingFlap = 0.24f + 0.76f * abs(sin(fxPhase * 6.5f + 0.4f)),
+        headingDeg = -22f + cos(fxPhase * 1.4f) * 18f,
+        primaryColor = sunGold,
+        accentColor = Color(0xFFFB7185),
+        alpha = fgBfFade * 0.94f,
+        softBokeh = false
     )
 
     for (i in 0 until 4) {
@@ -1367,9 +1217,9 @@ internal fun DrawScope.drawSunLanternMascot(
             drawMiniWildflower(
                 center = Offset(mx, my),
                 radius = w * (0.019f + extraPose * 0.006f),
-                petalColor = if (i == 0) Color(0xFFE9D5FF) else roseStripe,
-                centerColor = sunGold,
-                alpha = 0.86f * fade
+                petalColor = if (i == 0) Color(0xFFFDE047) else roseStripe,
+                centerColor = sunCream,
+                alpha = 0.88f * fade
             )
         } else {
             drawStarSpark(
@@ -1382,8 +1232,163 @@ internal fun DrawScope.drawSunLanternMascot(
 }
 
 /**
- * Reusable translucent glowing golden sky lantern with warm paper gradient, bamboo rim,
- * flickering candle flame core, and optional miniature 8-ray royal sun crest emblem.
+ * Animated flapping golden-coral Solar Butterfly with glowing wings, golden spots, and warm aura.
+ */
+internal fun DrawScope.drawSolarButterfly(
+    center: Offset,
+    sizeUnit: Float,
+    wingFlap: Float = 0.85f,
+    headingDeg: Float = -15f,
+    primaryColor: Color = Color(0xFFFBBF24),
+    accentColor: Color = Color(0xFFFFFBEB),
+    alpha: Float = 1f,
+    softBokeh: Boolean = false
+) {
+    if (alpha <= 0.02f || sizeUnit <= 0.5f) return
+    val haloRadius = sizeUnit * (if (softBokeh) 1.55f else 1.25f)
+    translate(left = center.x, top = center.y) {
+        scale(scaleX = haloRadius, scaleY = haloRadius, pivot = Offset.Zero) {
+            drawCircle(
+                brush = SUN_LOTUS_HALO_UNIT_BRUSH,
+                radius = 1f,
+                center = Offset.Zero,
+                alpha = (alpha * 0.65f).coerceIn(0f, 1f)
+            )
+        }
+    }
+    val flapSpan = wingFlap.coerceIn(0.18f, 1.0f)
+    rotate(degrees = headingDeg, pivot = center) {
+        for (dir in SUN_DIRS) {
+            val wx = sizeUnit * 0.92f * flapSpan
+            val upperWing = sunScratchPathA.apply {
+                rewind()
+                moveTo(center.x, center.y - sizeUnit * 0.08f)
+                cubicTo(
+                    center.x + dir * wx * 0.58f, center.y - sizeUnit * 0.92f,
+                    center.x + dir * wx * 1.12f, center.y - sizeUnit * 0.42f,
+                    center.x + dir * wx * 0.72f, center.y + sizeUnit * 0.10f
+                )
+                close()
+            }
+            drawPath(upperWing, primaryColor.copy(alpha = 0.92f * alpha))
+            val lowerWing = sunScratchPathB.apply {
+                rewind()
+                moveTo(center.x, center.y + sizeUnit * 0.06f)
+                cubicTo(
+                    center.x + dir * wx * 0.72f, center.y + sizeUnit * 0.14f,
+                    center.x + dir * wx * 0.62f, center.y + sizeUnit * 0.76f,
+                    center.x + dir * wx * 0.12f, center.y + sizeUnit * 0.44f
+                )
+                close()
+            }
+            drawPath(lowerWing, accentColor.copy(alpha = 0.82f * alpha))
+            if (!softBokeh) {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.92f * alpha),
+                    radius = sizeUnit * 0.14f * flapSpan,
+                    center = Offset(center.x + dir * wx * 0.56f, center.y - sizeUnit * 0.28f)
+                )
+            }
+        }
+        if (!softBokeh) {
+            drawLine(
+                color = Color(0xFF78350F).copy(alpha = 0.85f * alpha),
+                start = Offset(center.x, center.y - sizeUnit * 0.34f),
+                end = Offset(center.x, center.y + sizeUnit * 0.36f),
+                strokeWidth = (sizeUnit * 0.14f).coerceAtLeast(1.0f),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+/**
+ * Radiant blooming golden Sun-Lotus flower with layered translucent petals and glowing heart core.
+ */
+internal fun DrawScope.drawBloomingSunLotus(
+    center: Offset,
+    radius: Float,
+    bloomOpen: Float = 0.9f,
+    rotationDeg: Float = 0f,
+    alpha: Float = 1f,
+    flicker: Float = 1f
+) {
+    if (alpha <= 0.02f || radius <= 0.5f) return
+    val open = bloomOpen.coerceIn(0.55f, 1.2f)
+    val haloRadius = radius * 1.48f
+    translate(left = center.x, top = center.y) {
+        scale(scaleX = haloRadius, scaleY = haloRadius, pivot = Offset.Zero) {
+            drawCircle(
+                brush = SUN_LOTUS_HALO_UNIT_BRUSH,
+                radius = 1f,
+                center = Offset.Zero,
+                alpha = (alpha * 0.82f * flicker).coerceIn(0f, 1f)
+            )
+        }
+    }
+    rotate(degrees = rotationDeg, pivot = center) {
+        // Back layer of 7 broad coral-gold outer lotus petals
+        val outerCount = 7
+        for (i in 0 until outerCount) {
+            val angleDeg = (i * 360f / outerCount) - 90f
+            rotate(degrees = angleDeg, pivot = center) {
+                val pPath = sunScratchPathA.apply {
+                    rewind()
+                    moveTo(center.x, center.y)
+                    cubicTo(
+                        center.x - radius * 0.40f, center.y - radius * 0.42f * open,
+                        center.x - radius * 0.26f, center.y - radius * 0.88f * open,
+                        center.x, center.y - radius * 1.04f * open
+                    )
+                    cubicTo(
+                        center.x + radius * 0.26f, center.y - radius * 0.88f * open,
+                        center.x + radius * 0.40f, center.y - radius * 0.42f * open,
+                        center.x, center.y
+                    )
+                    close()
+                }
+                drawPath(
+                    path = pPath,
+                    color = (if (i % 2 == 0) Color(0xFFF59E0B) else Color(0xFFFB7185)).copy(alpha = 0.86f * alpha)
+                )
+                drawPath(
+                    path = pPath,
+                    color = Color(0xFFFFFBEB).copy(alpha = 0.72f * alpha),
+                    style = Stroke(width = (radius * 0.055f).coerceAtLeast(0.75f))
+                )
+            }
+        }
+        // Inner layer of 6 luminous golden-cream petals
+        val innerCount = 6
+        for (i in 0 until innerCount) {
+            val angleDeg = (i * 360f / innerCount) - 60f
+            rotate(degrees = angleDeg, pivot = center) {
+                val innerPath = sunScratchPathB.apply {
+                    rewind()
+                    moveTo(center.x, center.y)
+                    cubicTo(
+                        center.x - radius * 0.28f, center.y - radius * 0.30f * open,
+                        center.x - radius * 0.18f, center.y - radius * 0.64f * open,
+                        center.x, center.y - radius * 0.76f * open
+                    )
+                    cubicTo(
+                        center.x + radius * 0.18f, center.y - radius * 0.64f * open,
+                        center.x + radius * 0.28f, center.y - radius * 0.30f * open,
+                        center.x, center.y
+                    )
+                    close()
+                }
+                drawPath(innerPath, Color(0xFFFDE047).copy(alpha = 0.94f * alpha))
+            }
+        }
+        // Radiant sunlit cream heart core
+        drawCircle(Color(0xFFFFFBEB).copy(alpha = 0.96f * alpha * flicker), radius * 0.24f, center)
+        drawCircle(Color(0xFFF59E0B).copy(alpha = 0.70f * alpha), radius * 0.12f, center)
+    }
+}
+
+/**
+ * Legacy helper alias redirected to Aurelia's luminous flapping Solar Butterfly motif.
  */
 internal fun DrawScope.drawFloatingSkyLantern(
     center: Offset,
@@ -1393,67 +1398,16 @@ internal fun DrawScope.drawFloatingSkyLantern(
     softBokeh: Boolean = false,
     showSunCrest: Boolean = false
 ) {
-    if (alpha <= 0.02f || sizeUnit <= 0.5f) return
-    val lw = sizeUnit * 0.96f
-    val lh = sizeUnit * 1.22f
-
-    val haloRadius = sizeUnit * (if (softBokeh) 1.65f else 1.50f)
-    translate(left = center.x, top = center.y) {
-        scale(scaleX = haloRadius, scaleY = haloRadius, pivot = Offset.Zero) {
-            drawCircle(
-                brush = SUN_LANTERN_HALO_UNIT_BRUSH,
-                radius = 1f,
-                center = Offset.Zero,
-                alpha = (alpha * flicker).coerceIn(0f, 1f)
-            )
-        }
-    }
-
-    val bodyPath = sunScratchPathA.apply {
-        rewind()
-        moveTo(center.x - lw * 0.44f, center.y - lh * 0.46f)
-        quadraticTo(center.x, center.y - lh * 0.58f, center.x + lw * 0.44f, center.y - lh * 0.46f)
-        cubicTo(
-            center.x + lw * 0.54f, center.y - lh * 0.08f,
-            center.x + lw * 0.46f, center.y + lh * 0.28f,
-            center.x + lw * 0.34f, center.y + lh * 0.48f
-        )
-        quadraticTo(center.x, center.y + lh * 0.54f, center.x - lw * 0.34f, center.y + lh * 0.48f)
-        cubicTo(
-            center.x - lw * 0.46f, center.y + lh * 0.28f,
-            center.x - lw * 0.54f, center.y - lh * 0.08f,
-            center.x - lw * 0.44f, center.y - lh * 0.46f
-        )
-        close()
-    }
-    drawPath(
-        path = bodyPath,
-        color = Color(0xFFFDE047).copy(alpha = 0.92f * alpha)
+    drawSolarButterfly(
+        center = center,
+        sizeUnit = sizeUnit * (if (showSunCrest) 1.05f else 0.92f),
+        wingFlap = (0.45f + 0.55f * flicker).coerceIn(0.35f, 1f),
+        headingDeg = if (showSunCrest) -16f else 12f,
+        primaryColor = Color(0xFFFBBF24),
+        accentColor = if (showSunCrest) Color(0xFFFB7185) else Color(0xFFFFFBEB),
+        alpha = alpha,
+        softBokeh = softBokeh
     )
-
-    if (!softBokeh) {
-        val rimStroke = (sizeUnit * 0.075f).coerceAtLeast(0.8f)
-        drawPath(bodyPath, Color(0xFFB45309).copy(alpha = 0.68f * alpha), style = Stroke(rimStroke))
-        drawOval(
-            color = Color(0xFF92400E).copy(alpha = 0.72f * alpha),
-            topLeft = Offset(center.x - lw * 0.33f, center.y + lh * 0.42f),
-            size = Size(lw * 0.66f, lh * 0.13f)
-        )
-        drawCircle(
-            color = Color(0xFFFFFBEB).copy(alpha = 0.96f * alpha * flicker),
-            radius = lw * 0.16f,
-            center = Offset(center.x, center.y + lh * 0.34f)
-        )
-        if (showSunCrest) {
-            drawSunCrestMandala(
-                center = Offset(center.x, center.y - lh * 0.04f),
-                radius = lw * 0.27f,
-                rotationDeg = 0f,
-                color = Color(0xFFB45309).copy(alpha = 0.65f * alpha),
-                strokeWidth = rimStroke * 0.85f
-            )
-        }
-    }
 }
 
 /**
@@ -1580,7 +1534,7 @@ internal fun DrawScope.drawSunDiademTiara(
 }
 
 /**
- * Aurelia Exclusive Live FX ("fx_sky_lanterns") — Back Twilight Lagoon Glow & Ascending Lantern Flotilla.
+ * Aurelia Exclusive Live FX ("fx_sky_lanterns") — Golden Butterflies Back Twilight Glow & Ascending Flock.
  */
 internal fun DrawScope.drawSkyLanternFestivalFxBehind(
     cx: Float,
@@ -1593,8 +1547,8 @@ internal fun DrawScope.drawSkyLanternFestivalFxBehind(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFFFDE047).copy(alpha = 0.24f * flicker),
-                Color(0xFFA855F7).copy(alpha = 0.14f),
+                Color(0xFFFDE047).copy(alpha = 0.26f * flicker),
+                Color(0xFFFB7185).copy(alpha = 0.14f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
@@ -1605,45 +1559,51 @@ internal fun DrawScope.drawSkyLanternFestivalFxBehind(
     )
     for (i in 0 until 5) {
         val p = ((phase / (2f * PI.toFloat())) + i * 0.20f) % 1f
-        val lx = w * (0.12f + i * 0.19f) + sin(phase + i * 1.4f) * w * 0.032f
+        val lx = w * (0.12f + i * 0.19f) + sin(phase * 1.4f + i * 1.4f) * w * 0.040f
         val ly = h * (0.88f - p * 0.78f)
         val a = sin(p * PI).toFloat().coerceIn(0f, 1f)
-        drawFloatingSkyLantern(
+        drawSolarButterfly(
             center = Offset(lx, ly),
-            sizeUnit = w * (0.042f + (i % 2) * 0.012f),
-            alpha = a * 0.76f,
-            flicker = flicker,
+            sizeUnit = w * (0.044f + (i % 2) * 0.012f),
+            wingFlap = 0.25f + 0.75f * abs(sin(phase * 5.2f + i * 1.2f)),
+            headingDeg = -16f + cos(phase * 1.4f + i) * 20f,
+            primaryColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+            accentColor = Color(0xFFFFFBEB),
+            alpha = a * 0.80f,
             softBokeh = true
         )
     }
 }
 
 /**
- * Aurelia Exclusive Live FX ("fx_sky_lanterns") — Foreground Rising Sky Lanterns & Drifting Wildflowers.
+ * Aurelia Exclusive Live FX ("fx_sky_lanterns") — Foreground Flapping Golden Solar Butterflies & Drifting Petals.
  */
 internal fun DrawScope.drawSkyLanternFestivalFxFront(
     w: Float,
     h: Float,
     phase: Float
 ) {
-    val flicker = 0.88f + 0.12f * cos(phase * 3f)
     val p1 = ((phase / (2f * PI.toFloat())) + 0.12f) % 1f
     val p2 = ((phase / (2f * PI.toFloat())) + 0.62f) % 1f
-    drawFloatingSkyLantern(
-        center = Offset(w * 0.12f + sin(phase * 1.1f) * w * 0.025f, h * (0.84f - p1 * 0.70f)),
-        sizeUnit = w * 0.056f,
-        alpha = sin(p1 * PI).toFloat().coerceIn(0f, 1f) * 0.92f,
-        flicker = flicker,
-        softBokeh = false,
-        showSunCrest = true
+    drawSolarButterfly(
+        center = Offset(w * 0.13f + sin(phase * 1.3f) * w * 0.032f, h * (0.84f - p1 * 0.70f)),
+        sizeUnit = w * 0.060f,
+        wingFlap = 0.24f + 0.76f * abs(sin(phase * 6.4f)),
+        headingDeg = 18f + cos(phase * 1.3f) * 16f,
+        primaryColor = Color(0xFFFBBF24),
+        accentColor = Color(0xFFFFFBEB),
+        alpha = sin(p1 * PI).toFloat().coerceIn(0f, 1f) * 0.94f,
+        softBokeh = false
     )
-    drawFloatingSkyLantern(
-        center = Offset(w * 0.88f + cos(phase * 1.2f) * w * 0.025f, h * (0.80f - p2 * 0.68f)),
-        sizeUnit = w * 0.052f,
-        alpha = sin(p2 * PI).toFloat().coerceIn(0f, 1f) * 0.88f,
-        flicker = flicker,
-        softBokeh = false,
-        showSunCrest = true
+    drawSolarButterfly(
+        center = Offset(w * 0.87f + cos(phase * 1.4f) * w * 0.032f, h * (0.80f - p2 * 0.68f)),
+        sizeUnit = w * 0.056f,
+        wingFlap = 0.24f + 0.76f * abs(sin(phase * 6.0f + 1.5f)),
+        headingDeg = -20f + sin(phase * 1.4f) * 16f,
+        primaryColor = Color(0xFFFB7185),
+        accentColor = Color(0xFFFDE047),
+        alpha = sin(p2 * PI).toFloat().coerceIn(0f, 1f) * 0.92f,
+        softBokeh = false
     )
     for (i in 0 until 3) {
         val pp = ((phase / (2f * PI.toFloat())) + i * 0.33f) % 1f
@@ -1767,7 +1727,7 @@ internal fun DrawScope.drawCrownlingChameleonHat(
 }
 
 /**
- * Aurelia Exclusive Full-App Theme FX ("fx_sundrop_bloom") — Rotating Corona Sun Crest & sunlit golden halo.
+ * Aurelia Exclusive Full-App Theme FX ("fx_sundrop_bloom") — Radiant Blooming Sun-Lotus Halo.
  */
 internal fun DrawScope.drawSundropBloomFxBehind(
     cx: Float,
@@ -1780,8 +1740,8 @@ internal fun DrawScope.drawSundropBloomFxBehind(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFFFDE047).copy(alpha = 0.28f * pulse),
-                Color(0xFFC084FC).copy(alpha = 0.16f),
+                Color(0xFFFDE047).copy(alpha = 0.30f * pulse),
+                Color(0xFFFB7185).copy(alpha = 0.16f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
@@ -1790,17 +1750,25 @@ internal fun DrawScope.drawSundropBloomFxBehind(
         radius = w * 0.50f,
         center = Offset(cx, cy)
     )
+    drawBloomingSunLotus(
+        center = Offset(cx, cy - h * 0.04f),
+        radius = w * 0.32f * pulse,
+        bloomOpen = 0.85f + 0.12f * sin(phase * 1.8f),
+        rotationDeg = (phase * 16f) % 360f,
+        alpha = 0.42f,
+        flicker = pulse
+    )
     drawSunCrestMandala(
         center = Offset(cx, cy - h * 0.04f),
-        radius = w * 0.38f * pulse,
+        radius = w * 0.40f * pulse,
         rotationDeg = (phase * 22f) % 360f,
-        color = Color(0xFFFBBF24).copy(alpha = 0.56f),
-        strokeWidth = (w * 0.013f).coerceAtLeast(1f)
+        color = Color(0xFFFBBF24).copy(alpha = 0.48f),
+        strokeWidth = (w * 0.012f).coerceAtLeast(1f)
     )
 }
 
 /**
- * Aurelia Exclusive Full-App Theme FX ("fx_sundrop_bloom") — Swirling Sundrop wildflowers & sun motes.
+ * Aurelia Exclusive Full-App Theme FX ("fx_sundrop_bloom") — Swirling Sun-Lotus Blossoms, Butterflies & Sun Motes.
  */
 internal fun DrawScope.drawSundropBloomFxFront(
     w: Float,
@@ -1812,16 +1780,25 @@ internal fun DrawScope.drawSundropBloomFxFront(
         val px = w * (0.12f + i * 0.15f) + sin(phase * 1.4f + i * 1.3f) * w * 0.045f
         val py = h * (0.14f + norm * 0.72f)
         val alpha = sin(norm * PI).toFloat().coerceIn(0f, 1f)
-        if (i % 2 == 0) {
-            drawMiniWildflower(
+        when (i % 3) {
+            0 -> drawMiniWildflower(
                 center = Offset(px, py),
                 radius = w * 0.025f,
                 petalColor = SUN_SUNDROP_FX_PETAL_COLS[i % SUN_SUNDROP_FX_PETAL_COLS.size],
                 centerColor = Color(0xFFF59E0B),
                 alpha = alpha * 0.90f
             )
-        } else {
-            drawStarSpark(
+            1 -> drawSolarButterfly(
+                center = Offset(px, py),
+                sizeUnit = w * 0.042f,
+                wingFlap = 0.25f + 0.75f * abs(sin(phase * 5.8f + i)),
+                headingDeg = -18f + cos(phase + i) * 20f,
+                primaryColor = Color(0xFFFBBF24),
+                accentColor = Color(0xFFFB7185),
+                alpha = alpha * 0.90f,
+                softBokeh = false
+            )
+            else -> drawStarSpark(
                 center = Offset(px, py),
                 r = w * 0.026f * alpha,
                 color = Color(0xFFFDE047).copy(alpha = alpha * 0.92f)

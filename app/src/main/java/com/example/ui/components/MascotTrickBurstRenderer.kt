@@ -188,16 +188,16 @@ internal fun DrawScope.drawMascotTrickBurst(
 
         "mascot_frost_queen" -> {
             val center = Offset(cx, h * 0.48f)
-            val frostCols = listOf(Color.White, Color(0xFF67E8F9), Color(0xFF5EEAD4), Color(0xFFC4B5FD))
+            val prismCols = listOf(Color.White, Color(0xFF67E8F9), Color(0xFFF472B6), Color(0xFFA78BFA), Color(0xFF5EEAD4))
             when (trickIndex % 8) {
                 0 -> {
                     for (arm in 0..1) {
                         val sweepStart = (bp * 360f + arm * 180f) % 360f
                         val r = w * (0.24f + bp * 0.24f)
                         drawArc(
-                            color = (if (arm == 0) Color(0xFF67E8F9) else Color(0xFF5EEAD4)).copy(alpha = alpha * 0.85f),
+                            color = (if (arm == 0) Color(0xFF67E8F9) else Color(0xFFF472B6)).copy(alpha = alpha * 0.88f),
                             startAngle = sweepStart,
-                            sweepAngle = 120f,
+                            sweepAngle = 128f,
                             useCenter = false,
                             topLeft = Offset(cx - r, center.y - r * 0.86f),
                             size = Size(r * 2f, r * 1.72f),
@@ -207,37 +207,29 @@ internal fun DrawScope.drawMascotTrickBurst(
                     for (i in 0 until 6) {
                         val a = (i / 6.0) * 2.0 * PI + bp * 3.8
                         val dist = w * (0.21f + bp * 0.27f)
-                        drawFractalSnowflake(
+                        drawFacetedPrism(
                             center = Offset(cx + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist * 0.86f).toFloat()),
                             radius = w * 0.052f * alpha,
                             rotationDeg = (bp * 220f + i * 60f) % 360f,
-                            color = frostCols[i % frostCols.size].copy(alpha = alpha),
-                            strokeWidth = (w * 0.011f * alpha).coerceAtLeast(0.85f),
-                            detailed = false
+                            alpha = alpha
                         )
                     }
                 }
                 1 -> {
                     val mandalaR = w * (0.18f + bp * 0.30f)
-                    drawFractalSnowflake(
+                    drawAuroraPrismMandala(
                         center = center,
                         radius = mandalaR,
-                        rotationDeg = bp * 90f,
-                        color = Color(0xFFA5F3FC).copy(alpha = alpha * 0.62f),
-                        strokeWidth = (w * 0.014f * alpha).coerceAtLeast(0.9f),
-                        detailed = true
-                    )
-                    drawCircle(
-                        color = Color(0xFF5EEAD4).copy(alpha = alpha * 0.72f),
-                        radius = mandalaR * 0.92f,
-                        center = center,
-                        style = Stroke(width = (w * 0.016f * alpha).coerceAtLeast(1f))
+                        rotationDeg = bp * 95f,
+                        primaryColor = Color(0xFF67E8F9).copy(alpha = alpha * 0.82f),
+                        accentColor = Color(0xFFF472B6).copy(alpha = alpha * 0.72f),
+                        strokeWidth = (w * 0.015f * alpha).coerceAtLeast(0.95f)
                     )
                     for (i in 0 until 8) {
                         val a = i * (PI / 4.0) - bp * 0.7
                         val sx = cx + (cos(a) * mandalaR * 1.05f).toFloat()
                         val sy = center.y + (sin(a) * mandalaR * 1.05f).toFloat()
-                        drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, frostCols[i % frostCols.size].copy(alpha = alpha))
+                        drawStarSpark(Offset(sx, sy), w * 0.052f * alpha, prismCols[i % prismCols.size].copy(alpha = alpha))
                     }
                 }
                 2 -> {
@@ -246,16 +238,13 @@ internal fun DrawScope.drawMascotTrickBurst(
                         val figA = t * 2.0 * PI
                         val sx = cx + (sin(figA) * w * 0.36f).toFloat()
                         val sy = center.y + (sin(figA * 2.0) * h * 0.16f).toFloat()
-                        val r = w * 0.036f * alpha * (1f - i * 0.06f).coerceAtLeast(0.35f)
-                        val diamond = choreographyScratchPath.apply {
-                            reset()
-                            moveTo(sx, sy - r * 1.4f)
-                            lineTo(sx + r * 0.85f, sy)
-                            lineTo(sx, sy + r * 1.4f)
-                            lineTo(sx - r * 0.85f, sy)
-                            close()
-                        }
-                        drawPath(diamond, frostCols[i % frostCols.size].copy(alpha = alpha * 0.88f))
+                        val r = w * 0.038f * alpha * (1f - i * 0.05f).coerceAtLeast(0.35f)
+                        drawFacetedPrism(
+                            center = Offset(sx, sy),
+                            radius = r,
+                            rotationDeg = bp * 180f + i * 28f,
+                            alpha = alpha * 0.90f
+                        )
                     }
                 }
                 3 -> {
@@ -267,7 +256,7 @@ internal fun DrawScope.drawMascotTrickBurst(
                         style = Stroke(width = (w * 0.024f * alpha).coerceAtLeast(1.1f))
                     )
                     drawCircle(
-                        color = Color(0xFFA78BFA).copy(alpha = alpha * 0.58f),
+                        color = Color(0xFFF472B6).copy(alpha = alpha * 0.65f),
                         radius = w * (0.13f + bp * 0.24f),
                         center = center,
                         style = Stroke(width = (w * 0.015f * alpha).coerceAtLeast(0.9f))
@@ -277,53 +266,44 @@ internal fun DrawScope.drawMascotTrickBurst(
                         val dist = w * (0.19f + bp * 0.31f)
                         val sx = cx + (cos(a) * dist).toFloat()
                         val sy = center.y + (sin(a) * dist * 0.88f).toFloat()
-                        drawFractalSnowflake(
+                        drawFacetedPrism(
                             center = Offset(sx, sy),
-                            radius = w * 0.060f * (0.45f + alpha * 0.65f),
+                            radius = w * 0.054f * (0.45f + alpha * 0.65f),
                             rotationDeg = (bp * 170f + i * 45f) % 360f,
-                            color = frostCols[i % frostCols.size].copy(alpha = alpha),
-                            strokeWidth = (w * 0.012f * alpha).coerceAtLeast(0.85f),
-                            detailed = true
+                            alpha = alpha
                         )
                     }
                 }
                 4 -> {
+                    // Twin refracting spectrum prism beams rising symmetrically
                     val rise = (bp * 2.1f).coerceAtMost(1f)
                     val baseY = h * 0.84f
-                    val spireH = h * 0.52f * rise
-                    val spireW = w * 0.11f * (0.5f + alpha * 0.5f)
-                    listOf(w * 0.18f, w * 0.82f).forEachIndexed { idx, xPos ->
-                        val spire = choreographyScratchPath.apply {
-                            reset()
-                            moveTo(xPos, baseY - spireH)
-                            lineTo(xPos + spireW, baseY - spireH * 0.25f)
-                            lineTo(xPos + spireW * 0.65f, baseY)
-                            lineTo(xPos - spireW * 0.65f, baseY)
-                            lineTo(xPos - spireW, baseY - spireH * 0.25f)
-                            close()
-                        }
-                        drawPath(spire, Color(0xFF67E8F9).copy(alpha = alpha * 0.72f))
-                        drawPath(
-                            spire,
-                            Color.White.copy(alpha = alpha * 0.90f),
-                            style = Stroke(width = (w * 0.012f * alpha).coerceAtLeast(0.9f))
+                    val beamH = h * 0.56f * rise
+                    listOf(w * 0.19f, w * 0.81f).forEachIndexed { idx, xPos ->
+                        drawLine(
+                            color = (if (idx == 0) Color(0xFF67E8F9) else Color(0xFFC4B5FD)).copy(alpha = alpha * 0.78f),
+                            start = Offset(xPos, baseY),
+                            end = Offset(xPos, baseY - beamH),
+                            strokeWidth = (w * 0.044f * alpha).coerceAtLeast(2f),
+                            cap = StrokeCap.Round
+                        )
+                        drawFacetedPrism(
+                            center = Offset(xPos, baseY - beamH),
+                            radius = w * 0.070f * alpha,
+                            rotationDeg = bp * 160f * (if (idx == 0) 1f else -1f),
+                            alpha = alpha
                         )
                         drawStarSpark(
-                            Offset(xPos, baseY - spireH),
-                            w * 0.056f * alpha,
-                            if (idx == 0) Color.White.copy(alpha = alpha) else Color(0xFF5EEAD4).copy(alpha = alpha)
+                            Offset(xPos, baseY - beamH - h * 0.05f),
+                            w * 0.052f * alpha,
+                            Color.White.copy(alpha = alpha)
                         )
-                    }
-                    for (k in 0 until 4) {
-                        val dx = if (k % 2 == 0) -0.26f else 0.26f
-                        val sy = baseY - spireH * (0.45f + (k * 0.16f)) - bp * h * 0.14f
-                        drawCircle(Color(0xFFE0F2FE).copy(alpha = alpha * 0.85f), w * 0.022f * alpha, Offset(cx + w * dx, sy))
                     }
                 }
                 5 -> {
-                    val ribbonCols = listOf(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFFA78BFA))
+                    val ribbonCols = listOf(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFFF472B6))
                     ribbonCols.forEachIndexed { rIdx, col ->
-                        val yBase = h * (0.16f + rIdx * 0.09f)
+                        val yBase = h * (0.14f + rIdx * 0.08f)
                         val wavePath = choreographyScratchPath.apply {
                             reset()
                             moveTo(w * 0.08f, yBase + sin((bp * 4f + rIdx).toDouble()).toFloat() * h * 0.05f)
@@ -335,8 +315,8 @@ internal fun DrawScope.drawMascotTrickBurst(
                         }
                         drawPath(
                             path = wavePath,
-                            color = col.copy(alpha = alpha * 0.78f),
-                            style = Stroke(width = (w * 0.030f * alpha).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+                            color = col.copy(alpha = alpha * 0.82f),
+                            style = Stroke(width = (w * 0.026f * alpha).coerceAtLeast(1.4f), cap = StrokeCap.Round)
                         )
                     }
                     for (i in 0 until 6) {
@@ -353,43 +333,26 @@ internal fun DrawScope.drawMascotTrickBurst(
                         val sway = sin((bp * 6.0 + i * 1.1)).toFloat() * w * 0.045f
                         val pt = Offset(w * xFrac + sway, sy)
                         if (i % 2 == 0) {
-                            drawStarSpark(pt, w * 0.048f * alpha, frostCols[i % frostCols.size].copy(alpha = alpha))
+                            drawStarSpark(pt, w * 0.048f * alpha, prismCols[i % prismCols.size].copy(alpha = alpha))
                         } else {
-                            drawFractalSnowflake(
+                            drawFacetedPrism(
                                 center = pt,
                                 radius = w * 0.044f * alpha,
                                 rotationDeg = bp * 190f + i * 40f,
-                                color = Color.White.copy(alpha = alpha * 0.92f),
-                                strokeWidth = (w * 0.010f * alpha).coerceAtLeast(0.8f),
-                                detailed = false
+                                alpha = alpha * 0.92f
                             )
                         }
                     }
                 }
                 else -> {
                     val hexR = w * (0.16f + bp * 0.34f)
-                    val hexPath = choreographyScratchPath.apply {
-                        reset()
-                        for (k in 0 until 6) {
-                            val a = k * (PI / 3.0) + bp * 1.25
-                            val px = cx + (cos(a) * hexR).toFloat()
-                            val py = center.y + (sin(a) * hexR).toFloat()
-                            if (k == 0) moveTo(px, py) else lineTo(px, py)
-                        }
-                        close()
-                    }
-                    drawPath(
-                        path = hexPath,
-                        color = Color(0xFFBAE6FD).copy(alpha = alpha * 0.90f),
-                        style = Stroke(width = (w * 0.022f * alpha).coerceAtLeast(1.1f))
-                    )
-                    drawFractalSnowflake(
+                    drawAuroraPrismMandala(
                         center = center,
-                        radius = hexR * 0.88f,
+                        radius = hexR,
                         rotationDeg = (bp * 120f) % 360f,
-                        color = Color(0xFF5EEAD4).copy(alpha = alpha * 0.70f),
-                        strokeWidth = (w * 0.013f * alpha).coerceAtLeast(0.9f),
-                        detailed = true
+                        primaryColor = Color(0xFF67E8F9).copy(alpha = alpha * 0.88f),
+                        accentColor = Color(0xFFF472B6).copy(alpha = alpha * 0.76f),
+                        strokeWidth = (w * 0.018f * alpha).coerceAtLeast(1f)
                     )
                     for (i in 0 until 12) {
                         val a = (i / 12.0) * 2.0 * PI + bp * 0.75
@@ -397,9 +360,14 @@ internal fun DrawScope.drawMascotTrickBurst(
                         val sx = cx + (cos(a) * dist).toFloat()
                         val sy = center.y + (sin(a) * dist).toFloat()
                         if (i % 3 == 0) {
-                            drawStarSpark(Offset(sx, sy), w * 0.056f * alpha, Color(0xFFFDE68A).copy(alpha = alpha))
+                            drawFacetedPrism(
+                                center = Offset(sx, sy),
+                                radius = w * 0.046f * alpha,
+                                rotationDeg = bp * 200f + i * 30f,
+                                alpha = alpha
+                            )
                         } else {
-                            drawCircle(frostCols[i % frostCols.size].copy(alpha = alpha), w * 0.026f * alpha, Offset(sx, sy))
+                            drawStarSpark(Offset(sx, sy), w * 0.040f * alpha, prismCols[i % prismCols.size].copy(alpha = alpha))
                         }
                     }
                 }
@@ -408,30 +376,34 @@ internal fun DrawScope.drawMascotTrickBurst(
 
         "mascot_aurelia" -> {
             val center = Offset(cx, h * 0.48f)
-            val blossomCols = listOf(Color(0xFFE9D5FF), Color(0xFFFBCFE8), Color(0xFFFFFBEB), Color(0xFFFDE047))
+            val blossomCols = listOf(Color(0xFFFDE047), Color(0xFFFB7185), Color(0xFFFFFBEB), Color(0xFFF59E0B))
+            val wingFlap = 0.24f + 0.76f * kotlin.math.abs(sin(bp * 18f))
             when (trickIndex % 8) {
                 0 -> {
-                    for (i in 0 until 3) {
-                        val lx = cx + (i - 1) * w * 0.24f + sin(bp * 5f + i) * w * 0.03f
-                        val ly = h * (0.64f - bp * (0.50f + i * 0.06f))
-                        drawFloatingSkyLantern(
-                            center = Offset(lx, ly),
-                            sizeUnit = w * (0.064f - i * 0.006f),
-                            alpha = alpha,
-                            flicker = 1f,
-                            softBokeh = false,
-                            showSunCrest = true
+                    // Flapping golden solar butterflies fluttering upward from Aurelia's Sun-Lotus!
+                    for (i in 0 until 4) {
+                        val bx = cx + (i - 1.5f) * w * 0.21f + sin(bp * 6f + i * 1.2f) * w * 0.04f
+                        val by = h * (0.64f - bp * (0.50f + (i % 2) * 0.08f))
+                        drawSolarButterfly(
+                            center = Offset(bx, by),
+                            sizeUnit = w * (0.068f - (i % 2) * 0.008f),
+                            wingFlap = wingFlap,
+                            headingDeg = -18f + (i - 1.5f) * 14f,
+                            primaryColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+                            accentColor = Color(0xFFFFFBEB),
+                            alpha = alpha
                         )
                     }
                     drawStarSpark(Offset(cx, h * (0.36f - bp * 0.20f)), w * 0.056f * alpha, Color(0xFFFDE047).copy(alpha = alpha))
                 }
                 1 -> {
+                    // Blooming Golden Sun-Lotus concentric ripple wave
                     val poolY = h * 0.86f
                     for (ring in 0..2) {
                         val rx = w * (0.18f + bp * 0.28f + ring * 0.07f)
                         val ry = rx * 0.26f
                         drawOval(
-                            color = (if (ring % 2 == 0) Color(0xFFFDE047) else Color(0xFFC084FC)).copy(alpha = alpha * (0.78f - ring * 0.18f)),
+                            color = (if (ring % 2 == 0) Color(0xFFFDE047) else Color(0xFFFB7185)).copy(alpha = alpha * (0.78f - ring * 0.18f)),
                             topLeft = Offset(cx - rx, poolY - ry),
                             size = Size(rx * 2f, ry * 2f),
                             style = Stroke(width = (w * 0.018f * alpha).coerceAtLeast(1f))
@@ -443,15 +415,16 @@ internal fun DrawScope.drawMascotTrickBurst(
                         drawStarSpark(
                             Offset(cx + (cos(a) * dist).toFloat(), poolY - (sin(a) * dist * 0.85f).toFloat()),
                             w * 0.054f * alpha,
-                            if (i % 2 == 0) Color(0xFFFFF7AD).copy(alpha = alpha) else Color(0xFFE9D5FF).copy(alpha = alpha)
+                            if (i % 2 == 0) Color(0xFFFFF7AD).copy(alpha = alpha) else Color(0xFFFB7185).copy(alpha = alpha)
                         )
                     }
                 }
                 2 -> {
-                    val paintCols = listOf(Color(0xFFF472B6), Color(0xFFFBBF24), Color(0xFFC084FC))
-                    paintCols.forEachIndexed { rIdx, col ->
+                    // Flowing Solstice Silk Ribbons & Blossom Petals
+                    val ribbonCols = listOf(Color(0xFFFB7185), Color(0xFFFBBF24), Color(0xFFF97316))
+                    ribbonCols.forEachIndexed { rIdx, col ->
                         val yBase = h * (0.34f + rIdx * 0.11f)
-                        val paintPath = choreographyScratchPath.apply {
+                        val ribbonPath = choreographyScratchPath.apply {
                             reset()
                             moveTo(w * 0.12f, yBase + sin((bp * 4f + rIdx).toDouble()).toFloat() * h * 0.05f)
                             cubicTo(
@@ -461,7 +434,7 @@ internal fun DrawScope.drawMascotTrickBurst(
                             )
                         }
                         drawPath(
-                            path = paintPath,
+                            path = ribbonPath,
                             color = col.copy(alpha = alpha * 0.84f),
                             style = Stroke(width = (w * 0.028f * alpha).coerceAtLeast(1.3f), cap = StrokeCap.Round)
                         )
@@ -478,19 +451,33 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 3 -> {
+                    // Crowned Sunfinch golden songbird sparkle & spiral blossoms
                     for (i in 0 until 7) {
                         val a = i * 1.15 + bp * 4.2
                         val rad = w * (0.16f + (i / 7f) * 0.24f)
                         val py = h * (0.76f - bp * 0.56f - i * 0.03f)
-                        drawMiniWildflower(
-                            center = Offset(cx + (cos(a) * rad).toFloat(), py),
-                            radius = w * 0.035f * alpha,
-                            petalColor = if (i == 3) Color(0xFF34D399) else blossomCols[i % blossomCols.size],
-                            alpha = alpha
-                        )
+                        if (i % 3 == 0) {
+                            drawSolarButterfly(
+                                center = Offset(cx + (cos(a) * rad).toFloat(), py),
+                                sizeUnit = w * 0.050f * alpha,
+                                wingFlap = wingFlap,
+                                headingDeg = -20f + i * 15f,
+                                primaryColor = Color(0xFFFBBF24),
+                                accentColor = Color(0xFFFB7185),
+                                alpha = alpha
+                            )
+                        } else {
+                            drawMiniWildflower(
+                                center = Offset(cx + (cos(a) * rad).toFloat(), py),
+                                radius = w * 0.035f * alpha,
+                                petalColor = blossomCols[i % blossomCols.size],
+                                alpha = alpha
+                            )
+                        }
                     }
                 }
                 4 -> {
+                    // Orbiting twin golden solar butterflies circling her Sun-Lotus
                     val r = w * (0.30f + bp * 0.14f)
                     drawOval(
                         color = Color(0xFFFDE68A).copy(alpha = alpha * 0.52f),
@@ -500,13 +487,14 @@ internal fun DrawScope.drawMascotTrickBurst(
                     )
                     for (k in 0..1) {
                         val a = bp * 2.0 * PI + k * PI
-                        drawFloatingSkyLantern(
+                        drawSolarButterfly(
                             center = Offset(cx + (cos(a) * r).toFloat(), center.y + (sin(a) * r * 0.45f).toFloat()),
-                            sizeUnit = w * 0.062f,
-                            alpha = alpha,
-                            flicker = 1f,
-                            softBokeh = false,
-                            showSunCrest = true
+                            sizeUnit = w * 0.068f,
+                            wingFlap = wingFlap,
+                            headingDeg = (cos(a) * 28f).toFloat(),
+                            primaryColor = if (k == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+                            accentColor = Color(0xFFFFFBEB),
+                            alpha = alpha
                         )
                     }
                 }
@@ -522,15 +510,15 @@ internal fun DrawScope.drawMascotTrickBurst(
                         )
                     }
                     drawStarSpark(Offset(w * 0.18f, h * (0.28f - bp * 0.12f)), w * 0.052f * alpha, Color(0xFFFDE047).copy(alpha = alpha))
-                    drawStarSpark(Offset(w * 0.82f, h * (0.24f - bp * 0.12f)), w * 0.050f * alpha, Color(0xFFE9D5FF).copy(alpha = alpha))
+                    drawStarSpark(Offset(w * 0.82f, h * (0.24f - bp * 0.12f)), w * 0.050f * alpha, Color(0xFFFB7185).copy(alpha = alpha))
                 }
                 6 -> {
-                    drawSunCrestMandala(
+                    drawBloomingSunLotus(
                         center = center,
-                        radius = w * (0.22f + bp * 0.34f),
-                        rotationDeg = bp * 95f,
-                        color = Color(0xFFFCD34D).copy(alpha = alpha * 0.90f),
-                        strokeWidth = (w * 0.019f * alpha).coerceAtLeast(1f)
+                        radius = w * (0.20f + bp * 0.30f),
+                        bloomOpen = 0.85f + bp * 0.35f,
+                        rotationDeg = bp * 85f,
+                        alpha = alpha * 0.72f
                     )
                     for (i in 0 until 6) {
                         val a = (i / 6.0) * 2.0 * PI - bp * 1.5
@@ -543,23 +531,25 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 else -> {
-                    drawSunCrestMandala(
+                    // Grand Solstice Finale: Expanding Blooming Sun-Lotus + 4 Flapping Solar Butterflies
+                    drawBloomingSunLotus(
                         center = center,
-                        radius = w * (0.22f + bp * 0.36f),
-                        rotationDeg = bp * 120f,
-                        color = Color(0xFFFDE68A).copy(alpha = alpha * 0.88f),
-                        strokeWidth = (w * 0.020f * alpha).coerceAtLeast(1f)
+                        radius = w * (0.20f + bp * 0.32f),
+                        bloomOpen = 0.90f + bp * 0.25f,
+                        rotationDeg = bp * 110f,
+                        alpha = alpha * 0.68f
                     )
                     for (i in 0 until 4) {
-                        val lx = w * (0.16f + i * 0.22f)
+                        val lx = w * (0.16f + i * 0.22f) + sin(bp * 5f + i) * w * 0.04f
                         val ly = h * (0.70f - bp * (0.48f + (i % 2) * 0.14f))
-                        drawFloatingSkyLantern(
+                        drawSolarButterfly(
                             center = Offset(lx, ly),
-                            sizeUnit = w * 0.056f,
-                            alpha = alpha,
-                            flicker = 1f,
-                            softBokeh = false,
-                            showSunCrest = true
+                            sizeUnit = w * 0.062f,
+                            wingFlap = wingFlap,
+                            headingDeg = -18f + i * 10f,
+                            primaryColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+                            accentColor = Color(0xFFFFFBEB),
+                            alpha = alpha
                         )
                     }
                     for (i in 0 until 8) {
@@ -598,14 +588,19 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 4 -> {
-                    val glideX = cx + (-0.30f + bp * 0.60f) * w
-                    drawPumpkinCoachSilhouette(
-                        center = Offset(glideX, h * 0.80f),
-                        width = w * 0.42f,
-                        phase = bp * 5.0f,
-                        goldColor = gold.copy(alpha = alpha * 0.92f),
-                        carriageColor = sapphire.copy(alpha = alpha * 0.86f),
-                        strokeWidth = (w * 0.015f).coerceAtLeast(1.0f)
+                    // Twin Golden Shooting Comets streaking diagonally across the cosmos!
+                    val glideX = cx + (-0.36f + bp * 0.74f) * w
+                    drawShootingComet(
+                        head = Offset(glideX, h * (0.34f - bp * 0.14f)),
+                        tailLength = w * 0.34f,
+                        angleDeg = -22f,
+                        alpha = alpha
+                    )
+                    drawShootingComet(
+                        head = Offset(w - glideX, h * (0.76f - bp * 0.16f)),
+                        tailLength = w * 0.28f,
+                        angleDeg = 160f,
+                        alpha = alpha * 0.88f
                     )
                     for (i in 0 until 6) {
                         val a = (i / 6.0) * 2.0 * PI + bp * 1.5
@@ -618,11 +613,17 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 1, 6 -> {
+                    // Orbiting Twin Glowing Golden Lunar Crescents
                     for (k in 0..1) {
                         val a = bp * 1.8 * PI + k * PI
                         val sx = cx + (cos(a) * w * (0.24f + bp * 0.16f)).toFloat()
                         val sy = center.y + (sin(a) * h * 0.16f).toFloat()
-                        drawCrystalGlassSlipper(Offset(sx, sy), w * 0.115f, flipped = k == 1, alpha = alpha)
+                        drawLunarCrescent(
+                            center = Offset(sx, sy),
+                            radius = w * 0.075f,
+                            rotationDeg = -22f + bp * 60f * (if (k == 0) 1f else -1f),
+                            alpha = alpha
+                        )
                     }
                     for (i in 0 until 6) {
                         val a = (i / 6.0) * 2.0 * PI - bp
@@ -635,6 +636,7 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 2, 5 -> {
+                    // Swirling Nebula Star-Orrery Arcs
                     for (ring in 0..2) {
                         val arcR = w * (0.18f + bp * 0.28f + ring * 0.06f)
                         drawArc(
@@ -662,24 +664,25 @@ internal fun DrawScope.drawMascotTrickBurst(
                     }
                 }
                 else -> {
+                    // Grand Starlight Constellation Supernova + Ascending Golden Crescent Moon
                     drawCircle(
                         color = sapphire.copy(alpha = alpha * 0.45f),
                         radius = w * (0.24f + bp * 0.38f),
                         center = center,
                         style = Stroke(width = (w * 0.014f * alpha).coerceAtLeast(0.9f))
                     )
-                    drawMidnightClockMandala(
+                    drawConstellationChartMandala(
                         center = center,
                         radius = w * (0.20f + bp * 0.34f),
                         phase = bp * 3f,
-                        goldColor = gold.copy(alpha = alpha * 0.90f),
-                        accentColor = sapphire.copy(alpha = alpha * 0.85f),
+                        goldColor = gold.copy(alpha = alpha * 0.92f),
+                        accentColor = sapphire.copy(alpha = alpha * 0.86f),
                         strokeWidth = (w * 0.018f * alpha).coerceAtLeast(1f)
                     )
-                    drawCrystalGlassSlipper(
-                        center = Offset(cx, h * (0.26f - bp * 0.14f)),
-                        size = w * 0.125f,
-                        flipped = false,
+                    drawLunarCrescent(
+                        center = Offset(cx, h * (0.24f - bp * 0.14f)),
+                        radius = w * 0.082f,
+                        rotationDeg = -18f,
                         alpha = alpha
                     )
                 }

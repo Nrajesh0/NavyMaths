@@ -8,15 +8,16 @@ import java.util.Calendar
  * - Pip (Spark Fox): Hyper, kinetic speedster
  * - Mochi (Cloud Bunny): Warm, dreamy cheerleader
  * - Kibo (Scholar Owl): Dry, analytical tactician
- * - Aero (Nova-Suit Ace): Confident, witty cobalt-and-crimson jet-suit ace powered by a cyan star core
  * - Byte (8-Bit Bot): Chaotic retro arcade gamer
  * - Lumi (Starlight Axolotl): Neon bioluminescent axolotl with effortless main-character energy
- * - Freya (Frost Sovereign): Regal glacial princess commanding aurora frost & crystal serenity
- * - Aurelia (Sun-Lantern Princess): Warm fairy-tale princess radiating golden sky-lantern wonder & curiosity
+ * - Freya (Aurora Prism Weaver): Regal light-prism weaver commanding northern lights & crystal beams
+ * - Ella (Starlight Weaver): Graceful stargazer weaving golden constellations, comets & lunar crescents
+ * - Aurelia (Solstice Blossom): Warm sunlit weaver summoning golden solar butterflies & blooming sun-lotuses
  */
 object CompanionVoice {
 
     private fun resolveVisibleMascotId(mascotId: String): String = when {
+        mascotId == "mascot_pebble" -> "mascot_pip"
         mascotId == GameCatalog.AURELIA_MASCOT_ID && !GameCatalog.isAureliaEventActive -> "mascot_pip"
         mascotId == GameCatalog.CINDERELLA_MASCOT_ID && !GameCatalog.isCinderellaEventActive -> "mascot_pip"
         else -> mascotId
@@ -43,15 +44,11 @@ object CompanionVoice {
             return when (visibleMascotId) {
                 "mascot_mochi" -> "$streak days together, $firstName! Soft & steady!"
                 "mascot_kibo" -> "$streak-day cadence, $firstName. Statistically rare."
-                "mascot_pebble" -> "$streak days at Mach speed, $firstName! Star core at 100%!"
                 "mascot_bloop" -> "${streak}X DAY STREAK!! DON'T DROP THE COMBO, ${firstName.uppercase()}!"
                 "mascot_astro" -> "$streak-day glow streak, $firstName! Main character unlocked~"
-                "mascot_frost_queen" -> "$streak days of glacial poise, $firstName. Unstoppable grace!"
-                "mascot_cinderella" -> "$streak days shining brighter than a crystal slipper, $firstName! Every stroke of midnight brings a new record!"
-                "mascot_aurelia" -> "$streak glowing days together, $firstName! Every lantern shines brighter!"
-                "mascot_solenne" -> "$streak days of stained-glass radiance, $firstName! The cathedral rose shines for you!"
-                "mascot_lyra" -> "$streak-DAY PAINT STREAK, $firstName!! My sunfinch buddy and I painted a golden trophy on the wall!"
-                "mascot_seraphina" -> "$streak starlit nights on the kingdom lake, $firstName. The sunlit petals bloom brighter~"
+                "mascot_frost_queen" -> "$streak days of prismatic brilliance, $firstName. Unstoppable clarity!"
+                "mascot_cinderella" -> "$streak days shining across the cosmos, $firstName! Every constellation marks a new record!"
+                "mascot_aurelia" -> "$streak sunlit days together, $firstName! Our golden butterflies shine brighter every morning!"
                 else -> "$streak-day streak, $firstName! Feet barely touching the ground!"
             }
         }
@@ -67,11 +64,6 @@ object CompanionVoice {
                 in 22..23, in 0..4 -> "Late hours suit clear logic, $firstName."
                 else -> "$greet, $firstName. Let's tighten reaction time."
             }
-            "mascot_pebble" -> when (hour) {
-                in 5..11 -> "Morning flight check, $firstName! Thrusters online!"
-                in 22..23, in 0..4 -> "Midnight suit test, $firstName? HUD is crystal clear."
-                else -> "Suit powered up, $firstName! Ready to break the clock?"
-            }
             "mascot_bloop" -> when (hour) {
                 in 5..11 -> "BOOTING UP!! MORNING ${firstName.uppercase()}!"
                 in 22..23, in 0..4 -> "LATE NIGHT ARCADE GRIND, ${firstName.uppercase()}!"
@@ -82,40 +74,22 @@ object CompanionVoice {
                 else -> "Heyyy $firstName! Gills glowing, brain flowing!"
             }
             "mascot_frost_queen" -> when (hour) {
-                in 5..11 -> "Crisp morning frost, $firstName. Let clarity guide every answer."
-                in 12..16 -> "Welcome back, $firstName. Poise, precision, and crystal speed."
-                in 17..20 -> "Twilight frost settles in, $firstName. Ready for a radiant run?"
-                else -> "The aurora dances bright tonight, $firstName. Shall we begin?"
+                in 5..11 -> "Morning light refracts cleanly, $firstName. Let clarity guide every answer."
+                in 12..16 -> "Welcome back, $firstName. Poise, precision, and prismatic speed."
+                in 17..20 -> "Aurora ribbons rise at dusk, $firstName. Ready for a radiant run?"
+                else -> "The northern spectrum dances bright tonight, $firstName. Shall we begin?"
             }
             "mascot_cinderella" -> when (hour) {
-                in 5..11 -> "Morning bells chime, $firstName! A kind heart and sharp mind beat any clock!"
-                in 12..16 -> "Welcome to the palace ballroom, $firstName~ Ready for a sparkling run?"
-                in 17..20 -> "Golden twilight before the ball, $firstName! Glass slippers laced and ready!"
-                else -> "Nearly twelve midnight, $firstName — let's claim one final crystal victory!"
+                in 5..11 -> "Dawn stars fade into gold, $firstName! A calm mind beats any timer!"
+                in 12..16 -> "Welcome to the observatory, $firstName~ Ready for a starlit run?"
+                in 17..20 -> "Golden twilight across the cosmos, $firstName! Comets aligned and ready!"
+                else -> "The crescent moon shines bright, $firstName — let's chart one more victory!"
             }
             "mascot_aurelia" -> when (hour) {
-                in 5..11 -> "Golden sunrise, $firstName! Let's light up a brand-new day!"
+                in 5..11 -> "Golden sunrise, $firstName! Our sun-lotus petals are wide awake!"
                 in 12..16 -> "Ooh, you're back, $firstName! Ready to chase a sparkling new record?"
-                in 17..20 -> "Twilight lanterns are rising, $firstName — let's make every answer shine!"
-                else -> "Starlight and warm lanterns tonight, $firstName. One dreamy run?"
-            }
-            "mascot_solenne" -> when (hour) {
-                in 5..11 -> "Dawn light streams through the stained-glass rose, $firstName. Shall we illuminate today?"
-                in 12..16 -> "Every prism catches the noon sun, $firstName! Let's turn numbers into art."
-                in 17..20 -> "Amber vespers glow across the mosaic window, $firstName. Ready to shine?"
-                else -> "Cathedral starlight and golden cloisonné tonight, $firstName. Let's begin~"
-            }
-            "mascot_lyra" -> when (hour) {
-                in 5..11 -> "7:00 AM chores done, tower walls painted — hi $firstName!! Ready for a fast round?!"
-                in 12..16 -> "Ooh $firstName! My sunfinch buddy just mixed fresh gold paint for your next high score!"
-                in 17..20 -> "Evening gallery time, $firstName! Let's splatter the scoreboard with stars!"
-                else -> "Midnight tower sketching with my brush and palette, $firstName! One quick blitz?"
-            }
-            "mascot_seraphina" -> when (hour) {
-                in 5..11 -> "Morning mist over the harbor lake, $firstName. Let the golden bloom awaken your focus~"
-                in 12..16 -> "The gondola drifts on golden ripples, $firstName. Ready for a serene streak?"
-                in 17..20 -> "Golden petals aglow, $firstName... twilight lanterns are reflecting on the water."
-                else -> "Starlight on the royal lagoon, $firstName. Let our lantern glow light the way~"
+                in 17..20 -> "Golden butterflies are rising at dusk, $firstName — let's make every answer glow!"
+                else -> "Warm solstice blooms tonight, $firstName. One serene run?"
             }
             else -> when (hour) {
                 in 5..11 -> "Up already, $firstName?! Let's race the sunrise!"
@@ -135,27 +109,23 @@ object CompanionVoice {
         return when (visibleMascotId) {
             "mascot_mochi" -> "Yay, wardrobe time, $firstName! Pastel mood today?"
             "mascot_kibo" -> "Select precision gear, $firstName."
-            "mascot_pebble" -> "Armor bay open, $firstName! Which paint job are we flying?"
             "mascot_bloop" -> "CHARACTER SELECT!! PICK MY SKIN, ${firstName.uppercase()}!"
             "mascot_astro" -> "Glow-up check, $firstName! Let's pick an iconic look~"
             "mascot_frost_queen" -> when (hour) {
-                in 5..11 -> "Morning light in the ice atelier, $firstName. Shall we weave a new look?"
-                in 20..23, in 0..4 -> "Starlight shimmers across the crystal hall, $firstName. Pick our regalia."
-                else -> "The ice palace atelier awaits, $firstName. Ready for frost couture?"
+                in 5..11 -> "Morning light in the prism atelier, $firstName. Shall we weave a new look?"
+                in 20..23, in 0..4 -> "Aurora ribbons shimmer across the hall, $firstName. Pick our regalia."
+                else -> "The prism studio awaits, $firstName. Ready for aurora couture?"
             }
             "mascot_cinderella" -> when (hour) {
-                in 5..11 -> "Morning sunlight in the royal dressing room, $firstName! Shall we style our gown?"
-                in 20..23, in 0..4 -> "Midnight stardust fills the ballroom mirror, $firstName~ Tap me to dance!"
-                else -> "Welcome to the ballroom atelier, $firstName! Pick our tiara or glass-slipper theme!"
+                in 5..11 -> "Morning light in the starlight atelier, $firstName! Shall we style our gown?"
+                in 20..23, in 0..4 -> "Cosmic stardust fills the mirror, $firstName~ Tap me to cast a comet!"
+                else -> "Welcome to the starlight atelier, $firstName! Pick our crescent crown or cosmos theme!"
             }
             "mascot_aurelia" -> when (hour) {
-                in 5..11 -> "Sunlight through the studio window, $firstName! Let's try a fairy-tale look~"
-                in 20..23, in 0..4 -> "Lantern light in the dressing room, $firstName! Pick something dreamy!"
-                else -> "Welcome to my lantern atelier, $firstName! Tap me to see all 8 dances!"
+                in 5..11 -> "Sunlight through the garden studio, $firstName! Let's try a radiant look~"
+                in 20..23, in 0..4 -> "Golden butterfly glow in the dressing room, $firstName! Pick something bright!"
+                else -> "Welcome to my solstice atelier, $firstName! Tap me to see all 8 butterfly dances!"
             }
-            "mascot_solenne" -> "Welcome to the stained-glass gallery, $firstName! Every jewel tone refracts the sun~"
-            "mascot_lyra" -> "Palette ready, brushes loaded, $firstName!! Let's remix my tower studio look!"
-            "mascot_seraphina" -> "Step aboard the royal gondola, $firstName~ Let's weave Sundrop light and lanterns!"
             else -> if (hour in 5..11) "Morning makeover, $firstName! Make me look fast!"
             else "Ooh, gear swap! Pick something electric, $firstName!"
         }
@@ -183,12 +153,6 @@ object CompanionVoice {
                     "Take your measure, $firstName.",
                     "A clean aesthetic lowers cognitive drag."
                 )
-                "mascot_pebble" -> listOf(
-                    "Star core humming at peak output!",
-                    "Cobalt & crimson never goes out of style, $firstName.",
-                    "Jet thrusters calibrated — zero recoil, pure speed.",
-                    "HUD says our next personal best is right ahead!"
-                )
                 "mascot_bloop" -> listOf(
                     "ZERO ANTI-ALIASING!! PURE PIXELS!!",
                     "8-BIT DRIP INCREASES FPS BY +40%!",
@@ -202,48 +166,30 @@ object CompanionVoice {
                     "Bubble check: immaculate."
                 )
                 "mascot_frost_queen" -> listOf(
-                    "Every snowflake is pure symmetry — just like clean math.",
-                    "Crystal clarity turns hard numbers effortless, $firstName.",
-                    "Aurora shimmer suits a true grandmaster.",
-                    "Let the cold sharpen your focus to diamond brilliance.",
-                    "Glacier Diadem + Borealis Snowfall? Pure northern majesty~",
-                    "Not a single snowflake rushes, yet every crystal lands right on time.",
+                    "Every prism splits white light into pure symmetry — just like clean math.",
+                    "Spectrum clarity turns hard numbers effortless, $firstName.",
+                    "Aurora silk shimmer suits a true grandmaster.",
+                    "Let refracted light sharpen your focus to diamond brilliance.",
+                    "Prism Crown + Aurora Ribbons? Pure northern radiance~",
+                    "Every light beam travels straight and true — zero hesitation.",
                     "You unlocked a 30-day sovereign, $firstName — let's shine forever!",
-                    "Tap me again if you want to see another frost spell!"
+                    "Tap me again if you want to see another aurora prism spell!"
                 )
                 "mascot_cinderella" -> listOf(
-                    "Even before midnight strikes twelve, a calm mind finishes well ahead of the clock!",
-                    "Midnight starlight! Watch golden wand sparks weave around our ballroom gown~",
-                    "Try Midnight Ball UI or Crystal Slipper UI in Themes — both transform the whole app!",
-                    "Notice my crystal slippers peeking out whenever I leap? Tap me to see!",
-                    "Poise in the first second makes every answer glide like a waltz, $firstName.",
-                    "Tap me again — I've practiced 8 royal dances just for this studio!"
+                    "Every constellation connects the dots smoothly — just like mental shortcuts!",
+                    "Starlight shimmer! Watch golden comets weave around our nebula gown~",
+                    "Try Starlight Cosmos UI or Lunar Crescent UI in Themes — both transform the whole app!",
+                    "Notice my floating crescent moon spinning above my palm? Tap me to launch a comet!",
+                    "Poise in the first second makes every answer glide across the sky, $firstName.",
+                    "Tap me again — I've charted 8 celestial dances just for this studio!"
                 )
                 "mascot_aurelia" -> listOf(
-                    "Watch my golden braid sway — I wove fresh wildflowers in just for today!",
-                    "Every floating lantern holds a tiny math wish, $firstName~",
-                    "Try equipping Lantern Night UI or Sundrop Bloom UI in Themes — both are free gifts!",
-                    "Tap me again! I practiced 8 whole twilight dances with my sunfinch buddy!",
-                    "Warm lantern light makes every gown color shimmer like satin.",
+                    "Watch my golden sun-lotus glow — fresh solstice blossoms woven in just for today!",
+                    "Every fluttering golden butterfly carries a tiny math wish, $firstName~",
+                    "Try equipping Butterfly Dusk UI or Solstice Meadow UI in Themes — both are free gifts!",
+                    "Tap me again! I practiced 8 whole butterfly dances with my sunfinch buddy!",
+                    "Warm solar gold makes every silk wrap shimmer like noon sunlight.",
                     "A curious heart solves faster than a worried mind, $firstName!"
-                )
-                "mascot_solenne" -> listOf(
-                    "Notice how the 12-petal cathedral rose window rotates behind my golden hair~",
-                    "Gold-leaf cloisonné lines hold every ruby, amethyst, and emerald glass pane in harmony.",
-                    "When cathedral sunbeams cross the stained glass, every equation becomes crystal clear!",
-                    "Tap me to watch the rose window flare with prismatic light, $firstName~"
-                )
-                "mascot_lyra" -> listOf(
-                    "Hehe, my little golden sunfinch is perching right beside my hair flowers!",
-                    "I painted a golden solstice star right across the air — did you see the brush trail?!",
-                    "Who needs shoes in the tower studio? Barefoot painting gives +100 creativity, $firstName!",
-                    "Tap me again! My paintbrush has 8 different mural tricks ready!"
-                )
-                "mascot_seraphina" -> listOf(
-                    "Golden petals aglow... watch my seven starlit hair streams levitate in the breeze~",
-                    "The royal gondola rocks gently on the starlit lake while the prow lantern sways.",
-                    "Cradling the solstice blossom fills every calculation with calm golden light.",
-                    "Tap me to awaken the golden lantern aura across the water, $firstName~"
                 )
                 else -> listOf(
                     "Wait — does a visor make me 10% faster?",
@@ -266,12 +212,6 @@ object CompanionVoice {
                     "Aim for 96% accuracy first. Speed follows.",
                     "Observe the last digit before multiplying."
                 )
-                "mascot_pebble" -> listOf(
-                    "Lock onto the pattern and fire the answer!",
-                    "Suit HUD tip: split big numbers left-to-right, $firstName.",
-                    "Zero hesitation — full throttle through every wave!",
-                    "Thrusters steady, mind sharp. Let's fly!"
-                )
                 "mascot_bloop" -> listOf(
                     "NO LAG DETECTED!! LET'S SPEEDRUN!",
                     "625 / 25 = 25!! CRIT HIT!",
@@ -285,50 +225,32 @@ object CompanionVoice {
                     "Your brain is literally glowing right now!"
                 )
                 "mascot_frost_queen" -> listOf(
-                    "Breathe in stillness, strike with glacial speed, $firstName.",
-                    "Freeze the noise — let every answer crystallize instantly.",
-                    "25² = 625. Effortless as drifting snow.",
-                    "Even the tallest peak falls one crisp step at a time.",
+                    "Breathe in stillness, strike at light speed, $firstName.",
+                    "Refract the problem — let every answer crystallize instantly.",
+                    "25² = 625. Effortless as bending a sunbeam.",
+                    "Even the trickiest chain splits cleanly through a prism.",
                     "Cool nerves win tight timers — I've got your back, $firstName!",
-                    "Let's paint the leaderboard in frost and starlight!",
-                    "12.5% is simply dividing by 8 — clean as cut diamond.",
+                    "Let's paint the leaderboard in aurora light!",
+                    "12.5% is simply dividing by 8 — clean as a cut prism.",
                     "A calm mind calculates twice as fast as a rushed one.",
                     "Your +25% sovereign blessing is active — go claim those coins!",
-                    "Ready for a flurry of perfect streaks, $firstName?"
+                    "Ready for a cascade of perfect streaks, $firstName?"
                 )
                 "mascot_cinderella" -> listOf(
-                    "Beat the stroke of midnight with crisp rhythmic taps, $firstName!",
-                    "12² = 144 — twelve chimes at midnight, twelve hours in gold~",
-                    "A gentle waltz beat keeps your focus steady under pressure.",
-                    "Every +25% coin and XP blessing adds royal stardust to your streak!",
-                    "Believe in the magic of practice — one crisp step at a time, $firstName!",
-                    "Crystal slipper precision: zero panic, pure confidence!"
+                    "Race the shooting comets with crisp rhythmic taps, $firstName!",
+                    "12² = 144 — twelve constellations across the golden zodiac~",
+                    "A steady orbit keeps your focus smooth under pressure.",
+                    "Every +25% coin and XP blessing adds cosmic stardust to your streak!",
+                    "Connect each number like stars in the sky — one crisp step at a time, $firstName!",
+                    "Starlight precision: zero panic, pure confidence!"
                 )
                 "mascot_aurelia" -> listOf(
-                    "Follow the golden glow, $firstName — every step lights the next!",
-                    "15 × 15 = 225! Bright as a lantern in the twilight sky~",
-                    "Breathe easy, trust your spark, and watch those streaks rise!",
-                    "Every big number breaks into warm little pieces when you look closely.",
-                    "Your +20% trial blessing is glowing — let's gather a sky full of stars!",
-                    "Ready to step outside the tower and chase a brand-new personal best, $firstName?"
-                )
-                "mascot_solenne" -> listOf(
-                    "12 petals in the cathedral rose, 12² = 144 — sacred geometry in every answer!",
-                    "Let your focus shine like sunlight through stained glass, $firstName.",
-                    "Your +20% trial blessing illuminates every coin and XP drop!",
-                    "Each correct answer adds another jewel pane to our mosaic~"
-                )
-                "mascot_lyra" -> listOf(
-                    "Splash the canvas with big combos, $firstName!! 16 × 16 = 256!",
-                    "My sunfinch buddy is cheering from my shoulder — don't drop the brush!",
-                    "Fast strokes, bright colors, zero hesitation — let's paint a new record!",
-                    "+20% bonus active! More coins for fresh studio paint!"
-                )
-                "mascot_seraphina" -> listOf(
-                    "Let the Sundrop's golden calm steady your hands, $firstName~",
-                    "Like lanterns mirrored on still water, symmetry makes mental math effortless.",
-                    "35² = 1225 — smooth as our gondola gliding across the starlit lake.",
-                    "Your +20% Sundrop trial blessing is glowing softly on the water~"
+                    "Follow the golden butterflies, $firstName — every step lights the next!",
+                    "15 × 15 = 225! Bright as a blooming sun-lotus at noon~",
+                    "Breathe easy, trust your spark, and watch those streaks bloom!",
+                    "Every big number unfolds like soft petals when you look closely.",
+                    "Your +25% solstice blessing is glowing — let's gather a meadow full of coins!",
+                    "Ready to spread our wings and chase a brand-new personal best, $firstName?"
                 )
                 else -> listOf(
                     "17 × 4 = 68! Boom! Your turn!",
@@ -361,12 +283,6 @@ object CompanionVoice {
                 "Noted. Ready for timed drills.",
                 "Focus remains unbroken."
             )
-            "mascot_pebble" -> listOf(
-                "Haha! Careful, you'll trigger the boot thrusters, $firstName!",
-                "Star core boosted — feeling unstoppable!",
-                "*happy jet-thruster hum & HUD chime*",
-                "Systems green! Let's crush a new record!"
-            )
             "mascot_bloop" -> listOf(
                 "BLEEP-BLOOP!! TURBO BOOST!!",
                 "BUTTON MASHING DETECTED!!",
@@ -380,64 +296,34 @@ object CompanionVoice {
                 "Let's go make the leaderboard sparkle!"
             )
             "mascot_frost_queen" -> listOf(
-                "A glacial pirouette — sparkling just for you, $firstName!",
-                "Feel the aurora rise! Clarity makes every problem weightless.",
-                "Care to waltz on frost? Watch the diamond trails shimmer!",
-                "Snowstorm finale! *crystalline snowflakes burst into starlight*",
-                "Twin ice spires — summoned at your command, $firstName!",
-                "Look up — I wove the northern lights across the sky!",
-                "A sovereign's curtsy for my favorite speedster~",
-                "Crystal supernova! Not even the fastest clock can melt our focus!"
+                "A prismatic pirouette — refracting rainbow light just for you, $firstName!",
+                "Feel the aurora rise! Pure light makes every problem weightless.",
+                "Watch the diamond prisms spin and split into seven colors!",
+                "Spectrum finale! *iridescent prisms burst into rainbow starlight*",
+                "Twin crystal beams — summoned at your command, $firstName!",
+                "Look up — I wove the northern aurora ribbons across the sky!",
+                "A radiant curtsy for my favorite speedster~",
+                "Aurora supernova! Not even the fastest clock can outrun light!"
             )
             "mascot_cinderella" -> listOf(
-                "A royal ballroom pirouette just for you, $firstName!",
-                "A graceful crystal curtsy — see how the crystal slippers gleam?",
-                "Midnight starlight!! Pure fairy-wand stardust everywhere~",
-                "Eleven chimes... almost twelve! Hovering in midnight starlight!",
-                "Sweep the ballroom floor! Care to waltz to our next personal best?",
-                "Starlight wand twirl!! Golden magic ribbons across the hall!",
-                "Click-click! Even mid-air, crystal slippers never lose their rhythm~",
-                "Stroke-of-Midnight Grand Finale!! Twelve golden chimes of triumph!"
+                "A celestial pirouette across the starlight just for you, $firstName!",
+                "Watch the golden crescent spin — every orbit brings good luck!",
+                "Comet burst!! Golden shooting stars streaking through the cosmos~",
+                "Constellation chart unlocked! Mapping your path to a new record!",
+                "Glide through the nebula! Care to stargaze before our next sprint?",
+                "Lunar resonance!! Silvery moonbeams and stardust ribbons!",
+                "Star-orrery spin! Every planet aligned in perfect rhythm~",
+                "Grand Comet Finale!! A whole meteor shower of golden triumph!"
             )
             "mascot_aurelia" -> listOf(
-                "Make a wish, $firstName! Watch our golden sky lanterns rise into twilight~",
-                "Whoa — my braid is glowing! Sunlit magic is wide awake!",
-                "Care to waltz beneath the lanterns, $firstName? Spin with me!",
-                "A royal sunbeam curtsey for the brightest mind in the kingdom~",
-                "Look! Twin lanterns dancing right around us!",
-                "Wildflowers on the evening breeze — smells like a winning streak!",
-                "I wished on the sun crest for your next personal best, $firstName!",
-                "Festival finale!! A whole sky of golden lanterns just for you!"
-            )
-            "mascot_solenne" -> listOf(
-                "Watch the cathedral rose window flare in ruby, amethyst, and gold for you, $firstName!",
-                "Sunbeams through stained glass! My golden hair spirals in Art Nouveau light~",
-                "A luminous cloisonné arch — lifting our lantern toward the cathedral vault!",
-                "Every faceted glass shard chimes like a crystal bell when you tap!",
-                "Look how the 12-petal rose mandala turns in golden symmetry~",
-                "Prismatic refraction! Amethyst and emerald light dancing across my gown!",
-                "A stained-glass benediction for your swiftest streak yet, $firstName!",
-                "Cathedral Solstice Finale!! The entire rose window blazes with golden sunbeams!"
-            )
-            "mascot_lyra" -> listOf(
-                "SWOOSH!! I just painted a giant golden solstice star in mid-air for you, $firstName!",
-                "Hehe! Look at my little golden sunfinch fluttering happily on my shoulder!",
-                "Splash of berry-rose, swirl of gold — studio mural masterpiece in progress!!",
-                "Double braid-wing hop!! My twin flower braids have their own bounce physics!",
-                "Careful, $firstName — fresh lavender paint on my smock, don't get splattered~",
-                "Brush twirl combo!! Watch the rainbow paint ribbons spiral around us!",
-                "My sunfinch buddy says your math reflexes are 100% Master Artist tier!",
-                "Grand Mural Finale!! Golden stars, paint splatters, and flowers everywhere!"
-            )
-            "mascot_seraphina" -> listOf(
-                "Golden petals aglow! Watch my seven starlight hair streams rise like a solar halo!",
-                "Feel the royal gondola rock gently across the starlit harbor lake, $firstName~",
-                "The solstice blossom pulses in my hands — pure golden lantern light!",
-                "Look at the water below our boat — glowing lanterns are mirrored in every ripple~",
-                "Zero-gravity starlight bloom! Every golden strand floats on twilight air!",
-                "Our gondola prow lantern swings softly to guide your next personal best~",
-                "A serene twilight wave across the lagoon — calm heart, radiant speed!",
-                "Solstice Lantern Finale!! Bioluminescent gold illuminates the entire lake!"
+                "Make a wish, $firstName! Watch our golden butterflies flutter into twilight~",
+                "Whoa — my sun-lotus is blooming! Warm solstice magic is wide awake!",
+                "Spin with the golden petals, $firstName! The whole meadow is cheering!",
+                "A sunlit curtsey for the brightest mind in the garden~",
+                "Look! My tiny crowned sunfinch is fluttering right beside the butterflies!",
+                "Sun-lotus pollen on the warm breeze — feels like a winning streak!",
+                "I wove a golden butterfly spiral for your next personal best, $firstName!",
+                "Solstice finale!! A dazzling swarm of golden butterflies just for you!"
             )
             else -> listOf(
                 "Whoa!! Fast reflexes, $firstName!",
@@ -466,11 +352,6 @@ object CompanionVoice {
                 "Optimal fit. Proceed.",
                 "Clean silhouette."
             )[Math.floorMod(nonce, 3)]
-            "mascot_pebble" -> listOf(
-                "$itemName looks like a brand-new Nova upgrade!",
-                "Titanium-grade drip! $itemName fits right in!",
-                "Ready for takeoff in $itemName!"
-            )[Math.floorMod(nonce, 3)]
             "mascot_bloop" -> listOf(
                 "EQUIPPED [$itemName]!! +50 SWAG STATS!",
                 "PIXEL LOADOUT UPDATED!!",
@@ -482,54 +363,54 @@ object CompanionVoice {
                 "10/10 glow-up!"
             )[Math.floorMod(nonce, 3)]
             "mascot_frost_queen" -> when (itemName) {
-                "Glacier Diadem" -> "My true crown returns! Look how the diamond prism catches the aurora."
-                "Snowflake Coronet" -> "Look closely — crystal-braid snowflakes and a hovering glacier halo!"
-                "Borealis Snowfall", "Borealis Night UI" -> "Let the northern winds dance — the whole app is shimmering with aurora snowfall!"
-                "Glacier Prism Aura", "Liquid Ice Glass", "Glacier Palace UI" -> "Crystal clarity unlocked! Every screen now gleams in frosted Liquid Ice Glass."
-                "Borealis Gown" -> "Emerald northern-lights silk spun from pure glacial starlight!"
-                "Sapphire Solstice" -> "Royal obsidian ice velvet and cyan filigree — sovereign through every run."
-                "Frost Sovereign" -> "Frost Sovereign equipped — the Aurora Citadel crown and title are ours!"
+                "Prism Crown" -> "My true prism crown returns! Look how the faceted diamond catches the aurora."
+                "Borealis Halo" -> "Look closely — orbiting light prisms and a shimmering aurora halo!"
+                "Aurora Ribbons", "Aurora Night UI" -> "Let the northern lights weave — the whole app is glowing with aurora ribbons!"
+                "Prism Resonance", "Prism Glass UI" -> "Spectrum clarity unlocked! Every screen now gleams in refracted Prism Glass."
+                "Borealis Gown" -> "Emerald northern-lights silk spun from pure prismatic starlight!"
+                "Sapphire Prism" -> "Deep indigo silk and cyan prism filigree — radiant through every run."
+                "Aurora Sovereign" -> "Aurora Sovereign equipped — master of northern light and crystal clarity!"
                 else -> listOf(
-                    "$itemName shimmers like freshly spun frost!",
+                    "$itemName shimmers like freshly cut prisms!",
                     "Regal perfection — $itemName catches the aurora beautifully.",
-                    "Enchanting choice! $itemName feels sculpted from starlight.",
-                    "Crisp, luminous, and unmistakably sovereign — $itemName fits right in.",
-                    "Ooh, $itemName brings out my glacial sparkle!",
-                    "Now this is palace-worthy styling with $itemName!"
+                    "Enchanting choice! $itemName feels woven from pure starlight.",
+                    "Crisp, luminous, and unmistakably radiant — $itemName fits right in.",
+                    "Ooh, $itemName brings out my prismatic sparkle!",
+                    "Now this is luminous styling with $itemName!"
                 )[Math.floorMod(nonce, 6)]
             }
             "mascot_cinderella" -> when (itemName) {
-                "Glass Slipper Tiara" -> "Oh, look how the sapphire diamond heart catches the chandelier light!"
-                "Starlight Silk Bow" -> "Crisp sapphire silk and champagne pearl — ready for the royal carriage!"
-                "Starlight Ribbon" -> "Midnight starlight! Golden ribbons and stardust everywhere~"
-                "Midnight XII Chime" -> "Listen closely — twelve golden chimes and orbiting crystal slippers!"
-                "Midnight Ball UI" -> "The whole palace just turned midnight sapphire and champagne gold!"
-                "Crystal Slipper UI" -> "Frosted pearl glass across every screen — clear and radiant as crystal!"
-                "Midnight Velvet" -> "Deep royal sapphire velvet with champagne filigree — pure midnight majesty!"
-                "Ballroom Rose Silk" -> "A rose-pink gown spun with love and ribbon — straight from a fairytale!"
-                "Midnight Royalty" -> "Midnight Royalty unlocked — star of the royal crystal ballroom!"
+                "Crescent Tiara" -> "Oh, look how the golden crescent gem catches the starlight!"
+                "Nebula Halo" -> "Orbiting stardust and a celestial crescent crest — ready to chart the skies!"
+                "Comet Trail" -> "Shooting comets! Golden starlight trails sweeping right around us~"
+                "Constellation Chart" -> "Look closely — a rotating golden star chart and orbiting lunar crescents!"
+                "Starlight Cosmos UI" -> "The whole app just turned deep indigo cosmos and golden constellations!"
+                "Lunar Crescent UI" -> "Silvery moonbeams across every screen — clear and radiant as starlight!"
+                "Nebula Velvet" -> "Deep cosmic velvet stitched with golden constellations — pure celestial elegance!"
+                "Starlight Rose Silk" -> "Luminous blush-rose nebula silk with golden star filigree — dreamy!"
+                "Starlight Sovereign" -> "Starlight Sovereign unlocked — weaver of golden constellations and comets!"
                 else -> listOf(
-                    "$itemName feels straight out of the royal ballroom!",
-                    "Ooh, $itemName catches every wand sparkle beautifully~",
+                    "$itemName shines straight out of the cosmos!",
+                    "Ooh, $itemName catches every comet sparkle beautifully~",
                     "Graceful, luminous, and timeless — $itemName suits us!",
-                    "Crystal slippers + $itemName? Unbeatable fairytale style!"
+                    "Golden crescents + $itemName? Unbeatable celestial style!"
                 )[Math.floorMod(nonce, 4)]
             }
             "mascot_aurelia" -> when (itemName) {
-                "Solstice Tiara" -> "Ooh, the Solstice Tiara! Look how the amethyst catches the golden glow!"
-                "Wildflower Garland" -> "Wisteria, sakura, and a golden butterfly — fresh out of the sunlit meadow!"
+                "Solstice Crown" -> "Ooh, the Solstice Crown! Look how the lotus gem catches the sunlit glow!"
+                "Blossom Wreath" -> "Sunlit petals and a perched golden butterfly — fresh out of the meadow!"
                 "Sunfinch Pal" -> "Hehe! My little golden sunfinch insists on wearing his own tiny crown!"
-                "Lantern Flotilla" -> "Ooh, floating golden sky lanterns drifting right around us!"
-                "Sundrop Blossoms" -> "Golden petals aglow! Warm solstice blossoms swirling in the breeze~"
-                "Lantern Night UI", "Lantern Festival" -> "Whoa!! Look around — the entire app just turned into a twilight sky lantern festival!"
-                "Sundrop Bloom UI" -> "Golden petals aglow!! Every screen across the app is blooming in warm solstice gold!"
-                "Solstice Sun-Gown" -> "Royal berry-rose and champagne silk — ready for the lantern festival!"
-                "Lantern Velvet" -> "Deep twilight indigo velvet! Every lantern glows twice as bright against it~"
-                "Sundrop Luminary" -> "Sundrop Luminary equipped — keeper of the golden sky lanterns!"
+                "Golden Butterflies" -> "Ooh, glowing golden solar butterflies fluttering right around us!"
+                "Sun-Lotus Bloom" -> "Golden petals aglow! Warm sun-lotus blossoms swirling in the breeze~"
+                "Butterfly Dusk UI" -> "Whoa!! Look around — the entire app just turned into a glowing butterfly dusk!"
+                "Solstice Meadow UI" -> "Golden petals aglow!! Every screen across the app is blooming in warm solstice gold!"
+                "Solstice Sun-Gown" -> "Sunlit coral-gold silk and sunburst obi — ready for the solstice bloom!"
+                "Twilight Blossom" -> "Deep twilight indigo silk! Every golden butterfly glows twice as bright against it~"
+                "Solstice Luminary" -> "Solstice Luminary equipped — weaver of sun-lotus blossoms and butterflies!"
                 else -> listOf(
-                    "$itemName glows so warmly in the lantern light!",
-                    "Ooh, I love $itemName — it feels straight out of a fairy tale!",
-                    "Satin, gold, and $itemName? Pure royal magic~",
+                    "$itemName glows so warmly in the sunlight!",
+                    "Ooh, I love $itemName — it feels fresh out of a sunlit meadow!",
+                    "Gold silk, blossoms, and $itemName? Pure solstice magic~",
                     "Look how $itemName brings out my golden hair!"
                 )[Math.floorMod(nonce, 4)]
             }
@@ -544,15 +425,11 @@ object CompanionVoice {
     fun unlockWelcomeLine(mascotId: String): String = when (resolveVisibleMascotId(mascotId)) {
         "mascot_mochi" -> "\"Let's float through every combo!\""
         "mascot_kibo" -> "\"Precision precedes velocity.\""
-        "mascot_pebble" -> "\"Star core online — let's fly past every limit!\""
         "mascot_bloop" -> "\"NEW CHALLENGER LOADED!! READY!\""
         "mascot_astro" -> "\"Gills glowing! Ready to make every run iconic~\" "
-        "mascot_frost_queen" -> "\"Let the frost awaken — crystal clarity is ours!\""
-        "mascot_cinderella" -> "\"Crystal slippers laced, starlight awake — before midnight strikes, every goal is ours!\""
-        "mascot_aurelia" -> "\"Look up — every glowing lantern is a new adventure waiting for us!\""
-        "mascot_solenne" -> "\"Through stained glass and golden sunbeams, our story shines forever!\""
-        "mascot_lyra" -> "\"Brushes up, sunfinch ready — let's paint the whole studio in gold!\""
-        "mascot_seraphina" -> "\"Golden petals aglow — let the lantern light illuminate every run~\""
+        "mascot_frost_queen" -> "\"Let the aurora prisms awaken — spectrum clarity is ours!\""
+        "mascot_cinderella" -> "\"Constellations aligned, comets awake — every star in the sky is ours!\""
+        "mascot_aurelia" -> "\"Watch the golden butterflies rise — a radiant new adventure awaits us!\""
         else -> "\"Clock's ticking — let's fly!\""
     }
 }

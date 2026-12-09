@@ -722,12 +722,12 @@ class MathQuestionGeneratorTest {
             com.example.data.model.CompanionVoice.playfulReply(GameCatalog.FROST_QUEEN_MASCOT_ID, "Alex", it)
         }.toSet()
         assertEquals(8, tapReplies.size)
-        val crownLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Glacier Diadem", 0)
-        val snowLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Borealis Night UI", 0)
-        val palaceLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Liquid Ice Glass", 0)
+        val crownLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Prism Crown", 0)
+        val auroraLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Aurora Night UI", 0)
+        val prismLine = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.FROST_QUEEN_MASCOT_ID, "Prism Glass UI", 0)
         assertTrue(crownLine.contains("crown", ignoreCase = true))
-        assertTrue(snowLine.contains("snowfall", ignoreCase = true))
-        assertTrue(palaceLine.contains("Liquid Ice Glass", ignoreCase = true))
+        assertTrue(auroraLine.contains("aurora", ignoreCase = true))
+        assertTrue(prismLine.contains("Prism Glass", ignoreCase = true))
 
         // Verify Freya's paid gear (hats & coats) and free-gift Full-App UI themes in RewardCategory.THEME
         val freyaPaidGearIds = listOf(
@@ -776,7 +776,7 @@ class MathQuestionGeneratorTest {
             com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_BOREALIS_ID)
         )
         assertEquals(
-            "Borealis Night UI",
+            "Aurora Night UI",
             com.example.ui.theme.AppThemeAtmosphere.FREYA_BOREALIS_NIGHT.label
         )
         assertEquals(
@@ -784,7 +784,7 @@ class MathQuestionGeneratorTest {
             com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.FROST_THEME_GLACIER_ID)
         )
         assertEquals(
-            "Liquid Ice Glass",
+            "Prism Glass UI",
             com.example.ui.theme.AppThemeAtmosphere.FREYA_GLACIER_PALACE.label
         )
         assertEquals(

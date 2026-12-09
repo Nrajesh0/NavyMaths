@@ -637,7 +637,7 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.AcUnit,
+                                        imageVector = Icons.Rounded.AutoAwesome,
                                         contentDescription = null,
                                         tint = Color(0xFF67E8F9),
                                         modifier = Modifier.size(12.dp)
@@ -654,7 +654,7 @@ fun HomeScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Freya · Frost Sovereign",
+                                    text = "Freya · Aurora Prism Weaver",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = BricolageFontFamily,
                                         fontWeight = FontWeight.Bold
@@ -664,7 +664,7 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "6,000c · Exclusive ice gear in Studio",
+                                    text = "6,000c · Exclusive prism gear in Studio",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFFBAE6FD).copy(alpha = 0.86f),
                                     maxLines = 1,
@@ -792,7 +792,7 @@ fun HomeScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Aurelia · Sun-Lantern Princess",
+                                    text = "Aurelia · Solstice Blossom",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = BricolageFontFamily,
                                         fontWeight = FontWeight.Bold

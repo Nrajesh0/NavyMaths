@@ -75,8 +75,6 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
         else -> when (mascotId) {
             "mascot_mochi" -> MascotCoatColors(Color(0xFFFCE7F3), Color(0xFFF9A8D4), Color(0xFFFFFFFF), Color(0xFFF472B6))
             "mascot_kibo" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFF0F9FF), Color(0xFFFBBF24))
-            // Aero: Glossy Cobalt Metallic Armor + Titanium Silver Faceplate + Glowing Cyan Star Core
-            "mascot_pebble" -> MascotCoatColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFFE2E8F0), Color(0xFF38BDF8))
             // Byte: 8-Bit Arcade Cyan + Neon Lime
             "mascot_bloop" -> MascotCoatColors(Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFFECFEFF), Color(0xFFA3E635))
             // Lumi: Pastel Sakura Pink Axolotl + Electric Magenta Gills + Cyan Bioluminescence
@@ -138,7 +136,6 @@ fun MascotAvatar2D(
             "mascot_pip" -> 1100
             "mascot_mochi" -> 1850
             "mascot_kibo" -> 2100
-            "mascot_pebble" -> 1420
             "mascot_astro" -> 1500
             "mascot_frost_queen" -> 1720
             "mascot_cinderella" -> 1780
@@ -151,7 +148,6 @@ fun MascotAvatar2D(
         mood == PipMood.FEVER ||
         mood == PipMood.VICTORY ||
         mood == PipMood.CHEER ||
-        mascotId == "mascot_pebble" ||
         mascotId == "mascot_astro" ||
         mascotId == "mascot_bloop" ||
         mascotId == "mascot_frost_queen" ||
@@ -215,7 +211,6 @@ fun MascotAvatar2D(
         if (!shouldAnimate || (activeMood != PipMood.IDLE && activeMood != PipMood.FOCUSED)) return@LaunchedEffect
         val blinkIntervalMs = when (mascotId) {
             "mascot_kibo" -> 3900L
-            "mascot_pebble" -> 3350L
             "mascot_bloop" -> 2700L
             else -> 3100L
         }
@@ -370,25 +365,6 @@ fun MascotAvatar2D(
                     isTrickExcited = isTrickExcited,
                     activeTrickIndex = if (isTrickActive) activeTrickIndex else -1,
                     burstProgress = rig.burstProgress.value,
-                    w = w,
-                    h = h
-                )
-            }
-            "mascot_pebble" -> {
-                drawAeroArcSuitHero(
-                    coat = coat,
-                    mood = activeMood,
-                    effectiveHat = effectiveHat,
-                    isBlinking = isBlinking,
-                    breath = breath,
-                    fxPhase = fxPhase,
-                    jumpVal = jumpVal,
-                    shiftX = shiftX,
-                    tiltDeg = tiltDeg,
-                    scaleX = scaleX,
-                    scaleY = scaleY,
-                    extraPose = extraPose,
-                    isTrickExcited = isTrickExcited,
                     w = w,
                     h = h
                 )

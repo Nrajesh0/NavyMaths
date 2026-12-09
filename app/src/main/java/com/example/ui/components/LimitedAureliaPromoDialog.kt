@@ -104,7 +104,7 @@ private val aureliaPreviewLooks = listOf(
         accentSwatch = Color(0xFFFDE047)
     ),
     AureliaBannerLook(
-        label = "Solstice Gown",
+        label = "Sun-Lotus Silk",
         hatId = "hat_pascal_pal",
         colorId = "color_sundrop_silk",
         fxId = "fx_sundrop_petals",
@@ -112,7 +112,7 @@ private val aureliaPreviewLooks = listOf(
         accentSwatch = Color(0xFFF59E0B)
     ),
     AureliaBannerLook(
-        label = "Twilight Silk",
+        label = "Butterfly Dusk",
         hatId = "hat_floral_braid_crown",
         colorId = "color_twilight_lagoon",
         fxId = GameCatalog.AURELIA_THEME_LANTERN_NIGHT_ID,
@@ -448,6 +448,14 @@ fun LimitedAureliaPromoDialog(
                                     color = Color(0xFFFBBF24).copy(alpha = 0.18f),
                                     strokeWidth = 1.1.dp.toPx()
                                 )
+                                drawBloomingSunLotus(
+                                    center = heroCenter,
+                                    radius = ringR * 0.62f,
+                                    bloomOpen = 0.88f + 0.10f * glowPhase,
+                                    rotationDeg = -orbitPhase * 120f,
+                                    alpha = 0.22f,
+                                    flicker = 0.90f + 0.10f * glowPhase
+                                )
 
                                 // Soft golden horizon glow under Aurelia's dress
                                 val sillW = size.width * 0.68f
@@ -633,9 +641,9 @@ fun LimitedAureliaPromoDialog(
                                     ) { count ->
                                         Text(
                                             text = if (count == 0) {
-                                                "Tap Aurelia to release a lantern"
+                                                "Tap Aurelia to release a butterfly"
                                             } else {
-                                                "$count Wish ${if (count == 1) "Lantern" else "Lanterns"} Released"
+                                                "$count Solar ${if (count == 1) "Butterfly" else "Butterflies"} Released"
                                             },
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontWeight = FontWeight.Medium,
@@ -971,46 +979,18 @@ private fun DrawScope.drawFestivalLantern(
     scale: Float,
     alpha: Float
 ) {
-    val w = 11.dp.toPx() * scale
-    val h = 15.dp.toPx() * scale
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0xFFFDE047).copy(alpha = 0.40f * alpha),
-                Color(0xFFF59E0B).copy(alpha = 0.15f * alpha),
-                Color.Transparent
-            ),
-            center = center,
-            radius = h * 1.5f
-        ),
-        radius = h * 1.5f,
-        center = center
-    )
-    val lanternPath = Path().apply {
-        moveTo(center.x - w * 0.42f, center.y - h * 0.48f)
-        lineTo(center.x + w * 0.42f, center.y - h * 0.48f)
-        lineTo(center.x + w * 0.56f, center.y - h * 0.06f)
-        lineTo(center.x + w * 0.32f, center.y + h * 0.48f)
-        lineTo(center.x - w * 0.32f, center.y + h * 0.48f)
-        lineTo(center.x - w * 0.56f, center.y - h * 0.06f)
-        close()
-    }
-    drawPath(
-        path = lanternPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFF59E0B).copy(alpha = 0.86f * alpha),
-                Color(0xFFFDE047).copy(alpha = 0.94f * alpha),
-                Color(0xFFFFFBEB).copy(alpha = 0.98f * alpha)
-            ),
-            startY = center.y - h * 0.5f,
-            endY = center.y + h * 0.5f
-        )
-    )
-    drawCircle(
-        color = Color(0xFFFFFBEB).copy(alpha = 0.94f * alpha),
-        radius = w * 0.24f,
-        center = Offset(center.x, center.y + h * 0.24f)
+    // Renders a luminous flapping solar butterfly for Aurelia's Solstice Blossom showcase
+    val flapWave = (0.35f + 0.65f * ((sin((center.y * 0.08 + center.x * 0.03).toDouble()) + 1.0) * 0.5)).toFloat()
+    val heading = if ((center.x.toInt() and 1) == 0) -16f else 16f
+    drawSolarButterfly(
+        center = center,
+        sizeUnit = 13.dp.toPx() * scale,
+        wingFlap = flapWave,
+        headingDeg = heading,
+        primaryColor = Color(0xFFFBBF24),
+        accentColor = Color(0xFFFFFBEB),
+        alpha = alpha,
+        softBokeh = scale < 0.72f
     )
 }
 

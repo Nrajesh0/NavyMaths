@@ -846,7 +846,7 @@ private fun DrawScope.drawLumiBioluminescentLagoonReveal(
     }
 }
 
-/** 7. Freya: Frost Sovereign Aurora Reveal — Northern Lights veil, sacred 6-point snowflake mandala & drifting crystal flurries */
+/** 7. Freya: Aurora Prism Reveal — Northern Lights prism veil, rotating prism mandala & orbiting faceted diamond crystals */
 private fun DrawScope.drawFrostQueenAuroraReveal(
     cx: Float,
     cy: Float,
@@ -854,13 +854,13 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
     loopAngle: Float,
     pulse: Float
 ) {
-    // Deep sapphire-aqua-violet aurora nebula bloom
+    // Deep aurora emerald-cyan-violet nebula bloom
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color(0xFF67E8F9).copy(alpha = 0.40f),
-                Color(0xFF38BDF8).copy(alpha = 0.22f),
-                Color(0xFFA78BFA).copy(alpha = 0.14f),
+                Color(0xFF5EEAD4).copy(alpha = 0.36f),
+                Color(0xFF38BDF8).copy(alpha = 0.24f),
+                Color(0xFFC084FC).copy(alpha = 0.18f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
@@ -870,7 +870,7 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
         center = Offset(cx, cy)
     )
 
-    // Sweeping Northern Lights aurora veil ribbon across the top half
+    // Sweeping prismatic aurora silk veil ribbon across the top half
     val ribbonShift = sin(Math.toRadians(loopAngle.toDouble())).toFloat() * 34.dp.toPx()
     val auroraPath = studioRevealScratchPath.apply {
         reset()
@@ -886,23 +886,24 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
         brush = Brush.horizontalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color(0xFF5EEAD4).copy(alpha = 0.30f),
+                Color(0xFF5EEAD4).copy(alpha = 0.34f),
                 Color(0xFF38BDF8).copy(alpha = 0.38f),
-                Color(0xFFA78BFA).copy(alpha = 0.32f),
+                Color(0xFFC084FC).copy(alpha = 0.34f),
+                Color(0xFFF472B6).copy(alpha = 0.26f),
                 Color.Transparent
             )
         ),
         style = Stroke(width = 48.dp.toPx(), cap = StrokeCap.Round)
     )
 
-    // Giant rotating sacred-geometry 6-point fractal snowflake mandala behind Freya
-    drawFractalSnowflake(
+    // Giant rotating prismatic aurora mandala behind Freya
+    drawAuroraPrismMandala(
         center = Offset(cx, cy),
         radius = 154.dp.toPx() * pulse,
         rotationDeg = loopAngle * 0.45f,
-        color = Color(0xFFBAE6FD).copy(alpha = 0.32f),
-        strokeWidth = 2.2.dp.toPx(),
-        detailed = true
+        primaryColor = Color(0xFF5EEAD4).copy(alpha = 0.38f),
+        accentColor = Color(0xFFC084FC).copy(alpha = 0.32f),
+        strokeWidth = 2.2.dp.toPx()
     )
     drawCircle(
         color = Color(0xFF67E8F9).copy(alpha = 0.35f),
@@ -911,35 +912,37 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
         style = Stroke(width = 1.6.dp.toPx())
     )
 
-    // Orbiting crystalline mini snowflakes & diamond sparks
+    // Orbiting spinning 3D faceted diamond prisms & spectral sparks
     for (i in 0 until 10) {
         val a = Math.toRadians(loopAngle * 0.75 + i * 36.0)
         val dist = (108.dp.toPx() + (i % 3) * 28.dp.toPx()) * (0.94f + 0.06f * pulse)
         val fx = cx + (cos(a) * dist).toFloat()
         val fy = cy + (sin(a) * dist * 0.90f).toFloat()
         if (i % 2 == 0) {
-            drawFractalSnowflake(
+            drawFacetedPrism(
                 center = Offset(fx, fy),
-                radius = (8.5f + (i % 3) * 2.5f).dp.toPx(),
+                radius = (9.5f + (i % 3) * 2.5f).dp.toPx(),
                 rotationDeg = (-loopAngle * 1.4f + i * 30f) % 360f,
-                color = Color.White.copy(alpha = 0.82f),
-                strokeWidth = 1.4.dp.toPx(),
-                detailed = true
+                alpha = 0.90f
             )
         } else {
             drawStarSpark(
                 center = Offset(fx, fy),
                 r = 7.dp.toPx(),
-                color = if (i % 3 == 0) Color(0xFF5EEAD4).copy(alpha = 0.85f) else Color(0xFFE0F2FE).copy(alpha = 0.9f)
+                color = when (i % 3) {
+                    0 -> Color(0xFF5EEAD4).copy(alpha = 0.88f)
+                    1 -> Color(0xFFE879F9).copy(alpha = 0.86f)
+                    else -> Color(0xFFE0F2FE).copy(alpha = 0.92f)
+                }
             )
         }
     }
 
-    // Expanding crystalline frost shockwave
+    // Expanding prismatic light shockwave
     if (wave < 0.98f) {
         val r = 48.dp.toPx() + 245.dp.toPx() * wave
         drawCircle(
-            color = Color(0xFFE0F7FF).copy(alpha = (1f - wave) * 0.90f),
+            color = Color(0xFF5EEAD4).copy(alpha = (1f - wave) * 0.90f),
             radius = r,
             center = Offset(cx, cy),
             style = Stroke(width = (5.5.dp.toPx() * (1f - wave)).coerceAtLeast(1.2f))
@@ -947,7 +950,7 @@ private fun DrawScope.drawFrostQueenAuroraReveal(
     }
 }
 
-/** 8. Aurelia: Sun-Lantern Festival Reveal — Twilight lavender-gold nebula, sacred sun-crest mandala & ascending sky lantern flotilla */
+/** 8. Aurelia: Solstice Blossom Reveal — Warm golden-rose nebula, blooming sun-lotus aura & ascending solar butterfly flock */
 private fun DrawScope.drawSunLanternFestivalReveal(
     cx: Float,
     cy: Float,
@@ -957,13 +960,13 @@ private fun DrawScope.drawSunLanternFestivalReveal(
 ) {
     val flicker = 0.90f + 0.10f * sin(Math.toRadians((loopAngle * 4f).toDouble())).toFloat()
 
-    // Warm golden-amber & royal twilight amethyst lantern nebula
+    // Warm golden-amber & rose-solstice meadow nebula
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
                 Color(0xFFFDE68A).copy(alpha = 0.42f * flicker),
-                Color(0xFFF59E0B).copy(alpha = 0.22f),
-                Color(0xFFA855F7).copy(alpha = 0.16f),
+                Color(0xFFFB7185).copy(alpha = 0.22f),
+                Color(0xFFF59E0B).copy(alpha = 0.16f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
@@ -973,7 +976,7 @@ private fun DrawScope.drawSunLanternFestivalReveal(
         center = Offset(cx, cy)
     )
 
-    // Rotating 8-ray golden royal sun-crest mandala behind Aurelia
+    // Rotating 8-ray golden solstice mandala + blooming Sun-Lotus aura behind Aurelia
     drawSunCrestMandala(
         center = Offset(cx, cy),
         radius = 152.dp.toPx() * pulse,
@@ -981,30 +984,42 @@ private fun DrawScope.drawSunLanternFestivalReveal(
         color = Color(0xFFFCD34D).copy(alpha = 0.34f),
         strokeWidth = 2.2.dp.toPx()
     )
+    drawBloomingSunLotus(
+        center = Offset(cx, cy),
+        radius = 96.dp.toPx() * pulse,
+        bloomOpen = 0.92f,
+        rotationDeg = -loopAngle * 0.25f,
+        alpha = 0.28f,
+        flicker = flicker
+    )
     drawCircle(
-        color = Color(0xFFE9D5FF).copy(alpha = 0.32f),
+        color = Color(0xFFFBCFE8).copy(alpha = 0.32f),
         radius = 118.dp.toPx() * pulse,
         center = Offset(cx, cy),
         style = Stroke(width = 1.6.dp.toPx())
     )
 
-    // Ascending flotilla of warm glowing sky lanterns & floating lavender blossoms
+    // Ascending flock of live flapping golden-coral solar butterflies
     val cycle = (loopAngle / 360f) % 1f
     for (i in 0 until 10) {
         val p = (cycle + i * 0.10f) % 1f
         val laneX = cx + ((i - 4.5f) * 38.dp.toPx()) + sin(p * 2.0 * PI + i).toFloat() * 18.dp.toPx()
         val laneY = cy + 190.dp.toPx() - p * 380.dp.toPx()
         val alpha = sin(p * PI).toFloat().coerceIn(0f, 1f)
-        drawFloatingSkyLantern(
+        val flap = (0.35f + 0.65f * ((sin(Math.toRadians(loopAngle * 6.0 + i * 54.0)) + 1.0) * 0.5)).toFloat()
+        drawSolarButterfly(
             center = Offset(laneX, laneY),
-            sizeUnit = (11f + (i % 3) * 4.5f).dp.toPx(),
-            alpha = alpha * 0.86f,
-            flicker = flicker,
+            sizeUnit = (12f + (i % 3) * 4.5f).dp.toPx(),
+            wingFlap = flap,
+            headingDeg = if (i % 2 == 0) -18f else 18f,
+            primaryColor = if (i % 2 == 0) Color(0xFFFBBF24) else Color(0xFFFB7185),
+            accentColor = Color(0xFFFFFBEB),
+            alpha = alpha * 0.88f,
             softBokeh = i % 3 == 0
         )
     }
 
-    // Orbiting twilight wildflowers & golden sun sparkles
+    // Orbiting blossom wildflowers & golden sun sparkles
     for (i in 0 until 8) {
         val a = Math.toRadians(loopAngle * 0.65 + i * 45.0)
         val dist = (112.dp.toPx() + (i % 2) * 26.dp.toPx()) * (0.95f + 0.05f * pulse)
@@ -1014,8 +1029,8 @@ private fun DrawScope.drawSunLanternFestivalReveal(
             drawMiniWildflower(
                 center = Offset(sx, sy),
                 radius = 7.dp.toPx(),
-                petalColor = if (i % 4 == 0) Color(0xFFE9D5FF) else Color(0xFFFBCFE8),
-                centerColor = Color(0xFFFCD34D),
+                petalColor = if (i % 4 == 0) Color(0xFFFBCFE8) else Color(0xFFFDE68A),
+                centerColor = Color(0xFFF59E0B),
                 alpha = 0.88f
             )
         } else {
@@ -1039,7 +1054,7 @@ private fun DrawScope.drawSunLanternFestivalReveal(
     }
 }
 
-/** 9. Ella: Midnight Ballroom Reveal — Golden XII clock mandala, sweeping starlight ribbon & crystal slippers */
+/** 9. Ella: Starlight Weaver Reveal — Golden celestial constellation astrolabe, sweeping comets & orbiting lunar crescents */
 private fun DrawScope.drawCinderellaBallroomReveal(
     cx: Float,
     cy: Float,
@@ -1049,13 +1064,13 @@ private fun DrawScope.drawCinderellaBallroomReveal(
 ) {
     val phase = Math.toRadians(loopAngle.toDouble()).toFloat()
 
-    // Deep royal sapphire & champagne-gold ballroom aura
+    // Deep cosmic indigo & champagne-gold starlight aura
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
                 Color(0xFFFDE68A).copy(alpha = 0.36f),
-                Color(0xFF60A5FA).copy(alpha = 0.24f),
-                Color(0xFF1D4ED8).copy(alpha = 0.16f),
+                Color(0xFF818CF8).copy(alpha = 0.24f),
+                Color(0xFF312E81).copy(alpha = 0.18f),
                 Color.Transparent
             ),
             center = Offset(cx, cy),
@@ -1065,9 +1080,9 @@ private fun DrawScope.drawCinderellaBallroomReveal(
         center = Offset(cx, cy)
     )
 
-    // Twin layered gold starlight and sapphire tulle ribbons
+    // Twin layered gold starlight and nebula chiffon ribbons
     val ribbonShift = sin(phase * 1.4f) * 28.dp.toPx()
-    val fairyRibbon = studioRevealScratchPath.apply {
+    val starlightRibbon = studioRevealScratchPath.apply {
         reset()
         moveTo(0f, cy + 54.dp.toPx() + ribbonShift)
         cubicTo(
@@ -1077,12 +1092,12 @@ private fun DrawScope.drawCinderellaBallroomReveal(
         )
     }
     drawPath(
-        path = fairyRibbon,
+        path = starlightRibbon,
         brush = Brush.horizontalGradient(
             colors = listOf(
                 Color.Transparent,
                 Color(0xFFFDE68A).copy(alpha = 0.34f),
-                Color(0xFF93C5FD).copy(alpha = 0.36f),
+                Color(0xFFA5B4FC).copy(alpha = 0.36f),
                 Color.White.copy(alpha = 0.30f),
                 Color.Transparent
             )
@@ -1105,46 +1120,59 @@ private fun DrawScope.drawCinderellaBallroomReveal(
                 Color.Transparent,
                 Color(0xFFFDE68A).copy(alpha = 0.70f),
                 Color.White.copy(alpha = 0.75f),
-                Color(0xFF93C5FD).copy(alpha = 0.62f),
+                Color(0xFFA5B4FC).copy(alpha = 0.62f),
                 Color.Transparent
             )
         ),
         style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
     )
 
-    // Golden midnight XII clock mandala behind Ella
-    drawMidnightClockMandala(
+    // Golden celestial constellation astrolabe mandala behind Ella
+    drawConstellationChartMandala(
         center = Offset(cx, cy),
         radius = 152.dp.toPx() * pulse,
         phase = phase * 0.5f,
-        goldColor = Color(0xFFFDE68A).copy(alpha = 0.42f),
-        accentColor = Color(0xFF93C5FD).copy(alpha = 0.36f),
+        goldColor = Color(0xFFFDE68A).copy(alpha = 0.44f),
+        accentColor = Color(0xFFA5B4FC).copy(alpha = 0.38f),
         strokeWidth = 2.2.dp.toPx()
     )
 
-    // Gliding Enchanted Pumpkin Coach silhouette sweeping beneath her ballroom stage
-    val coachSwayX = sin(phase * 0.85f) * 32.dp.toPx()
-    drawPumpkinCoachSilhouette(
-        center = Offset(cx + coachSwayX, cy + 148.dp.toPx()),
-        width = 86.dp.toPx(),
-        phase = phase * 2.2f,
-        goldColor = Color(0xFFFDE68A).copy(alpha = 0.58f),
-        carriageColor = Color(0xFF93C5FD).copy(alpha = 0.50f),
-        strokeWidth = 2.0.dp.toPx()
+    // Sweeping shooting comets arcing across her starfield stage
+    val cometProgress = ((loopAngle / 180f) % 1f)
+    val cometAlpha = sin(cometProgress * PI).toFloat().coerceIn(0f, 1f)
+    drawShootingComet(
+        head = Offset(
+            cx - 140.dp.toPx() + cometProgress * 280.dp.toPx(),
+            cy - 135.dp.toPx() + cometProgress * 75.dp.toPx()
+        ),
+        tailLength = 74.dp.toPx(),
+        angleDeg = 16f,
+        alpha = cometAlpha * 0.85f
+    )
+    val comet2Progress = (((loopAngle + 90f) / 180f) % 1f)
+    val comet2Alpha = sin(comet2Progress * PI).toFloat().coerceIn(0f, 1f)
+    drawShootingComet(
+        head = Offset(
+            cx + 130.dp.toPx() - comet2Progress * 260.dp.toPx(),
+            cy + 115.dp.toPx() - comet2Progress * 55.dp.toPx()
+        ),
+        tailLength = 60.dp.toPx(),
+        angleDeg = -168f,
+        alpha = comet2Alpha * 0.78f
     )
 
-    // Orbiting Crystal Glass Slippers & diamond starlight sparks
+    // Orbiting Golden Lunar Crescents & diamond starlight sparks
     for (i in 0 until 10) {
         val a = Math.toRadians(loopAngle * 0.8 + i * 36.0)
         val dist = (114.dp.toPx() + (i % 2) * 28.dp.toPx()) * (0.95f + 0.05f * pulse)
         val sx = cx + (cos(a) * dist).toFloat()
         val sy = cy + (sin(a) * dist * 0.88f).toFloat()
         if (i == 0 || i == 5) {
-            drawCrystalGlassSlipper(
+            drawLunarCrescent(
                 center = Offset(sx, sy),
-                size = 24.dp.toPx(),
-                flipped = i == 5,
-                alpha = 0.90f
+                radius = 15.dp.toPx(),
+                rotationDeg = if (i == 0) -20f else 160f,
+                alpha = 0.92f
             )
         } else {
             drawStarSpark(
@@ -1155,7 +1183,7 @@ private fun DrawScope.drawCinderellaBallroomReveal(
         }
     }
 
-    // Expanding champagne-crystal ballroom shockwave
+    // Expanding champagne-starlight shockwave
     if (wave < 0.98f) {
         val r = 48.dp.toPx() + 245.dp.toPx() * wave
         drawCircle(

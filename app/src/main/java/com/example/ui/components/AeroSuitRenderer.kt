@@ -16,8 +16,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Nova-Suit Ace ("mascot_pebble") canvas renderer.
- * Armored flight suit with chest nova core, boot thrusters, stabilizer flaps, and LED visor.
+ * Aero ("mascot_pebble") orbital star-pilot Canvas renderer:
+ * - Panoramic curved glass visor with expressive glowing HUD eyes and swept aero temple fins
+ * - Flowing translucent holographic energy scarf and swept delta jet-wings
+ * - Paneled flight suit with V-chevron comet chest emblem, wrist holo-rings, and plasma jet boots
  */
 private val aeroScratchPathA = Path()
 private val aeroScratchPathB = Path()
@@ -40,16 +42,17 @@ internal fun DrawScope.drawAeroArcSuitHero(
     h: Float
 ) {
     val isHappy = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
-    val gunmetal = Color(0xFF1E293B)
+    val visorDeep = Color(0xFF0A1124)
+    val visorMid = Color(0xFF162447)
     val darkSeam = Color(0xFF0F172A)
-    val goldPlate = coat.belly          // Brushed Titanium Silver on default coat, adapts to custom coats!
-    val goldBright = Color(0xFFF8FAFC)
-    val goldShade = Color(0xFF94A3B8)
-    val arcCyan = coat.accent           // Glowing Cyan Star-Core & LED Eyes (adapts nicely to coats)
-    val arcHot = Color(0xFFE0F2FE)
-    val seamW = (w * 0.014f).coerceAtLeast(1.1f)
+    val armorLight = coat.belly
+    val armorBright = Color(0xFFF8FAFC)
+    val armorShade = Color(0xFF94A3B8)
+    val neonGlow = coat.accent
+    val neonHot = Color(0xFFE0F2FE)
+    val seamW = (w * 0.013f).coerceAtLeast(1.05f)
 
-    // Smooth hovering jet-flight drift & aerodynamic turn banking
+    // Smooth hovering drift and subtle aerodynamic bank tilt
     val hoverSpeed = if (isHappy || isTrickExcited) 1.45f else 1.0f
     val idleHoverX = sin(fxPhase * hoverSpeed) * w * 0.024f
     val idleHoverY = sin(fxPhase * hoverSpeed * 2f) * h * 0.022f - h * 0.024f
@@ -60,13 +63,13 @@ internal fun DrawScope.drawAeroArcSuitHero(
     val squashX = (1f + (breath - 0.5f) * 0.016f - jumpVal * 0.030f) * scaleX
     val squashY = (1f - (breath - 0.5f) * 0.016f + jumpVal * 0.038f) * scaleY
 
-    // Grounded glowing cyan repulsor hover reflection beneath Aero
+    // Ground plasma reflection shadow
     val shScale = (1f - jumpVal * 0.24f - (-idleHoverY / h).coerceAtLeast(0f) * 1.1f).coerceIn(0.45f, 1f)
     drawOval(
         brush = Brush.radialGradient(
             colors = listOf(
-                arcCyan.copy(alpha = 0.26f + extraPose * 0.18f),
-                Color(0xFF0F172A).copy(alpha = 0.14f),
+                neonGlow.copy(alpha = 0.26f + extraPose * 0.18f),
+                darkSeam.copy(alpha = 0.14f),
                 Color.Transparent
             ),
             center = Offset(cx, h * 0.91f),
@@ -76,14 +79,14 @@ internal fun DrawScope.drawAeroArcSuitHero(
         size = Size(w * 0.60f * shScale, h * 0.08f * shScale)
     )
 
-    // Subtle atmospheric cyan arc-energy aura during tricks & supercharge
+    // Energy boost aura during tricks and cheers
     if (extraPose > 0.05f || isHappy) {
-        val auraR = w * (0.42f + extraPose * 0.08f)
+        val auraR = w * (0.43f + extraPose * 0.08f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    arcCyan.copy(alpha = 0.16f + extraPose * 0.18f),
-                    goldPlate.copy(alpha = 0.06f + extraPose * 0.08f),
+                    neonGlow.copy(alpha = 0.18f + extraPose * 0.18f),
+                    coat.body.copy(alpha = 0.08f + extraPose * 0.08f),
                     Color.Transparent
                 ),
                 center = Offset(cx, h * 0.50f + dy),
@@ -95,131 +98,173 @@ internal fun DrawScope.drawAeroArcSuitHero(
     }
 
     rotate(degrees = tiltDeg + bankTilt, pivot = Offset(cx, h * 0.54f + dy)) {
-        val headW = w * 0.50f * squashX
-        val headH = h * 0.375f * squashY
-        val headTop = h * 0.155f + dy
+        val headW = w * 0.52f * squashX
+        val headH = h * 0.38f * squashY
+        val headTop = h * 0.150f + dy
 
-        val torsoW = w * 0.36f * squashX
+        val torsoW = w * 0.35f * squashX
         val torsoH = h * 0.245f * squashY
-        val torsoTop = headTop + headH * 0.92f
+        val torsoTop = headTop + headH * 0.91f
         val legTop = torsoTop + torsoH * 0.84f
 
-        // Back stabilizer flaps
-        val flapSpread = 10f + extraPose * 34f + (if (isHappy) 10f else 0f) + sin(fxPhase * 2.2f) * 3f
-        val flapY = torsoTop + torsoH * 0.20f
-        fun drawJetFlap(isLeft: Boolean) {
+        // Swept delta star-wings behind the torso
+        val wingSpread = 8f + extraPose * 28f + (if (isHappy) 8f else 0f) + sin(fxPhase * 2.2f) * 3f
+        val wingY = torsoTop + torsoH * 0.22f
+        fun drawDeltaWing(isLeft: Boolean) {
             val dir = if (isLeft) -1f else 1f
-            val pivot = Offset(cx + dir * torsoW * 0.36f, flapY)
-            rotate(degrees = if (isLeft) flapSpread else -flapSpread, pivot = pivot) {
-                val flapPath = aeroScratchPathA.apply {
+            val pivot = Offset(cx + dir * torsoW * 0.34f, wingY)
+            rotate(degrees = if (isLeft) wingSpread else -wingSpread, pivot = pivot) {
+                val wingPath = aeroScratchPathA.apply {
                     rewind()
-                    moveTo(pivot.x, pivot.y)
-                    lineTo(pivot.x + dir * w * 0.175f, pivot.y - h * 0.075f)
-                    lineTo(pivot.x + dir * w * 0.150f, pivot.y + h * 0.055f)
-                    lineTo(pivot.x, pivot.y + h * 0.075f)
+                    moveTo(pivot.x, pivot.y - h * 0.015f)
+                    lineTo(pivot.x + dir * w * 0.24f, pivot.y - h * 0.115f)
+                    lineTo(pivot.x + dir * w * 0.26f, pivot.y - h * 0.045f)
+                    lineTo(pivot.x + dir * w * 0.14f, pivot.y + h * 0.068f)
+                    lineTo(pivot.x, pivot.y + h * 0.080f)
                     close()
                 }
-                drawPath(flapPath, coat.shade)
-                // Gold aerodynamic trim edge + cyan exhaust glow
+                drawPath(
+                    wingPath,
+                    Brush.linearGradient(
+                        colors = listOf(armorBright, armorLight, coat.body),
+                        start = pivot,
+                        end = Offset(pivot.x + dir * w * 0.25f, pivot.y - h * 0.09f)
+                    )
+                )
+                // Glowing neon plasma trim strip along wing leading edge
                 drawLine(
-                    goldPlate,
-                    Offset(pivot.x + dir * w * 0.02f, pivot.y - h * 0.004f),
-                    Offset(pivot.x + dir * w * 0.165f, pivot.y - h * 0.068f),
-                    (w * 0.018f).coerceAtLeast(1.2f),
+                    neonGlow,
+                    Offset(pivot.x + dir * w * 0.04f, pivot.y - h * 0.015f),
+                    Offset(pivot.x + dir * w * 0.23f, pivot.y - h * 0.102f),
+                    (w * 0.018f).coerceAtLeast(1.3f),
                     StrokeCap.Round
                 )
-                if (extraPose > 0.1f || isHappy) {
-                    drawCircle(
-                        arcCyan.copy(alpha = 0.65f),
-                        w * 0.026f,
-                        Offset(pivot.x + dir * w * 0.135f, pivot.y + h * 0.032f)
-                    )
-                }
-                drawPath(flapPath, darkSeam, style = Stroke(seamW * 0.85f, join = StrokeJoin.Round))
+                drawLine(
+                    neonHot,
+                    Offset(pivot.x + dir * w * 0.06f, pivot.y - h * 0.022f),
+                    Offset(pivot.x + dir * w * 0.21f, pivot.y - h * 0.092f),
+                    (w * 0.008f).coerceAtLeast(0.8f),
+                    StrokeCap.Round
+                )
+                drawPath(wingPath, darkSeam, style = Stroke(seamW * 0.85f, join = StrokeJoin.Round))
             }
         }
-        drawJetFlap(isLeft = true)
-        drawJetFlap(isLeft = false)
+        drawDeltaWing(isLeft = true)
+        drawDeltaWing(isLeft = false)
 
-        // Jet boots and thruster plumes
+        // Flowing translucent holographic energy scarf streaming to the right
+        val scarfWaveA = sin(fxPhase * 2.6f) * h * 0.028f
+        val scarfWaveB = cos(fxPhase * 2.2f + 0.8f) * h * 0.036f
+        val scarfTailPath = aeroScratchPathA.apply {
+            rewind()
+            moveTo(cx + torsoW * 0.18f, torsoTop - h * 0.004f)
+            cubicTo(
+                cx + w * 0.24f, torsoTop - h * 0.028f + scarfWaveA,
+                cx + w * 0.34f, torsoTop + h * 0.035f - scarfWaveB,
+                cx + w * 0.43f, torsoTop - h * 0.012f + scarfWaveB
+            )
+            lineTo(cx + w * 0.39f, torsoTop + h * 0.068f + scarfWaveB * 0.8f)
+            cubicTo(
+                cx + w * 0.29f, torsoTop + h * 0.098f - scarfWaveA,
+                cx + w * 0.20f, torsoTop + h * 0.045f + scarfWaveA * 0.6f,
+                cx + torsoW * 0.12f, torsoTop + h * 0.048f
+            )
+            close()
+        }
+        drawPath(
+            path = scarfTailPath,
+            brush = Brush.horizontalGradient(
+                colors = listOf(neonGlow.copy(alpha = 0.92f), neonHot.copy(alpha = 0.72f), neonGlow.copy(alpha = 0.15f)),
+                startX = cx + torsoW * 0.12f,
+                endX = cx + w * 0.44f
+            )
+        )
+        drawPath(
+            path = scarfTailPath,
+            color = Color.White.copy(alpha = 0.65f),
+            style = Stroke((w * 0.009f).coerceAtLeast(0.8f), join = StrokeJoin.Round)
+        )
+
+        // Tapered jet-skates and plasma thruster plumes
         val thrustPower = 1f + extraPose * 0.62f + jumpVal * 0.40f + (if (isHappy) 0.18f else 0f) + sin(fxPhase * 6.5f) * 0.10f
         fun drawJetBoot(isLeft: Boolean) {
             val dir = if (isLeft) -1f else 1f
             val bx = cx + dir * torsoW * 0.25f
-            val bootW = w * 0.125f * squashX
+            val bootW = w * 0.122f * squashX
             val bootH = h * 0.135f * squashY
             val soleY = legTop + bootH
 
-            // Live 3-layer glowing cyan plasma thruster plume firing straight down!
             val jetH = h * 0.115f * thrustPower
-            val jetW = bootW * 0.54f
-            // Soft outer plasma halo
+            val jetW = bootW * 0.52f
             drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(arcCyan.copy(alpha = 0.55f), Color.Transparent),
+                    colors = listOf(neonGlow.copy(alpha = 0.55f), Color.Transparent),
                     center = Offset(bx, soleY + jetH * 0.42f),
                     radius = jetW * 2.1f
                 ),
                 topLeft = Offset(bx - jetW * 1.9f, soleY - h * 0.01f),
                 size = Size(jetW * 3.8f, jetH * 1.25f)
             )
-            // Outer electric cyan jet cone
             val outerJet = aeroScratchPathA.apply {
                 rewind()
                 moveTo(bx - jetW, soleY - h * 0.005f)
-                quadraticTo(bx - jetW * 0.65f, soleY + jetH * 0.65f, bx, soleY + jetH)
-                quadraticTo(bx + jetW * 0.65f, soleY + jetH * 0.65f, bx + jetW, soleY - h * 0.005f)
+                quadraticTo(bx - jetW * 0.62f, soleY + jetH * 0.65f, bx, soleY + jetH)
+                quadraticTo(bx + jetW * 0.62f, soleY + jetH * 0.65f, bx + jetW, soleY - h * 0.005f)
                 close()
             }
-            drawPath(outerJet, arcCyan)
-            // Blazing white-hot plasma core
+            drawPath(outerJet, neonGlow)
             val coreJet = aeroScratchPathA.apply {
                 rewind()
-                moveTo(bx - jetW * 0.52f, soleY - h * 0.005f)
-                quadraticTo(bx, soleY + jetH * 0.72f, bx + jetW * 0.52f, soleY - h * 0.005f)
+                moveTo(bx - jetW * 0.50f, soleY - h * 0.005f)
+                quadraticTo(bx, soleY + jetH * 0.72f, bx + jetW * 0.50f, soleY - h * 0.005f)
                 close()
             }
-            drawPath(coreJet, arcHot)
+            drawPath(coreJet, neonHot)
 
-            // Animated expanding sonic thrust ring drifting down
             val ringPhase = ((fxPhase / (2f * PI.toFloat())) * 2.4f + (if (isLeft) 0f else 0.5f)) % 1f
             val ringAlpha = (1f - ringPhase) * (0.45f + extraPose * 0.35f)
             val ringW = bootW * (0.65f + ringPhase * 0.55f)
             drawOval(
-                color = arcHot.copy(alpha = ringAlpha.coerceIn(0f, 0.8f)),
+                color = neonHot.copy(alpha = ringAlpha.coerceIn(0f, 0.8f)),
                 topLeft = Offset(bx - ringW * 0.5f, soleY + jetH * (0.18f + ringPhase * 0.72f)),
                 size = Size(ringW, h * 0.022f),
                 style = Stroke((w * 0.011f).coerceAtLeast(1f))
             )
 
-            // Armored thigh (gold upper armor + crimson lower boot)
+            // Dark pilot flight leg + white-and-cobalt armored greave
             drawRoundRect(
-                color = goldPlate,
-                topLeft = Offset(bx - bootW * 0.44f, legTop - h * 0.01f),
-                size = Size(bootW * 0.88f, bootH * 0.48f),
+                color = visorMid,
+                topLeft = Offset(bx - bootW * 0.42f, legTop - h * 0.01f),
+                size = Size(bootW * 0.84f, bootH * 0.48f),
                 cornerRadius = CornerRadius(bootW * 0.35f, bootW * 0.35f)
             )
             drawRoundRect(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(coat.shade, coat.body, coat.shade),
+                    colors = listOf(armorLight, armorBright, armorShade),
                     startX = bx - bootW * 0.5f,
                     endX = bx + bootW * 0.5f
                 ),
-                topLeft = Offset(bx - bootW * 0.50f, legTop + bootH * 0.34f),
-                size = Size(bootW, bootH * 0.66f),
+                topLeft = Offset(bx - bootW * 0.50f, legTop + bootH * 0.32f),
+                size = Size(bootW, bootH * 0.68f),
                 cornerRadius = CornerRadius(bootW * 0.36f, bootW * 0.36f)
             )
-            // Dark boot sole nozzle
+            // Cobalt knee stripe
             drawRoundRect(
-                color = gunmetal,
+                color = coat.body,
+                topLeft = Offset(bx - bootW * 0.44f, legTop + bootH * 0.40f),
+                size = Size(bootW * 0.88f, bootH * 0.20f),
+                cornerRadius = CornerRadius(bootW * 0.18f, bootW * 0.18f)
+            )
+            drawRoundRect(
+                color = darkSeam,
                 topLeft = Offset(bx - bootW * 0.44f, soleY - h * 0.018f),
                 size = Size(bootW * 0.88f, h * 0.022f),
                 cornerRadius = CornerRadius(w * 0.015f, w * 0.015f)
             )
             drawRoundRect(
                 color = darkSeam,
-                topLeft = Offset(bx - bootW * 0.50f, legTop + bootH * 0.34f),
-                size = Size(bootW, bootH * 0.66f),
+                topLeft = Offset(bx - bootW * 0.50f, legTop + bootH * 0.32f),
+                size = Size(bootW, bootH * 0.68f),
                 cornerRadius = CornerRadius(bootW * 0.36f, bootW * 0.36f),
                 style = Stroke(seamW * 0.8f)
             )
@@ -227,11 +272,11 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawJetBoot(isLeft = true)
         drawJetBoot(isLeft = false)
 
-        // Armored chest and diamond nova core
+        // Paneled orbital flight jacket torso
         val torsoPath = aeroScratchPathA.apply {
             rewind()
-            moveTo(cx - torsoW * 0.52f, torsoTop + torsoH * 0.10f)
-            quadraticTo(cx, torsoTop - h * 0.012f, cx + torsoW * 0.52f, torsoTop + torsoH * 0.10f)
+            moveTo(cx - torsoW * 0.54f, torsoTop + torsoH * 0.10f)
+            quadraticTo(cx, torsoTop - h * 0.010f, cx + torsoW * 0.54f, torsoTop + torsoH * 0.10f)
             lineTo(cx + torsoW * 0.42f, torsoTop + torsoH * 0.94f)
             quadraticTo(cx, torsoTop + torsoH * 1.04f, cx - torsoW * 0.42f, torsoTop + torsoH * 0.94f)
             close()
@@ -239,92 +284,110 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawPath(
             torsoPath,
             Brush.verticalGradient(
-                colors = listOf(coat.body, coat.body, coat.shade),
+                colors = listOf(armorBright, armorLight, armorShade),
                 startY = torsoTop,
                 endY = torsoTop + torsoH
             )
         )
-        // Gold armored side-rib & waist belt accents
+        // Cobalt flight-jacket side panels
+        val leftJacket = aeroScratchPathB.apply {
+            rewind()
+            moveTo(cx - torsoW * 0.52f, torsoTop + torsoH * 0.12f)
+            lineTo(cx - torsoW * 0.18f, torsoTop + torsoH * 0.16f)
+            lineTo(cx - torsoW * 0.16f, torsoTop + torsoH * 0.92f)
+            lineTo(cx - torsoW * 0.42f, torsoTop + torsoH * 0.92f)
+            close()
+        }
+        drawPath(leftJacket, coat.body)
+        val rightJacket = aeroScratchPathB.apply {
+            rewind()
+            moveTo(cx + torsoW * 0.52f, torsoTop + torsoH * 0.12f)
+            lineTo(cx + torsoW * 0.18f, torsoTop + torsoH * 0.16f)
+            lineTo(cx + torsoW * 0.16f, torsoTop + torsoH * 0.92f)
+            lineTo(cx + torsoW * 0.42f, torsoTop + torsoH * 0.92f)
+            close()
+        }
+        drawPath(rightJacket, coat.body)
+
+        // Dark tactical utility belt
         drawRoundRect(
-            color = goldPlate,
-            topLeft = Offset(cx - torsoW * 0.40f, torsoTop + torsoH * 0.68f),
-            size = Size(torsoW * 0.80f, torsoH * 0.22f),
-            cornerRadius = CornerRadius(torsoH * 0.10f, torsoH * 0.10f)
+            color = visorMid,
+            topLeft = Offset(cx - torsoW * 0.42f, torsoTop + torsoH * 0.72f),
+            size = Size(torsoW * 0.84f, torsoH * 0.20f),
+            cornerRadius = CornerRadius(torsoH * 0.08f, torsoH * 0.08f)
         )
-        // Metallic chest specular highlight
-        drawOval(
-            color = Color.White.copy(alpha = 0.18f),
-            topLeft = Offset(cx - torsoW * 0.34f, torsoTop + torsoH * 0.08f),
-            size = Size(torsoW * 0.68f, torsoH * 0.20f)
+        drawRoundRect(
+            color = neonGlow,
+            topLeft = Offset(cx - torsoW * 0.12f, torsoTop + torsoH * 0.75f),
+            size = Size(torsoW * 0.24f, torsoH * 0.14f),
+            cornerRadius = CornerRadius(torsoH * 0.05f, torsoH * 0.05f)
         )
         drawPath(torsoPath, darkSeam, style = Stroke(seamW, join = StrokeJoin.Round))
 
-        // Cyan diamond nova star core
-        val coreCenter = Offset(cx, torsoTop + torsoH * 0.40f)
-        val corePulse = 1f + sin(fxPhase * 3.0f) * 0.08f + extraPose * 0.18f + (if (isHappy) 0.10f else 0f)
-        val coreR = w * 0.058f * corePulse
-        // Radiant outer cyan energy bloom
+        // Angular V-chevron comet energy emblem across the chest (replaces circular/diamond chest reactor)
+        val chevY = torsoTop + torsoH * 0.34f
+        val chevW = torsoW * 0.34f
+        val chevPulse = 0.82f + 0.18f * sin(fxPhase * 3.0f) + extraPose * 0.18f
+        val chevronPath = aeroScratchPathB.apply {
+            rewind()
+            moveTo(cx - chevW, chevY - torsoH * 0.06f)
+            lineTo(cx, chevY + torsoH * 0.20f)
+            lineTo(cx + chevW, chevY - torsoH * 0.06f)
+            lineTo(cx + chevW * 0.80f, chevY + torsoH * 0.06f)
+            lineTo(cx, chevY + torsoH * 0.34f)
+            lineTo(cx - chevW * 0.80f, chevY + torsoH * 0.06f)
+            close()
+        }
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(arcCyan.copy(alpha = 0.72f), Color.Transparent),
-                center = coreCenter,
-                radius = coreR * 2.25f
+                colors = listOf(neonGlow.copy(alpha = (0.55f * chevPulse).coerceAtMost(0.9f)), Color.Transparent),
+                center = Offset(cx, chevY + torsoH * 0.14f),
+                radius = chevW * 1.45f
             ),
-            radius = coreR * 2.25f,
-            center = coreCenter
+            radius = chevW * 1.45f,
+            center = Offset(cx, chevY + torsoH * 0.14f)
         )
-        // Angled diamond gunmetal bezel
-        val diamondBezel = aeroScratchPathA.apply {
-            rewind()
-            moveTo(coreCenter.x, coreCenter.y - coreR * 1.18f)
-            lineTo(coreCenter.x + coreR * 1.02f, coreCenter.y)
-            lineTo(coreCenter.x, coreCenter.y + coreR * 1.18f)
-            lineTo(coreCenter.x - coreR * 1.02f, coreCenter.y)
-            close()
-        }
-        drawPath(diamondBezel, gunmetal)
-        // 4-point cyan nova star core
-        val starOuter = aeroScratchPathB.apply {
-            rewind()
-            moveTo(coreCenter.x, coreCenter.y - coreR * 0.92f)
-            lineTo(coreCenter.x + coreR * 0.26f, coreCenter.y - coreR * 0.24f)
-            lineTo(coreCenter.x + coreR * 0.80f, coreCenter.y)
-            lineTo(coreCenter.x + coreR * 0.26f, coreCenter.y + coreR * 0.24f)
-            lineTo(coreCenter.x, coreCenter.y + coreR * 0.92f)
-            lineTo(coreCenter.x - coreR * 0.26f, coreCenter.y + coreR * 0.24f)
-            lineTo(coreCenter.x - coreR * 0.80f, coreCenter.y)
-            lineTo(coreCenter.x - coreR * 0.26f, coreCenter.y - coreR * 0.24f)
-            close()
-        }
-        drawPath(starOuter, arcCyan)
-        drawCircle(arcHot, coreR * 0.34f, coreCenter)
-        drawCircle(Color.White, coreR * 0.18f, coreCenter)
+        drawPath(chevronPath, neonGlow)
+        drawPath(chevronPath, neonHot, style = Stroke((w * 0.010f).coerceAtLeast(0.85f), join = StrokeJoin.Round))
 
-        // Gauntlets and palm thrusters
-        val armSwing = if (isHappy || isTrickExcited) 118f else (20f + sin(fxPhase * 2f) * 5f)
+        // Glowing collar band connecting the energy scarf
+        drawRoundRect(
+            color = neonGlow,
+            topLeft = Offset(cx - torsoW * 0.32f, torsoTop - h * 0.008f),
+            size = Size(torsoW * 0.64f, h * 0.032f),
+            cornerRadius = CornerRadius(h * 0.016f, h * 0.016f)
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.7f),
+            topLeft = Offset(cx - torsoW * 0.24f, torsoTop - h * 0.002f),
+            size = Size(torsoW * 0.48f, h * 0.012f),
+            cornerRadius = CornerRadius(h * 0.006f, h * 0.006f)
+        )
+
+        // Flight gauntlets with holographic wrist rings
+        val armSwing = if (isHappy || isTrickExcited) 118f else (22f + sin(fxPhase * 2f) * 5f)
         val shoulderY = torsoTop + torsoH * 0.20f
-        fun drawArmoredArm(isLeft: Boolean) {
+        fun drawPilotArm(isLeft: Boolean) {
             val dir = if (isLeft) -1f else 1f
-            val pivot = Offset(cx + dir * torsoW * 0.48f, shoulderY)
-            // Brushed gold shoulder pauldron cap
-            drawCircle(goldPlate, w * 0.052f, pivot)
-            drawCircle(darkSeam, w * 0.052f, pivot, style = Stroke(seamW * 0.75f))
+            val pivot = Offset(cx + dir * torsoW * 0.50f, shoulderY)
+            drawCircle(coat.body, w * 0.050f, pivot)
+            drawCircle(darkSeam, w * 0.050f, pivot, style = Stroke(seamW * 0.75f))
 
             rotate(degrees = if (isLeft) armSwing else -armSwing, pivot = pivot) {
-                val armW = w * 0.095f
+                val armW = w * 0.092f
                 val armH = h * 0.145f
                 val armLeft = pivot.x - armW * 0.5f
                 val armTop = pivot.y - h * 0.010f
-                // Upper bicep in gold
+                // Sleek dark pilot sleeve
                 drawRoundRect(
-                    color = goldPlate,
-                    topLeft = Offset(armLeft + armW * 0.08f, armTop),
-                    size = Size(armW * 0.84f, armH * 0.46f),
+                    color = visorMid,
+                    topLeft = Offset(armLeft + armW * 0.10f, armTop),
+                    size = Size(armW * 0.80f, armH * 0.48f),
                     cornerRadius = CornerRadius(armW * 0.4f, armW * 0.4f)
                 )
-                // Forearm gauntlet in glossy crimson
+                // White armored forearm gauntlet
                 drawRoundRect(
-                    color = coat.body,
+                    color = armorLight,
                     topLeft = Offset(armLeft, armTop + armH * 0.36f),
                     size = Size(armW, armH * 0.64f),
                     cornerRadius = CornerRadius(armW * 0.45f, armW * 0.45f)
@@ -336,38 +399,49 @@ internal fun DrawScope.drawAeroArcSuitHero(
                     cornerRadius = CornerRadius(armW * 0.45f, armW * 0.45f),
                     style = Stroke(seamW * 0.8f)
                 )
-                // Glowing cyan palm repulsor emitter!
-                val palmCenter = Offset(pivot.x, armTop + armH * 0.86f)
-                val repR = w * (0.026f + extraPose * 0.020f + if (isHappy) 0.008f else 0f)
-                if (extraPose > 0.1f || isHappy) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(arcCyan.copy(alpha = 0.82f), Color.Transparent),
-                            center = palmCenter,
-                            radius = repR * 2.8f
-                        ),
-                        radius = repR * 2.8f,
-                        center = palmCenter
-                    )
-                }
-                drawCircle(arcCyan, repR, palmCenter)
-                drawCircle(Color.White, repR * 0.52f, palmCenter)
+                // Glowing cyan holo-cuff ring around the wrist
+                drawLine(
+                    neonGlow,
+                    Offset(armLeft - armW * 0.12f, armTop + armH * 0.62f),
+                    Offset(armLeft + armW * 1.12f, armTop + armH * 0.62f),
+                    (w * 0.016f).coerceAtLeast(1.2f),
+                    StrokeCap.Round
+                )
+                drawLine(
+                    neonHot,
+                    Offset(armLeft, armTop + armH * 0.62f),
+                    Offset(armLeft + armW, armTop + armH * 0.62f),
+                    (w * 0.007f).coerceAtLeast(0.7f),
+                    StrokeCap.Round
+                )
             }
         }
-        drawArmoredArm(isLeft = true)
-        drawArmoredArm(isLeft = false)
+        drawPilotArm(isLeft = true)
+        drawPilotArm(isLeft = false)
 
-        // Helmet, faceplate, and LED visor eyes
-        // Side brushed-gold ear-thruster pods
-        val earPodY = headTop + headH * 0.44f
-        val earPodW = w * 0.068f
-        val earPodH = h * 0.115f
-        drawRoundRect(goldPlate, Offset(cx - headW * 0.54f, earPodY), Size(earPodW, earPodH), CornerRadius(earPodW * 0.45f, earPodW * 0.45f))
-        drawRoundRect(darkSeam, Offset(cx - headW * 0.54f, earPodY), Size(earPodW, earPodH), CornerRadius(earPodW * 0.45f, earPodW * 0.45f), style = Stroke(seamW * 0.8f))
-        drawRoundRect(goldPlate, Offset(cx + headW * 0.54f - earPodW, earPodY), Size(earPodW, earPodH), CornerRadius(earPodW * 0.45f, earPodW * 0.45f))
-        drawRoundRect(darkSeam, Offset(cx + headW * 0.54f - earPodW, earPodY), Size(earPodW, earPodH), CornerRadius(earPodW * 0.45f, earPodW * 0.45f), style = Stroke(seamW * 0.8f))
+        // Swept-back twin aero helmet fins rising above the temples
+        val finBaseY = headTop + headH * 0.36f
+        for (dir in listOf(-1f, 1f)) {
+            val finPath = aeroScratchPathA.apply {
+                rewind()
+                moveTo(cx + dir * headW * 0.46f, finBaseY + headH * 0.14f)
+                lineTo(cx + dir * headW * 0.68f, headTop - headH * 0.18f)
+                lineTo(cx + dir * headW * 0.56f, headTop - headH * 0.04f)
+                lineTo(cx + dir * headW * 0.44f, finBaseY - headH * 0.06f)
+                close()
+            }
+            drawPath(finPath, armorLight)
+            drawLine(
+                neonGlow,
+                Offset(cx + dir * headW * 0.48f, finBaseY + headH * 0.06f),
+                Offset(cx + dir * headW * 0.65f, headTop - headH * 0.15f),
+                (w * 0.014f).coerceAtLeast(1.0f),
+                StrokeCap.Round
+            )
+            drawPath(finPath, darkSeam, style = Stroke(seamW * 0.8f, join = StrokeJoin.Round))
+        }
 
-        // Main Glossy Crimson Armored Helmet Dome (sleek rounded-heroic silhouette)
+        // Sleek rounded orbital pilot helmet shell
         val helmetPath = aeroScratchPathA.apply {
             rewind()
             val left = cx - headW * 0.50f
@@ -375,217 +449,189 @@ internal fun DrawScope.drawAeroArcSuitHero(
             val top = headTop
             val bottom = headTop + headH
             moveTo(cx, top)
-            cubicTo(cx + headW * 0.38f, top, right, top + headH * 0.20f, right, top + headH * 0.54f)
-            cubicTo(right, bottom - headH * 0.10f, cx + headW * 0.28f, bottom, cx, bottom)
-            cubicTo(cx - headW * 0.28f, bottom, left, bottom - headH * 0.10f, left, top + headH * 0.54f)
-            cubicTo(left, top + headH * 0.20f, cx - headW * 0.38f, top, cx, top)
+            cubicTo(cx + headW * 0.40f, top, right, top + headH * 0.22f, right, top + headH * 0.56f)
+            cubicTo(right, bottom - headH * 0.12f, cx + headW * 0.30f, bottom, cx, bottom)
+            cubicTo(cx - headW * 0.30f, bottom, left, bottom - headH * 0.12f, left, top + headH * 0.56f)
+            cubicTo(left, top + headH * 0.22f, cx - headW * 0.40f, top, cx, top)
             close()
         }
         drawPath(
             helmetPath,
             Brush.radialGradient(
                 colors = listOf(coat.body, coat.body, coat.shade),
-                center = Offset(cx, headTop + headH * 0.26f),
+                center = Offset(cx, headTop + headH * 0.24f),
                 radius = headW * 0.72f
             )
         )
-
-        // Sculpted faceplate mask with brow notch
-        val facePath = aeroScratchPathB.apply {
+        // White central helmet racing stripe on the crown
+        drawRoundRect(
+            color = armorBright.copy(alpha = 0.92f),
+            topLeft = Offset(cx - headW * 0.085f, headTop + headH * 0.02f),
+            size = Size(headW * 0.17f, headH * 0.24f),
+            cornerRadius = CornerRadius(headW * 0.06f, headW * 0.06f)
+        )
+        // Curved white-titanium chin guard framing the bottom of the visor
+        val chinGuard = aeroScratchPathB.apply {
             rewind()
-            val fTop = headTop + headH * 0.16f
-            val fBot = headTop + headH * 0.93f
-            val fW = headW * 0.40f
-            val notchBottom = headTop + headH * 0.30f
-            val notchHalfW = headW * 0.105f
-            // Forehead V-notch
-            moveTo(cx - notchHalfW, fTop)
-            lineTo(cx - notchHalfW * 0.76f, notchBottom)
-            lineTo(cx + notchHalfW * 0.76f, notchBottom)
-            lineTo(cx + notchHalfW, fTop)
-            // Sweep across right brow, down angled gold cheek-plate to sculpted chin
-            lineTo(cx + fW * 0.86f, fTop + headH * 0.05f)
-            lineTo(cx + fW, headTop + headH * 0.52f)
-            lineTo(cx + fW * 0.76f, headTop + headH * 0.84f)
-            lineTo(cx + fW * 0.34f, fBot)
-            lineTo(cx - fW * 0.34f, fBot)
-            lineTo(cx - fW * 0.76f, headTop + headH * 0.84f)
-            lineTo(cx - fW, headTop + headH * 0.52f)
-            lineTo(cx - fW * 0.86f, fTop + headH * 0.05f)
+            moveTo(cx - headW * 0.44f, headTop + headH * 0.70f)
+            quadraticTo(cx, headTop + headH * 0.88f, cx + headW * 0.44f, headTop + headH * 0.70f)
+            cubicTo(cx + headW * 0.36f, headTop + headH * 0.96f, cx + headW * 0.16f, headTop + headH, cx, headTop + headH)
+            cubicTo(cx - headW * 0.16f, headTop + headH, cx - headW * 0.36f, headTop + headH * 0.96f, cx - headW * 0.44f, headTop + headH * 0.70f)
             close()
         }
         drawPath(
-            facePath,
+            chinGuard,
             Brush.verticalGradient(
-                colors = listOf(goldBright, goldPlate, goldShade),
-                startY = headTop + headH * 0.16f,
-                endY = headTop + headH * 0.94f
+                colors = listOf(armorBright, armorLight, armorShade),
+                startY = headTop + headH * 0.68f,
+                endY = headTop + headH
             )
         )
-        drawPath(facePath, darkSeam, style = Stroke(seamW * 0.90f, join = StrokeJoin.Round))
 
-        // Glossy metallic crown shine streak on crimson helmet dome
-        drawOval(
-            color = Color.White.copy(alpha = 0.28f),
-            topLeft = Offset(cx - headW * 0.24f, headTop + headH * 0.05f),
-            size = Size(headW * 0.48f, headH * 0.11f)
+        // Wide panoramic curved dark glass pilot visor spanning the front face
+        val visorPath = aeroScratchPathB.apply {
+            rewind()
+            val vTop = headTop + headH * 0.24f
+            val vBot = headTop + headH * 0.83f
+            val vHalfW = headW * 0.44f
+            moveTo(cx, vTop)
+            cubicTo(cx + vHalfW * 0.78f, vTop, cx + vHalfW, vTop + headH * 0.16f, cx + vHalfW, headTop + headH * 0.54f)
+            cubicTo(cx + vHalfW, vBot - headH * 0.06f, cx + vHalfW * 0.56f, vBot, cx, vBot + headH * 0.03f)
+            cubicTo(cx - vHalfW * 0.56f, vBot, cx - vHalfW, vBot - headH * 0.06f, cx - vHalfW, headTop + headH * 0.54f)
+            cubicTo(cx - vHalfW, vTop + headH * 0.16f, cx - vHalfW * 0.78f, vTop, cx, vTop)
+            close()
+        }
+        drawPath(
+            visorPath,
+            Brush.verticalGradient(
+                colors = listOf(visorMid, visorDeep, Color(0xFF060B18)),
+                startY = headTop + headH * 0.24f,
+                endY = headTop + headH * 0.86f
+            )
+        )
+        // Subtle neon visor rim glow and top-left curved glass reflection
+        drawPath(visorPath, neonGlow.copy(alpha = 0.55f), style = Stroke(seamW * 0.95f, join = StrokeJoin.Round))
+        val visorSheen = aeroScratchPathA.apply {
+            rewind()
+            moveTo(cx - headW * 0.30f, headTop + headH * 0.36f)
+            quadraticTo(cx - headW * 0.12f, headTop + headH * 0.27f, cx + headW * 0.12f, headTop + headH * 0.31f)
+        }
+        drawPath(
+            visorSheen,
+            Color.White.copy(alpha = 0.34f),
+            style = Stroke((w * 0.016f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
         )
         drawPath(helmetPath, darkSeam, style = Stroke(seamW, join = StrokeJoin.Round))
 
-        // Jaw-line seam accents
-        val jawY = headTop + headH * 0.78f
-        drawLine(
-            darkSeam.copy(alpha = 0.55f),
-            Offset(cx - headW * 0.30f, jawY),
-            Offset(cx - headW * 0.18f, jawY + headH * 0.07f),
-            seamW * 0.7f,
-            StrokeCap.Round
-        )
-        drawLine(
-            darkSeam.copy(alpha = 0.55f),
-            Offset(cx + headW * 0.30f, jawY),
-            Offset(cx + headW * 0.18f, jawY + headH * 0.07f),
-            seamW * 0.7f,
-            StrokeCap.Round
-        )
-
-        // Eyes, cheek glow, and mouth vent
-        val eyeY = headTop + headH * 0.53f
+        // Expressive glowing holographic HUD eyes inside the panoramic glass visor
+        val eyeY = headTop + headH * 0.54f
         val eyeX = headW * 0.205f
         val leftEye = Offset(cx - eyeX, eyeY)
         val rightEye = Offset(cx + eyeX, eyeY)
 
-        // Warm rosy holographic cheek glows when happy!
         if (isHappy) {
-            drawOval(Color(0xFFFB7185).copy(alpha = 0.52f), Offset(cx - headW * 0.34f, eyeY + h * 0.030f), Size(w * 0.088f, h * 0.042f))
-            drawOval(Color(0xFFFB7185).copy(alpha = 0.52f), Offset(cx + headW * 0.34f - w * 0.088f, eyeY + h * 0.030f), Size(w * 0.088f, h * 0.042f))
+            drawOval(Color(0xFFFB7185).copy(alpha = 0.48f), Offset(cx - headW * 0.33f, eyeY + h * 0.034f), Size(w * 0.080f, h * 0.036f))
+            drawOval(Color(0xFFFB7185).copy(alpha = 0.48f), Offset(cx + headW * 0.33f - w * 0.080f, eyeY + h * 0.034f), Size(w * 0.080f, h * 0.036f))
         }
 
-        // Glowing LED Visor Eyes (super crisp & expressive!)
         when {
             mood == PipMood.CHEER || mood == PipMood.VICTORY -> {
-                // Dark inset glow + bright radiant cyan-white happy squinting `^ ^` LED arcs!
-                val arcR = w * 0.062f
-                drawHappyArcEye(leftEye, arcR * 1.08f, gunmetal)
-                drawHappyArcEye(rightEye, arcR * 1.08f, gunmetal)
-                drawHappyArcEye(leftEye, arcR, arcCyan)
-                drawHappyArcEye(rightEye, arcR, arcCyan)
-                drawHappyArcEye(Offset(leftEye.x, leftEye.y - h * 0.002f), arcR * 0.72f, arcHot)
-                drawHappyArcEye(Offset(rightEye.x, rightEye.y - h * 0.002f), arcR * 0.72f, arcHot)
+                val arcR = w * 0.060f
+                drawHappyArcEye(leftEye, arcR, neonGlow)
+                drawHappyArcEye(rightEye, arcR, neonGlow)
+                drawHappyArcEye(Offset(leftEye.x, leftEye.y - h * 0.002f), arcR * 0.68f, neonHot)
+                drawHappyArcEye(Offset(rightEye.x, rightEye.y - h * 0.002f), arcR * 0.68f, neonHot)
             }
             isBlinking -> {
-                drawLine(gunmetal, Offset(leftEye.x - w * 0.052f, eyeY), Offset(leftEye.x + w * 0.052f, eyeY), w * 0.032f, StrokeCap.Round)
-                drawLine(gunmetal, Offset(rightEye.x - w * 0.052f, eyeY), Offset(rightEye.x + w * 0.052f, eyeY), w * 0.032f, StrokeCap.Round)
-                drawLine(arcCyan, Offset(leftEye.x - w * 0.046f, eyeY), Offset(leftEye.x + w * 0.046f, eyeY), w * 0.018f, StrokeCap.Round)
-                drawLine(arcCyan, Offset(rightEye.x - w * 0.046f, eyeY), Offset(rightEye.x + w * 0.046f, eyeY), w * 0.018f, StrokeCap.Round)
+                drawLine(neonGlow, Offset(leftEye.x - w * 0.048f, eyeY), Offset(leftEye.x + w * 0.048f, eyeY), w * 0.020f, StrokeCap.Round)
+                drawLine(neonGlow, Offset(rightEye.x - w * 0.048f, eyeY), Offset(rightEye.x + w * 0.048f, eyeY), w * 0.020f, StrokeCap.Round)
+                drawLine(neonHot, Offset(leftEye.x - w * 0.036f, eyeY), Offset(leftEye.x + w * 0.036f, eyeY), w * 0.009f, StrokeCap.Round)
+                drawLine(neonHot, Offset(rightEye.x - w * 0.036f, eyeY), Offset(rightEye.x + w * 0.036f, eyeY), w * 0.009f, StrokeCap.Round)
             }
             mood == PipMood.OOPS -> {
                 val r = w * 0.034f
                 val oopsCol = Color(0xFFFB7185)
-                drawLine(oopsCol, Offset(leftEye.x - r, eyeY - r), Offset(leftEye.x + r, eyeY + r), w * 0.026f, StrokeCap.Round)
-                drawLine(oopsCol, Offset(leftEye.x + r, eyeY - r), Offset(leftEye.x - r, eyeY + r), w * 0.026f, StrokeCap.Round)
-                drawLine(oopsCol, Offset(rightEye.x - r, eyeY - r), Offset(rightEye.x + r, eyeY + r), w * 0.026f, StrokeCap.Round)
-                drawLine(oopsCol, Offset(rightEye.x + r, eyeY - r), Offset(rightEye.x - r, eyeY + r), w * 0.026f, StrokeCap.Round)
+                drawLine(oopsCol, Offset(leftEye.x - r, eyeY - r), Offset(leftEye.x + r, eyeY + r), w * 0.024f, StrokeCap.Round)
+                drawLine(oopsCol, Offset(leftEye.x + r, eyeY - r), Offset(leftEye.x - r, eyeY + r), w * 0.024f, StrokeCap.Round)
+                drawLine(oopsCol, Offset(rightEye.x - r, eyeY - r), Offset(rightEye.x + r, eyeY + r), w * 0.024f, StrokeCap.Round)
+                drawLine(oopsCol, Offset(rightEye.x + r, eyeY - r), Offset(rightEye.x - r, eyeY + r), w * 0.024f, StrokeCap.Round)
             }
             mood == PipMood.FEVER -> {
-                // Supercharged glowing cyan star-HUD eyes!
-                drawCircle(gunmetal, w * 0.056f, leftEye)
-                drawCircle(gunmetal, w * 0.056f, rightEye)
-                drawStarSpark(leftEye, w * 0.054f, arcCyan)
-                drawStarSpark(rightEye, w * 0.054f, arcCyan)
+                drawStarSpark(leftEye, w * 0.056f, neonGlow)
+                drawStarSpark(rightEye, w * 0.056f, neonGlow)
                 drawStarSpark(leftEye, w * 0.030f, Color.White)
                 drawStarSpark(rightEye, w * 0.030f, Color.White)
             }
             else -> {
-                // Angled LED visor eye slits
-                fun drawHeroEyeSlit(center: Offset, isLeft: Boolean) {
-                    val dir = if (isLeft) -1f else 1f
-                    val slitW = w * 0.112f
-                    val slitH = h * 0.052f
-                    val eyePath = aeroScratchPathA.apply {
-                        rewind()
-                        moveTo(center.x - dir * slitW * 0.48f, center.y + slitH * 0.10f)
-                        lineTo(center.x + dir * slitW * 0.50f, center.y - slitH * 0.45f)
-                        lineTo(center.x + dir * slitW * 0.44f, center.y + slitH * 0.46f)
-                        lineTo(center.x - dir * slitW * 0.44f, center.y + slitH * 0.56f)
-                        close()
-                    }
-                    // Subtle outer cyan glow halo
+                // Rounded luminescent digital pilot eyes inside the glass visor
+                fun drawVisorEye(center: Offset) {
+                    val ew = w * 0.088f
+                    val eh = h * 0.068f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(arcCyan.copy(alpha = 0.42f), Color.Transparent),
+                            colors = listOf(neonGlow.copy(alpha = 0.45f), Color.Transparent),
                             center = center,
-                            radius = slitW * 0.90f
+                            radius = ew * 0.95f
                         ),
-                        radius = slitW * 0.90f,
+                        radius = ew * 0.95f,
                         center = center
                     )
-                    // Dark gunmetal visor recess
-                    drawPath(eyePath, gunmetal, style = Stroke((w * 0.024f).coerceAtLeast(1.8f), join = StrokeJoin.Round))
-                    // Bright glowing cyan LED fill + hot white center gleam
-                    drawPath(eyePath, arcCyan)
-                    drawLine(
-                        arcHot,
-                        Offset(center.x - slitW * 0.28f, center.y + slitH * 0.04f),
-                        Offset(center.x + slitW * 0.28f, center.y + slitH * 0.04f),
-                        (w * 0.018f).coerceAtLeast(1.2f),
-                        StrokeCap.Round
+                    drawOval(
+                        color = neonGlow,
+                        topLeft = Offset(center.x - ew * 0.5f, center.y - eh * 0.5f),
+                        size = Size(ew, eh)
                     )
+                    drawOval(
+                        color = neonHot,
+                        topLeft = Offset(center.x - ew * 0.32f, center.y - eh * 0.34f),
+                        size = Size(ew * 0.64f, eh * 0.62f)
+                    )
+                    drawCircle(Color.White, ew * 0.16f, Offset(center.x - ew * 0.16f, center.y - eh * 0.18f))
                 }
-                drawHeroEyeSlit(leftEye, isLeft = true)
-                drawHeroEyeSlit(rightEye, isLeft = false)
+                drawVisorEye(leftEye)
+                drawVisorEye(rightEye)
             }
         }
 
-        // Expressive Faceplate Smile / Mouth Vent (warm & friendly at rest, beaming joy on tap!)
-        val mouthY = headTop + headH * 0.74f
+        // Expressive glowing digital HUD smile inside the lower visor
+        val mouthY = headTop + headH * 0.72f
         when {
             isHappy -> {
-                // Warm joyful beaming smile right on Aero's gold faceplate!
-                val happyArc = aeroScratchPathA.apply {
-                    rewind()
-                    moveTo(cx - w * 0.072f, mouthY - h * 0.008f)
-                    quadraticTo(cx, mouthY + h * 0.056f, cx + w * 0.072f, mouthY - h * 0.008f)
-                    close()
-                }
-                drawPath(happyArc, gunmetal)
                 val ledSmile = aeroScratchPathB.apply {
                     rewind()
-                    moveTo(cx - w * 0.058f, mouthY - h * 0.002f)
-                    quadraticTo(cx, mouthY + h * 0.044f, cx + w * 0.058f, mouthY - h * 0.002f)
+                    moveTo(cx - w * 0.058f, mouthY - h * 0.004f)
+                    quadraticTo(cx, mouthY + h * 0.044f, cx + w * 0.058f, mouthY - h * 0.004f)
                     close()
                 }
-                drawPath(ledSmile, arcCyan)
-                drawPath(happyArc, darkSeam, style = Stroke((w * 0.014f).coerceAtLeast(1.1f), join = StrokeJoin.Round))
+                drawPath(ledSmile, neonGlow)
+                drawPath(ledSmile, neonHot, style = Stroke((w * 0.009f).coerceAtLeast(0.8f), join = StrokeJoin.Round))
             }
             mood == PipMood.OOPS -> {
-                drawCircle(gunmetal, w * 0.024f, Offset(cx, mouthY + h * 0.010f))
-                drawCircle(Color(0xFFFB7185), w * 0.014f, Offset(cx, mouthY + h * 0.010f))
+                drawCircle(Color(0xFFFB7185), w * 0.018f, Offset(cx, mouthY + h * 0.006f))
             }
             else -> {
-                // Sleek confident slightly-upturned metallic faceplate smile slit
-                val ventSmile = aeroScratchPathA.apply {
+                val smileCurve = aeroScratchPathA.apply {
                     rewind()
-                    moveTo(cx - w * 0.068f, mouthY + h * 0.002f)
-                    quadraticTo(cx, mouthY + h * 0.022f, cx + w * 0.068f, mouthY + h * 0.002f)
+                    moveTo(cx - w * 0.052f, mouthY)
+                    quadraticTo(cx, mouthY + h * 0.020f, cx + w * 0.052f, mouthY)
                 }
-                drawPath(ventSmile, gunmetal, style = Stroke((w * 0.018f).coerceAtLeast(1.3f), cap = StrokeCap.Round))
+                drawPath(smileCurve, neonGlow, style = Stroke((w * 0.014f).coerceAtLeast(1.1f), cap = StrokeCap.Round))
             }
         }
 
-        // Translucent Holographic HUD Targeting Ring sweeping beside helmet during tricks!
+        // Holographic HUD targeting ring during tricks
         if (extraPose > 0.1f) {
             val hudAlpha = (extraPose * 0.65f).coerceIn(0f, 0.65f)
             val hudR = headW * 0.64f
             drawCircle(
-                color = arcCyan.copy(alpha = hudAlpha),
+                color = neonGlow.copy(alpha = hudAlpha),
                 radius = hudR,
                 center = Offset(cx, headTop + headH * 0.48f),
                 style = Stroke((w * 0.012f).coerceAtLeast(1f))
             )
         }
 
-        // 7. Equippable Hats (including Aero's Exclusive "Holo HUD Crest")
+        // Equippable hats
         drawMascotHat(effectiveHat, "mascot_pebble", cx, headTop, headW, eyeY, w, h)
     }
 }

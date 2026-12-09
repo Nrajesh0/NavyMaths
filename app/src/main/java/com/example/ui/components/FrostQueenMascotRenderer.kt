@@ -18,11 +18,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Freya ("mascot_frost_queen") frost mascot Canvas renderer:
- * - Ethereal hover and translucent iridescent ice cape drapery
- * - Platinum-silver side-swept woven braid with nested ice jewels
- * - Faceted crystalline gown with diamond bodice and sheer frosted sleeves
- * - Conjuring palm cradling a rotating 6-point fractal snowflake and frost ribbon
+ * Freya ("mascot_frost_queen") Aurora Prism Weaver Canvas renderer:
+ * - Ethereal levitation with undulating iridescent aurora-silk shoulder ribbons
+ * - Preserved platinum-silver side-swept woven braid, swept bangs, and luminous sapphire-aqua eyes
+ * - Tailored Aurora-Silk Empress Gown with geometric silver V-collar and asymmetrical petal overskirt
+ * - Conjuring palm cradling a spinning 3D faceted diamond prism & refracting rainbow light rings
  */
 private val frostScratchPathA = Path()
 private val frostScratchPathB = Path()
@@ -321,15 +321,15 @@ internal fun DrawScope.drawFrostQueenMascot(
         )
     }
     if (extraPose > 0.06f || isHappy) {
-        val mandalaAlpha = (0.20f + extraPose * 0.42f + if (isFever) 0.18f else 0f).coerceIn(0f, 0.72f)
-        val mandalaR = w * (0.34f + extraPose * 0.08f)
-        drawFractalSnowflake(
+        val mandalaAlpha = (0.24f + extraPose * 0.44f + if (isFever) 0.18f else 0f).coerceIn(0f, 0.78f)
+        val mandalaR = w * (0.35f + extraPose * 0.09f)
+        drawAuroraPrismMandala(
             center = auraCenter,
             radius = mandalaR,
             rotationDeg = (fxPhase * 28f) % 360f,
-            color = frostLight.copy(alpha = mandalaAlpha),
-            strokeWidth = (w * 0.010f).coerceAtLeast(0.9f),
-            detailed = true
+            primaryColor = frostLight.copy(alpha = mandalaAlpha),
+            accentColor = auroraViolet.copy(alpha = mandalaAlpha * 0.90f),
+            strokeWidth = (w * 0.011f).coerceAtLeast(0.95f)
         )
     }
 
@@ -343,435 +343,688 @@ internal fun DrawScope.drawFrostQueenMascot(
         val waistY = shoulderY + h * 0.135f * squashY
         val hemY = h * 0.855f + dy * 0.65f
 
-        // Flowing dual-layer translucent ice cape
-        val capeWaveA = sin(fxPhase * 1.4f) * w * (0.040f + extraPose * 0.045f)
-        val capeWaveB = cos(fxPhase * 1.8f + 0.9f) * w * (0.032f + extraPose * 0.038f)
-        val capeSpread = w * (0.37f + extraPose * 0.075f + (if (isHappy) 0.03f else 0f))
+        // Flowing iridescent aurora-silk shoulder stole (floating celestial ribbons, no ice cape)
+        val ribbonWaveA = sin(fxPhase * 1.45f) * w * (0.044f + extraPose * 0.048f)
+        val ribbonWaveB = cos(fxPhase * 1.75f + 0.8f) * w * (0.038f + extraPose * 0.042f)
+        val shawlSpan = w * (0.40f + extraPose * 0.08f + (if (isHappy) 0.03f else 0f))
 
-        // Outer translucent aurora cape veil
-        val outerCape = frostScratchPathA.apply {
+        // Upper looping aurora-silk shawl arc behind shoulders
+        val auroraShawl = frostScratchPathA.apply {
             rewind()
-            moveTo(cx - w * 0.12f, shoulderY)
+            moveTo(cx - shawlSpan * 0.96f + ribbonWaveA * 0.6f, hemY - h * 0.10f + ribbonWaveB * 0.35f)
             cubicTo(
-                cx - capeSpread * 0.92f, shoulderY + h * 0.14f,
-                cx - capeSpread * 1.08f + capeWaveA, hemY - h * 0.14f,
-                cx - capeSpread * 0.92f + capeWaveB, hemY + h * 0.012f
-            )
-            quadraticTo(
-                cx - w * 0.14f + capeWaveA * 0.5f, hemY + h * 0.055f,
-                cx, hemY + h * 0.015f
-            )
-            quadraticTo(
-                cx + w * 0.14f - capeWaveB * 0.5f, hemY + h * 0.055f,
-                cx + capeSpread * 0.92f - capeWaveA, hemY + h * 0.012f
+                cx - shawlSpan * 1.06f, waistY - h * 0.04f + ribbonWaveA * 0.4f,
+                cx - w * 0.24f, shoulderY - h * 0.06f,
+                cx, shoulderY + h * 0.01f
             )
             cubicTo(
-                cx + capeSpread * 1.08f - capeWaveB, hemY - h * 0.14f,
-                cx + capeSpread * 0.92f, shoulderY + h * 0.14f,
-                cx + w * 0.12f, shoulderY
+                cx + w * 0.24f, shoulderY - h * 0.06f,
+                cx + shawlSpan * 1.06f, waistY - h * 0.04f - ribbonWaveB * 0.4f,
+                cx + shawlSpan * 0.96f - ribbonWaveB * 0.6f, hemY - h * 0.10f - ribbonWaveA * 0.35f
+            )
+        }
+        drawPath(
+            path = auroraShawl,
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color(0xFF34D399).copy(alpha = 0.58f),
+                    gownPrimary.copy(alpha = 0.72f),
+                    auroraViolet.copy(alpha = 0.76f),
+                    Color(0xFFF472B6).copy(alpha = 0.62f),
+                    Color(0xFF38BDF8).copy(alpha = 0.64f)
+                ),
+                startX = cx - shawlSpan,
+                endX = cx + shawlSpan
+            ),
+            style = Stroke(width = (w * 0.062f).coerceAtLeast(3.8f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = auroraShawl,
+            color = Color.White.copy(alpha = 0.52f),
+            style = Stroke(width = (w * 0.014f).coerceAtLeast(1.0f), cap = StrokeCap.Round)
+        )
+
+        // Tiny drifting prism sparks dancing off the ribbon tips
+        for (side in listOf(-1f, 1f)) {
+            val tipX = cx + side * shawlSpan * 0.94f + (if (side < 0f) ribbonWaveA * 0.6f else -ribbonWaveB * 0.6f)
+            val tipY = hemY - h * 0.09f + (if (side < 0f) ribbonWaveB * 0.35f else -ribbonWaveA * 0.35f)
+            val tw = 0.65f + 0.35f * sin(fxPhase * 2.6f + side)
+            drawFacetedPrism(
+                center = Offset(tipX, tipY),
+                radius = w * 0.026f * tw,
+                rotationDeg = (fxPhase * 42f * side) % 360f,
+                primaryColor = if (side < 0f) Color(0xFF34D399) else auroraViolet,
+                highlightColor = Color.White,
+                alpha = 0.85f * tw
+            )
+        }
+
+        // 1. Modern Voluminous Loose Blowout Back-Cascade (flowing platinum-pearl waves behind shoulders & waist)
+        val hairSwayL = sin(fxPhase * 1.15f) * w * (0.016f + extraPose * 0.014f)
+        val hairSwayR = cos(fxPhase * 1.25f + 0.7f) * w * (0.016f + extraPose * 0.014f)
+        val backHairBottomY = waistY + h * 0.145f
+        val backCascade = frostScratchPathA.apply {
+            rewind()
+            moveTo(cx, headTop - headR * 0.12f)
+            // Right crown & outer S-wave cascade
+            cubicTo(
+                cx + headR * 1.14f, headTop - headR * 0.04f,
+                cx + headR * 1.30f, headCenterY + headR * 0.55f,
+                cx + headR * 1.16f + hairSwayR * 0.5f, shoulderY + h * 0.055f
+            )
+            cubicTo(
+                cx + headR * 1.38f + hairSwayR, waistY - h * 0.015f,
+                cx + headR * 1.24f + hairSwayR * 1.2f, backHairBottomY - h * 0.035f,
+                cx + headR * 0.88f + hairSwayR, backHairBottomY
+            )
+            // Soft layered blowout U-cut tips across the back
+            quadraticTo(
+                cx + headR * 0.42f + hairSwayR * 0.5f, backHairBottomY + h * 0.032f,
+                cx + (hairSwayL + hairSwayR) * 0.3f, backHairBottomY + h * 0.012f
+            )
+            quadraticTo(
+                cx - headR * 0.42f + hairSwayL * 0.5f, backHairBottomY + h * 0.032f,
+                cx - headR * 0.88f + hairSwayL, backHairBottomY
+            )
+            // Left outer S-wave cascade up to crown
+            cubicTo(
+                cx - headR * 1.24f + hairSwayL * 1.2f, backHairBottomY - h * 0.035f,
+                cx - headR * 1.38f + hairSwayL, waistY - h * 0.015f,
+                cx - headR * 1.16f + hairSwayL * 0.5f, shoulderY + h * 0.055f
+            )
+            cubicTo(
+                cx - headR * 1.30f, headCenterY + headR * 0.55f,
+                cx - headR * 1.14f, headTop - headR * 0.04f,
+                cx, headTop - headR * 0.12f
             )
             close()
         }
         drawPath(
-            path = outerCape,
+            path = backCascade,
             brush = Brush.verticalGradient(
-                colors = cache?.capeColors ?: listOf(
-                    frostLight.copy(alpha = 0.68f),
-                    gownPrimary.copy(alpha = 0.38f),
-                    auroraViolet.copy(alpha = 0.26f),
-                    iceDiamond.copy(alpha = 0.18f)
+                colors = listOf(
+                    hairHighlight,
+                    hairBase,
+                    hairShade,
+                    Color(0xFFB4C6DF)
                 ),
-                startY = shoulderY,
-                endY = hemY + h * 0.05f
+                startY = headTop - headR * 0.12f,
+                endY = backHairBottomY + h * 0.03f
             )
         )
-        drawPath(
-            path = outerCape,
-            color = frostLight.copy(alpha = 0.72f),
-            style = Stroke(width = (w * 0.011f).coerceAtLeast(0.95f), join = StrokeJoin.Round)
-        )
-
-        // Shimmering snowflake embroidery dots dancing along the translucent cape hem
-        for (i in -2..2) {
-            val t = i / 2.2f
-            val ex = cx + t * capeSpread * 0.78f + (if (i < 0) capeWaveB * 0.5f else -capeWaveA * 0.5f)
-            val ey = hemY - h * (0.045f + (2 - kotlin.math.abs(i)) * 0.016f)
-            val tw = 0.55f + 0.45f * sin(fxPhase * 2.2f + i * 1.1f)
-            drawStarSpark(Offset(ex, ey), w * 0.022f * tw, Color.White.copy(alpha = 0.85f * tw))
-        }
-
-        // Back hair crown and side-swept braid foundation
-        // Soft voluminous platinum back-crown silhouette
-        if (cache != null) {
-            translate(left = cx, top = headCenterY) {
-                drawCircle(
-                    brush = cache.backHairBrush,
-                    radius = headR * 1.16f,
-                    center = Offset(0f, -headR * 0.04f)
+        // Subtle dimensional inner-wave shadow ribbons in the loose back hair
+        for (side in listOf(-1f, 1f)) {
+            val waveSway = if (side < 0f) hairSwayL else hairSwayR
+            val innerWave = frostScratchPathB.apply {
+                rewind()
+                moveTo(cx + side * headR * 0.92f, headCenterY + headR * 0.35f)
+                cubicTo(
+                    cx + side * headR * 1.16f + waveSway * 0.5f, shoulderY + h * 0.04f,
+                    cx + side * headR * 0.96f + waveSway * 0.8f, waistY + h * 0.02f,
+                    cx + side * headR * 0.72f + waveSway, backHairBottomY - h * 0.015f
                 )
             }
-        } else {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = FROST_HAIR_COLORS,
-                    center = Offset(cx - headR * 0.15f, headCenterY - headR * 0.25f),
-                    radius = headR * 1.38f
-                ),
-                radius = headR * 1.16f,
-                center = Offset(cx, headCenterY - headR * 0.04f)
+            drawPath(
+                path = innerWave,
+                color = Color(0xFF94A3B8).copy(alpha = 0.42f),
+                style = Stroke(width = (w * 0.014f).coerceAtLeast(1.0f), cap = StrokeCap.Round)
             )
-        }
-        drawCircle(
-            color = hairShade,
-            radius = headR * 1.16f,
-            center = Offset(cx, headCenterY - headR * 0.04f),
-            style = Stroke(width = contourW)
-        )
-
-        // Faceted crystalline gown and sheer frosted sleeves
-        val skirtW = w * 0.265f * squashX
-        val gownPath = frostScratchPathA.apply {
-            rewind()
-            // Sculpted royal bodice -> cinched waist -> flowing faceted crystal skirt
-            moveTo(cx - w * 0.115f * squashX, shoulderY + h * 0.015f)
-            lineTo(cx + w * 0.115f * squashX, shoulderY + h * 0.015f)
-            quadraticTo(cx + w * 0.088f * squashX, waistY, cx + w * 0.082f * squashX, waistY)
-            cubicTo(
-                cx + skirtW * 0.65f, waistY + (hemY - waistY) * 0.42f,
-                cx + skirtW * 0.96f, hemY - h * 0.06f,
-                cx + skirtW, hemY
-            )
-            quadraticTo(cx, hemY + h * 0.042f, cx - skirtW, hemY)
-            cubicTo(
-                cx - skirtW * 0.96f, hemY - h * 0.06f,
-                cx - skirtW * 0.65f, waistY + (hemY - waistY) * 0.42f,
-                cx - w * 0.082f * squashX, waistY
-            )
-            quadraticTo(cx - w * 0.088f * squashX, waistY, cx - w * 0.115f * squashX, shoulderY + h * 0.015f)
-            close()
         }
         drawPath(
-            path = gownPath,
-            brush = Brush.verticalGradient(
-                colors = cache?.gownColors ?: listOf(
-                    frostLight,
-                    gownPrimary,
-                    gownDeep
-                ),
-                startY = shoulderY,
-                endY = hemY + h * 0.03f
-            )
+            path = backCascade,
+            color = Color(0xFF94A3B8).copy(alpha = 0.72f),
+            style = Stroke(width = contourW * 0.92f, join = StrokeJoin.Round)
         )
 
-        // Faceted crystalline highlight pleats down the skirt (gives real diamond-ice sheen!)
-        val pleatHighlight = frostScratchPathB.apply {
+        // 2. Haute-Couture Aurora Velvet-Satin Evening Gown (classy sweetheart neckline, cinch waist & liquid-satin pleated A-line skirt)
+        val skirtW = w * 0.285f * squashX
+        val gownSway = sin(fxPhase * 1.15f) * w * (0.012f + extraPose * 0.016f)
+
+        // Delicate collarbone & décolletage skin plate above the sweetheart bodice
+        val decolletage = frostScratchPathB.apply {
             rewind()
-            moveTo(cx, waistY)
-            lineTo(cx + skirtW * 0.30f, hemY + h * 0.015f)
-            lineTo(cx - skirtW * 0.12f, hemY + h * 0.020f)
+            moveTo(cx - w * 0.095f * squashX, shoulderY + h * 0.008f)
+            lineTo(cx + w * 0.095f * squashX, shoulderY + h * 0.008f)
+            lineTo(cx + w * 0.088f * squashX, shoulderY + h * 0.062f)
+            lineTo(cx - w * 0.088f * squashX, shoulderY + h * 0.062f)
             close()
         }
-        drawPath(
-            path = pleatHighlight,
-            brush = Brush.verticalGradient(
-                colors = cache?.pleatColors ?: listOf(
-                    Color.White.copy(alpha = 0.45f),
-                    auroraMint.copy(alpha = 0.18f),
-                    Color.White.copy(alpha = 0.06f)
-                ),
-                startY = waistY,
-                endY = hemY
-            )
-        )
-        // Secondary left crystal facet
-        val leftFacet = frostScratchPathB.apply {
-            rewind()
-            moveTo(cx - w * 0.045f, waistY + h * 0.01f)
-            lineTo(cx - skirtW * 0.36f, hemY + h * 0.008f)
-            lineTo(cx - skirtW * 0.68f, hemY - h * 0.004f)
-            close()
-        }
-        drawPath(path = leftFacet, color = Color.White.copy(alpha = 0.22f))
+        drawPath(decolletage, skinLight)
 
-        // Crisp crystalline gown contour
-        drawPath(
-            path = gownPath,
-            color = gownDeep.copy(alpha = 0.72f),
-            style = Stroke(width = contourW, join = StrokeJoin.Round)
-        )
-
-        // Sweetheart crystalline neckline filigree & chest snowflake jewel
-        val neckline = frostScratchPathB.apply {
-            rewind()
-            moveTo(cx - w * 0.105f * squashX, shoulderY + h * 0.032f)
-            quadraticTo(cx - w * 0.052f * squashX, shoulderY + h * 0.002f, cx, shoulderY + h * 0.044f)
-            quadraticTo(cx + w * 0.052f * squashX, shoulderY + h * 0.002f, cx + w * 0.105f * squashX, shoulderY + h * 0.032f)
-        }
-        drawPath(
-            path = neckline,
-            color = iceDiamond,
-            style = Stroke(width = (w * 0.018f).coerceAtLeast(1.3f), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        // Central diamond ice brooch at bodice center
-        val broochCenter = Offset(cx, shoulderY + h * 0.056f)
-        val br = w * 0.025f
-        val diamond = frostScratchPathC.apply {
-            rewind()
-            moveTo(broochCenter.x, broochCenter.y - br * 1.25f)
-            lineTo(broochCenter.x + br * 0.85f, broochCenter.y)
-            lineTo(broochCenter.x, broochCenter.y + br * 1.25f)
-            lineTo(broochCenter.x - br * 0.85f, broochCenter.y)
-            close()
-        }
-        drawPath(diamond, iceDiamond)
-        drawPath(diamond, gownPrimary, style = Stroke(width = (w * 0.008f).coerceAtLeast(0.75f)))
-
-        // Shimmering frosted waist sash
-        drawLine(
-            color = frostLight.copy(alpha = 0.88f),
-            start = Offset(cx - w * 0.082f * squashX, waistY),
-            end = Offset(cx + w * 0.082f * squashX, waistY),
-            strokeWidth = (w * 0.018f).coerceAtLeast(1.2f),
-            cap = StrokeCap.Round
-        )
-
-        // Delicate frosted neck & upper sheer ice-mesh collar
+        // Delicate neck
         drawLine(
             color = skinShade,
             start = Offset(cx, neckY - h * 0.008f),
-            end = Offset(cx, shoulderY + h * 0.022f),
-            strokeWidth = w * 0.064f,
+            end = Offset(cx, shoulderY + h * 0.020f),
+            strokeWidth = w * 0.062f,
             cap = StrokeCap.Round
         )
         drawLine(
             color = skinLight,
             start = Offset(cx, neckY - h * 0.008f),
-            end = Offset(cx, shoulderY + h * 0.020f),
-            strokeWidth = w * 0.054f,
+            end = Offset(cx, shoulderY + h * 0.018f),
+            strokeWidth = w * 0.052f,
+            cap = StrokeCap.Round
+        )
+        // Fine platinum collar necklace with a tiny solitaire diamond drop
+        val necklaceArc = frostScratchPathC.apply {
+            rewind()
+            moveTo(cx - w * 0.036f, shoulderY + h * 0.006f)
+            quadraticTo(cx, shoulderY + h * 0.024f, cx + w * 0.036f, shoulderY + h * 0.006f)
+        }
+        drawPath(
+            path = necklaceArc,
+            color = Color.White.copy(alpha = 0.88f),
+            style = Stroke(width = (w * 0.007f).coerceAtLeast(0.7f), cap = StrokeCap.Round)
+        )
+        drawCircle(Color(0xFF67E8F9), w * 0.010f, Offset(cx, shoulderY + h * 0.020f))
+        drawCircle(Color.White, w * 0.005f, Offset(cx, shoulderY + h * 0.020f))
+
+        // Main Haute-Couture Gown Silhouette (off-shoulder sweetheart bodice + graceful A-line column skirt)
+        val bodiceTopY = shoulderY + h * 0.028f
+        val gownPath = frostScratchPathA.apply {
+            rewind()
+            // Left sweetheart bust curve to center dip and right bust curve
+            moveTo(cx - w * 0.098f * squashX, bodiceTopY + h * 0.006f)
+            quadraticTo(
+                cx - w * 0.048f * squashX, bodiceTopY - h * 0.014f,
+                cx, bodiceTopY + h * 0.018f
+            )
+            quadraticTo(
+                cx + w * 0.048f * squashX, bodiceTopY - h * 0.014f,
+                cx + w * 0.098f * squashX, bodiceTopY + h * 0.006f
+            )
+            // Tailored corset waist taper
+            quadraticTo(
+                cx + w * 0.078f * squashX, (bodiceTopY + waistY) * 0.56f,
+                cx + w * 0.072f * squashX, waistY
+            )
+            // Fluid floor-sweeping satin A-line skirt
+            cubicTo(
+                cx + skirtW * 0.58f + gownSway * 0.35f, waistY + (hemY - waistY) * 0.34f,
+                cx + skirtW * 0.94f + gownSway * 0.85f, hemY - h * 0.065f,
+                cx + skirtW + gownSway, hemY - h * 0.006f
+            )
+            // Soft scalloped couture hem
+            quadraticTo(
+                cx + gownSway * 0.65f, hemY + h * 0.042f,
+                cx - skirtW + gownSway, hemY - h * 0.006f
+            )
+            cubicTo(
+                cx - skirtW * 0.94f + gownSway * 0.85f, hemY - h * 0.065f,
+                cx - skirtW * 0.58f + gownSway * 0.35f, waistY + (hemY - waistY) * 0.34f,
+                cx - w * 0.072f * squashX, waistY
+            )
+            quadraticTo(
+                cx - w * 0.078f * squashX, (bodiceTopY + waistY) * 0.56f,
+                cx - w * 0.098f * squashX, bodiceTopY + h * 0.006f
+            )
+            close()
+        }
+        // Rich luminous ombre silk gradient (soft ice-pearl bodice -> royal glacier/coat primary -> deep midnight sapphire hem)
+        drawPath(
+            path = gownPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    frostLight,
+                    gownPrimary,
+                    gownDeep,
+                    Color(0xFF0F172A)
+                ),
+                startY = bodiceTopY,
+                endY = hemY + h * 0.04f
+            )
+        )
+
+        // Subtle luminous aurora-chiffon center drape & vertical satin fold pleats (gives authentic luxury fabric depth)
+        val centerSatinDrape = frostScratchPathB.apply {
+            rewind()
+            moveTo(cx - w * 0.034f * squashX, waistY)
+            lineTo(cx + w * 0.034f * squashX, waistY)
+            cubicTo(
+                cx + skirtW * 0.34f + gownSway * 0.6f, waistY + (hemY - waistY) * 0.52f,
+                cx + skirtW * 0.48f + gownSway * 0.9f, hemY - h * 0.03f,
+                cx + skirtW * 0.46f + gownSway, hemY + h * 0.018f
+            )
+            quadraticTo(
+                cx + gownSway * 0.7f, hemY + h * 0.038f,
+                cx - skirtW * 0.46f + gownSway, hemY + h * 0.018f
+            )
+            cubicTo(
+                cx - skirtW * 0.48f + gownSway * 0.9f, hemY - h * 0.03f,
+                cx - skirtW * 0.34f + gownSway * 0.6f, waistY + (hemY - waistY) * 0.52f,
+                cx - w * 0.034f * squashX, waistY
+            )
+            close()
+        }
+        drawPath(
+            path = centerSatinDrape,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.38f),
+                    auroraMint.copy(alpha = 0.24f),
+                    auroraViolet.copy(alpha = 0.20f),
+                    Color.Transparent
+                ),
+                startY = waistY,
+                endY = hemY + h * 0.03f
+            )
+        )
+
+        // Four vertical couture silk pleat lines with soft pearlescent sheen
+        val pleatFractions = floatArrayOf(-0.56f, -0.24f, 0.24f, 0.56f)
+        for (pf in pleatFractions) {
+            val pleatCurve = frostScratchPathC.apply {
+                rewind()
+                moveTo(cx + pf * w * 0.056f * squashX, waistY + h * 0.010f)
+                quadraticTo(
+                    cx + pf * skirtW * 0.55f + gownSway * 0.5f,
+                    waistY + (hemY - waistY) * 0.52f,
+                    cx + pf * skirtW * 0.88f + gownSway * 0.9f,
+                    hemY + h * 0.004f
+                )
+            }
+            drawPath(
+                path = pleatCurve,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.42f),
+                        frostLight.copy(alpha = 0.22f),
+                        Color.Transparent
+                    ),
+                    startY = waistY,
+                    endY = hemY
+                ),
+                style = Stroke(width = (w * 0.0085f).coerceAtLeast(0.75f), cap = StrokeCap.Round)
+            )
+        }
+
+        // Delicate translucent draped chiffon peplum swags hugging the hips (high-fashion evening-gown detail)
+        for (side in listOf(-1f, 1f)) {
+            val hipSwag = frostScratchPathB.apply {
+                rewind()
+                moveTo(cx, waistY + h * 0.006f)
+                quadraticTo(
+                    cx + side * skirtW * 0.34f + gownSway * 0.25f,
+                    waistY + (hemY - waistY) * 0.26f,
+                    cx + side * skirtW * 0.64f + gownSway * 0.35f,
+                    waistY + (hemY - waistY) * 0.22f
+                )
+                quadraticTo(
+                    cx + side * skirtW * 0.42f + gownSway * 0.20f,
+                    waistY + (hemY - waistY) * 0.08f,
+                    cx + side * w * 0.072f * squashX,
+                    waistY
+                )
+                close()
+            }
+            drawPath(
+                path = hipSwag,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.52f),
+                        frostLight.copy(alpha = 0.32f),
+                        auroraViolet.copy(alpha = 0.18f)
+                    ),
+                    start = Offset(cx, waistY),
+                    end = Offset(cx + side * skirtW * 0.65f, waistY + (hemY - waistY) * 0.25f)
+                )
+            )
+            drawPath(
+                path = hipSwag,
+                color = Color.White.copy(alpha = 0.65f),
+                style = Stroke(width = (w * 0.007f).coerceAtLeast(0.7f), join = StrokeJoin.Round)
+            )
+        }
+
+        // Fine silver-diamond constellation embroidery along the lower hem
+        val hemBorder = frostScratchPathC.apply {
+            rewind()
+            moveTo(cx - skirtW * 0.92f + gownSway * 0.9f, hemY - h * 0.018f)
+            quadraticTo(
+                cx + gownSway * 0.65f,
+                hemY + h * 0.026f,
+                cx + skirtW * 0.92f + gownSway * 0.9f,
+                hemY - h * 0.018f
+            )
+        }
+        drawPath(
+            path = hemBorder,
+            color = Color.White.copy(alpha = 0.68f),
+            style = Stroke(width = (w * 0.008f).coerceAtLeast(0.75f), cap = StrokeCap.Round)
+        )
+        for (idx in -2..2) {
+            val t = idx / 2.5f
+            val hx = cx + t * skirtW * 0.78f + gownSway * 0.8f
+            val hy = hemY - h * 0.004f + (1f - t * t) * h * 0.016f
+            val tw = 0.65f + 0.35f * sin(fxPhase * 2.2f + idx)
+            drawStarSpark(Offset(hx, hy), w * 0.014f * tw, Color.White.copy(alpha = 0.88f * tw))
+        }
+
+        // Crisp couture gown outer contour
+        drawPath(
+            path = gownPath,
+            color = Color(0xFF0F172A).copy(alpha = 0.72f),
+            style = Stroke(width = contourW * 0.92f, join = StrokeJoin.Round)
+        )
+
+        // Sculpted Platinum-Crystal Sweetheart Neckline Piping & Off-Shoulder Draped Straps
+        val sweetheartTrim = frostScratchPathB.apply {
+            rewind()
+            moveTo(cx - w * 0.124f * squashX, bodiceTopY + h * 0.018f)
+            quadraticTo(
+                cx - w * 0.104f * squashX, bodiceTopY + h * 0.004f,
+                cx - w * 0.095f * squashX, bodiceTopY + h * 0.006f
+            )
+            quadraticTo(
+                cx - w * 0.048f * squashX, bodiceTopY - h * 0.014f,
+                cx, bodiceTopY + h * 0.018f
+            )
+            quadraticTo(
+                cx + w * 0.048f * squashX, bodiceTopY - h * 0.014f,
+                cx + w * 0.095f * squashX, bodiceTopY + h * 0.006f
+            )
+            quadraticTo(
+                cx + w * 0.104f * squashX, bodiceTopY + h * 0.004f,
+                cx + w * 0.124f * squashX, bodiceTopY + h * 0.018f
+            )
+        }
+        drawPath(
+            path = sweetheartTrim,
+            color = Color.White.copy(alpha = 0.92f),
+            style = Stroke(width = (w * 0.014f).coerceAtLeast(1.1f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = sweetheartTrim,
+            color = Color(0xFF67E8F9).copy(alpha = 0.75f),
+            style = Stroke(width = (w * 0.006f).coerceAtLeast(0.6f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        // Subtle vertical corset boning sheen on bodice
+        drawLine(
+            color = Color.White.copy(alpha = 0.35f),
+            start = Offset(cx - w * 0.036f * squashX, bodiceTopY + h * 0.008f),
+            end = Offset(cx - w * 0.028f * squashX, waistY - h * 0.004f),
+            strokeWidth = (w * 0.006f).coerceAtLeast(0.6f),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.35f),
+            start = Offset(cx + w * 0.036f * squashX, bodiceTopY + h * 0.008f),
+            end = Offset(cx + w * 0.028f * squashX, waistY - h * 0.004f),
+            strokeWidth = (w * 0.006f).coerceAtLeast(0.6f),
             cap = StrokeCap.Round
         )
 
-        // Arms, conjuring hand, and floating fractal snowflake orb
+        // Petite Diamond-Cut Solitaire Prism Brooch at Sweetheart Center
+        drawFacetedPrism(
+            center = Offset(cx, bodiceTopY + h * 0.020f),
+            radius = w * 0.022f,
+            rotationDeg = 0f,
+            primaryColor = Color(0xFF67E8F9),
+            highlightColor = Color.White,
+            alpha = 0.98f,
+            spectrumAccent = auroraViolet
+        )
+
+        // Sleek Platinum Filigree Waist Sash with Center Prism Clasp
+        val waistBelt = frostScratchPathC.apply {
+            rewind()
+            moveTo(cx - w * 0.073f * squashX, waistY - h * 0.002f)
+            quadraticTo(cx, waistY + h * 0.016f, cx + w * 0.073f * squashX, waistY - h * 0.002f)
+        }
+        drawPath(
+            path = waistBelt,
+            color = Color.White.copy(alpha = 0.92f),
+            style = Stroke(width = (w * 0.016f).coerceAtLeast(1.2f), cap = StrokeCap.Round)
+        )
+        drawPath(
+            path = waistBelt,
+            color = auroraMint.copy(alpha = 0.78f),
+            style = Stroke(width = (w * 0.007f).coerceAtLeast(0.65f), cap = StrokeCap.Round)
+        )
+        drawFacetedPrism(
+            center = Offset(cx, waistY + h * 0.009f),
+            radius = w * 0.018f,
+            rotationDeg = 45f,
+            primaryColor = auroraMint,
+            highlightColor = Color.White,
+            alpha = 0.95f
+        )
+
+        // 3. Graceful Arms with Sheer Iridescent Chiffon Bishop Sleeves & Pearl Cuffs
         val castLift = if (isHappy || isTrickExcited) 1f else extraPose
         // Left arm (her right): poised gently outward, sweeps high when casting/cheering!
-        val leftShoulder = Offset(cx - w * 0.110f * squashX, shoulderY + h * 0.024f)
+        val leftShoulder = Offset(cx - w * 0.110f * squashX, shoulderY + h * 0.022f)
         val leftAngle = 24f + sin(fxPhase) * 5f + castLift * 88f
         val leftHandPos = run {
             val rad = Math.toRadians((90.0 + leftAngle))
             val len = w * 0.165f
             Offset(leftShoulder.x + (cos(rad) * len).toFloat(), leftShoulder.y + (sin(rad) * len).toFloat())
         }
-        // Sheer crystalline sleeve + delicate hand
-        drawLine(
-            color = frostLight.copy(alpha = 0.88f),
-            start = leftShoulder,
-            end = Offset((leftShoulder.x + leftHandPos.x) * 0.5f, (leftShoulder.y + leftHandPos.y) * 0.5f),
-            strokeWidth = w * 0.048f,
-            cap = StrokeCap.Round
-        )
+        val leftElbow = Offset((leftShoulder.x + leftHandPos.x) * 0.54f, (leftShoulder.y + leftHandPos.y) * 0.54f)
+        // Bare arm inside sheer chiffon bishop sleeve
         drawLine(
             color = skinLight,
-            start = Offset((leftShoulder.x + leftHandPos.x) * 0.45f, (leftShoulder.y + leftHandPos.y) * 0.45f),
+            start = leftShoulder,
             end = leftHandPos,
-            strokeWidth = w * 0.036f,
+            strokeWidth = w * 0.032f,
             cap = StrokeCap.Round
         )
-        drawCircle(skinLight, w * 0.026f, leftHandPos)
+        // Sheer billowy chiffon sleeve overlay from off-shoulder to wrist
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    frostLight.copy(alpha = 0.62f),
+                    gownPrimary.copy(alpha = 0.46f),
+                    auroraViolet.copy(alpha = 0.36f)
+                ),
+                start = leftShoulder,
+                end = leftHandPos
+            ),
+            start = leftShoulder,
+            end = Offset((leftElbow.x + leftHandPos.x) * 0.52f, (leftElbow.y + leftHandPos.y) * 0.52f),
+            strokeWidth = w * 0.056f,
+            cap = StrokeCap.Round
+        )
+        // Platinum pearl wrist cuff
+        drawCircle(Color.White, w * 0.020f, Offset((leftElbow.x + leftHandPos.x) * 0.56f, (leftElbow.y + leftHandPos.y) * 0.56f))
+        drawCircle(skinLight, w * 0.024f, leftHandPos)
 
-        // Right arm (her left): ALWAYS gracefully raised conjuring shimmering crystal frost!
-        val rightShoulder = Offset(cx + w * 0.110f * squashX, shoulderY + h * 0.024f)
+        // Right arm (her left): gracefully raised channeling refracted aurora prism light!
+        val rightShoulder = Offset(cx + w * 0.110f * squashX, shoulderY + h * 0.022f)
         val rightAngle = -58f - sin(fxPhase * 1.15f) * 8f - castLift * 44f
         val rightHandPos = run {
             val rad = Math.toRadians((90.0 + rightAngle))
             val len = w * 0.180f
             Offset(rightShoulder.x + (cos(rad) * len).toFloat(), rightShoulder.y + (sin(rad) * len).toFloat())
         }
-        drawLine(
-            color = frostLight.copy(alpha = 0.88f),
-            start = rightShoulder,
-            end = Offset((rightShoulder.x + rightHandPos.x) * 0.5f, (rightShoulder.y + rightHandPos.y) * 0.5f),
-            strokeWidth = w * 0.048f,
-            cap = StrokeCap.Round
-        )
+        val rightElbow = Offset((rightShoulder.x + rightHandPos.x) * 0.54f, (rightShoulder.y + rightHandPos.y) * 0.54f)
         drawLine(
             color = skinLight,
-            start = Offset((rightShoulder.x + rightHandPos.x) * 0.45f, (rightShoulder.y + rightHandPos.y) * 0.45f),
+            start = rightShoulder,
             end = rightHandPos,
-            strokeWidth = w * 0.036f,
+            strokeWidth = w * 0.032f,
             cap = StrokeCap.Round
         )
-        drawCircle(skinLight, w * 0.026f, rightHandPos)
-
-        // LIVE CONJURED FLOATING 6-POINT FRACTAL SNOWFLAKE ORB ABOVE HER MAGIC PALM!
-        val orbCenter = Offset(
-            rightHandPos.x + w * 0.045f,
-            rightHandPos.y - h * (0.072f + sin(fxPhase * 2f) * 0.012f)
+        drawLine(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    frostLight.copy(alpha = 0.62f),
+                    gownPrimary.copy(alpha = 0.46f),
+                    auroraViolet.copy(alpha = 0.36f)
+                ),
+                start = rightShoulder,
+                end = rightHandPos
+            ),
+            start = rightShoulder,
+            end = Offset((rightElbow.x + rightHandPos.x) * 0.52f, (rightElbow.y + rightHandPos.y) * 0.52f),
+            strokeWidth = w * 0.056f,
+            cap = StrokeCap.Round
         )
-        val orbR = w * (0.075f + extraPose * 0.032f + if (isFever) 0.018f else 0f)
-        // Soft ice-magic glow
-        if (cache != null && extraPose <= 0.001f) {
-            val orbBrush = when {
-                isFever -> cache.orbBrushFever
-                isHappy -> cache.orbBrushHappy
-                else -> cache.orbBrushIdle
-            }
-            translate(left = orbCenter.x, top = orbCenter.y) {
-                drawCircle(
-                    brush = orbBrush,
-                    radius = orbR * 2.1f,
-                    center = Offset.Zero
-                )
-            }
-        } else {
+        drawCircle(Color.White, w * 0.020f, Offset((rightElbow.x + rightHandPos.x) * 0.56f, (rightElbow.y + rightHandPos.y) * 0.56f))
+        drawCircle(skinLight, w * 0.024f, rightHandPos)
+
+        // LIVE CONJURED SPINNING 3D FACETED DIAMOND PRISM & REFRACTING RAINBOW LIGHT RINGS!
+        val orbCenter = Offset(
+            rightHandPos.x + w * 0.048f,
+            rightHandPos.y - h * (0.076f + sin(fxPhase * 2f) * 0.014f)
+        )
+        val orbR = w * (0.078f + extraPose * 0.034f + if (isFever) 0.020f else 0f)
+        // Radiant spectrum halo around the floating prism
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color(0xFF34D399).copy(alpha = 0.44f * magicIntensity.coerceAtMost(1f)),
+                    auroraViolet.copy(alpha = 0.30f),
+                    Color.Transparent
+                ),
+                center = orbCenter,
+                radius = orbR * 2.25f
+            ),
+            radius = orbR * 2.25f,
+            center = orbCenter
+        )
+        // Refracting tilted spectrum orbit ring around the prism
+        rotate(degrees = (fxPhase * 36f) % 360f, pivot = orbCenter) {
+            drawOval(
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color(0xFF34D399),
+                        Color(0xFF38BDF8),
+                        Color(0xFFA78BFA),
+                        Color(0xFFF472B6),
+                        Color(0xFFFDE047),
+                        Color(0xFF34D399)
+                    ),
+                    center = orbCenter
+                ),
+                topLeft = Offset(orbCenter.x - orbR * 1.48f, orbCenter.y - orbR * 0.52f),
+                size = Size(orbR * 2.96f, orbR * 1.04f),
+                style = Stroke(width = (w * 0.013f).coerceAtLeast(1.0f))
+            )
+        }
+        // Spinning 3D faceted diamond prism hovering right above her open palm!
+        drawFacetedPrism(
+            center = orbCenter,
+            radius = orbR * 0.96f,
+            rotationDeg = sin(fxPhase * 1.5f) * 18f,
+            primaryColor = Color(0xFF38BDF8),
+            highlightColor = Color.White,
+            alpha = 1f,
+            spectrumAccent = Color(0xFFA78BFA)
+        )
+
+        // Secondary twin prism-bloom above left hand during Cheer/Victory/Fever/Tricks!
+        if (castLift > 0.25f) {
+            val leftOrb = Offset(leftHandPos.x - w * 0.032f, leftHandPos.y - h * 0.068f)
+            val lR = w * 0.068f * castLift
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.85f),
-                        gownPrimary.copy(alpha = 0.55f * magicIntensity.coerceAtMost(1f)),
-                        auroraMint.copy(alpha = 0.22f),
-                        Color.Transparent
-                    ),
-                    center = orbCenter,
-                    radius = orbR * 2.1f
+                    colors = listOf(Color(0xFFA78BFA).copy(alpha = 0.62f * castLift), Color.Transparent),
+                    center = leftOrb,
+                    radius = lR * 2.2f
                 ),
-                radius = orbR * 2.1f,
-                center = orbCenter
+                radius = lR * 2.2f,
+                center = leftOrb
             )
-        }
-        // Spinning crystalline fractal snowflake right above her hand!
-        drawFractalSnowflake(
-            center = orbCenter,
-            radius = orbR,
-            rotationDeg = (fxPhase * 57.3f) % 360f,
-            color = Color.White,
-            strokeWidth = (w * 0.012f).coerceAtLeast(1.0f),
-            detailed = true
-        )
-        drawCircle(frostLight, orbR * 0.24f, orbCenter)
-
-        // Secondary twin frost-bloom above left hand during Cheer/Victory/Fever/Tricks!
-        if (castLift > 0.25f) {
-            val leftOrb = Offset(leftHandPos.x - w * 0.03f, leftHandPos.y - h * 0.065f)
-            val lR = w * 0.065f * castLift
-            if (cache != null && castLift >= 0.999f) {
-                translate(left = leftOrb.x, top = leftOrb.y) {
-                    drawCircle(
-                        brush = cache.leftOrbBrushFull,
-                        radius = lR * 2.2f,
-                        center = Offset.Zero
-                    )
-                }
-            } else {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(gownPrimary.copy(alpha = 0.65f * castLift), Color.Transparent),
-                        center = leftOrb,
-                        radius = lR * 2.2f
-                    ),
-                    radius = lR * 2.2f,
-                    center = leftOrb
-                )
-            }
-            drawFractalSnowflake(
+            drawFacetedPrism(
                 center = leftOrb,
-                radius = lR,
-                rotationDeg = -(fxPhase * 68f) % 360f,
-                color = iceDiamond.copy(alpha = castLift),
-                strokeWidth = (w * 0.011f).coerceAtLeast(0.9f),
-                detailed = false
+                radius = lR * 0.92f,
+                rotationDeg = -(fxPhase * 48f) % 360f,
+                primaryColor = Color(0xFF34D399),
+                highlightColor = Color.White,
+                alpha = castLift,
+                spectrumAccent = Color(0xFFF472B6)
             )
         }
 
-        // Swirling gossamer frost magic ribbon weaving gracefully from her magic palm
-        val ribbonWave = sin(fxPhase * 1.5f) * w * 0.045f
-        val frostRibbon = frostScratchPathC.apply {
+        // Swirling iridescent rainbow aurora light ribbon weaving from her conjured prism
+        val ribbonWave = sin(fxPhase * 1.6f) * w * 0.048f
+        val auroraRibbon = frostScratchPathC.apply {
             rewind()
-            moveTo(rightHandPos.x, rightHandPos.y)
+            moveTo(orbCenter.x, orbCenter.y)
             cubicTo(
-                orbCenter.x + w * 0.14f, orbCenter.y - h * 0.08f + ribbonWave,
-                cx + w * 0.28f, headCenterY - h * 0.05f - ribbonWave,
-                cx + w * 0.08f, headTop - h * 0.07f + ribbonWave * 0.4f
+                orbCenter.x + w * 0.15f, orbCenter.y - h * 0.09f + ribbonWave,
+                cx + w * 0.28f, headCenterY - h * 0.06f - ribbonWave,
+                cx + w * 0.06f, headTop - h * 0.08f + ribbonWave * 0.4f
             )
         }
         drawPath(
-            path = frostRibbon,
+            path = auroraRibbon,
             brush = Brush.linearGradient(
-                colors = cache?.ribbonColors ?: listOf(
-                    Color.White.copy(alpha = 0.85f),
-                    gownPrimary.copy(alpha = 0.55f),
-                    auroraMint.copy(alpha = 0.35f),
+                colors = listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    Color(0xFF34D399).copy(alpha = 0.72f),
+                    Color(0xFF38BDF8).copy(alpha = 0.65f),
+                    Color(0xFFA78BFA).copy(alpha = 0.50f),
+                    Color(0xFFF472B6).copy(alpha = 0.28f),
                     Color.Transparent
                 ),
-                start = rightHandPos,
-                end = Offset(cx + w * 0.08f, headTop - h * 0.07f)
+                start = orbCenter,
+                end = Offset(cx + w * 0.06f, headTop - h * 0.08f)
             ),
-            style = Stroke(width = (w * (0.020f + extraPose * 0.014f)).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+            style = Stroke(width = (w * (0.022f + extraPose * 0.015f)).coerceAtLeast(1.5f), cap = StrokeCap.Round)
         )
 
-        // Platinum-silver woven side braid draping over her left shoulder
-        val braidStartX = cx - headR * 0.72f
-        val braidStartY = headCenterY + headR * 0.54f
-        var prevBx = braidStartX
-        var prevBy = braidStartY
-        for (seg in 0 until 5) {
-            val t = seg / 4f
-            val sway = sin(fxPhase * 1.3f - seg * 0.55f) * w * (0.014f + t * 0.020f + extraPose * 0.015f)
-            val bx = braidStartX - w * (0.015f * t) + sway
-            val by = braidStartY + h * (0.056f * (seg + 1))
-            val segR = w * (0.044f - t * 0.014f)
-            // Soft outer braid shadow
-            drawOval(
-                color = hairShade,
-                topLeft = Offset(bx - segR * 1.05f, by - segR * 0.82f),
-                size = Size(segR * 2.1f, segR * 1.75f)
+        // 4. Modern Stylish Front-Draped Loose S-Wave Locks (replaces Elsa side-braid!)
+        fun drawFrontLooseWaveLock(side: Float) {
+            val lockSway = sin(fxPhase * 1.35f + side * 0.9f) * w * (0.012f + extraPose * 0.012f)
+            val startX = cx + side * headR * 0.84f
+            val startY = headCenterY + headR * 0.26f
+            val endY = waistY + h * 0.035f
+            val lockPath = frostScratchPathB.apply {
+                rewind()
+                moveTo(startX - side * w * 0.024f, startY)
+                cubicTo(
+                    startX + side * w * 0.052f, shoulderY - h * 0.010f,
+                    startX + side * w * 0.012f + lockSway * 0.6f, shoulderY + h * 0.065f,
+                    startX + side * w * 0.036f + lockSway, endY
+                )
+                quadraticTo(
+                    startX + side * w * 0.004f + lockSway, endY + h * 0.018f,
+                    startX - side * w * 0.016f + lockSway * 0.8f, endY - h * 0.010f
+                )
+                cubicTo(
+                    startX - side * w * 0.034f + lockSway * 0.5f, shoulderY + h * 0.055f,
+                    startX - side * w * 0.006f, shoulderY + h * 0.004f,
+                    startX - side * w * 0.024f, startY
+                )
+                close()
+            }
+            drawPath(
+                path = lockPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(hairHighlight, hairBase, hairShade),
+                    startY = startY,
+                    endY = endY + h * 0.02f
+                )
             )
-            // Woven pearl-platinum plait lobe
-            if (cache != null) {
-                translate(left = bx, top = by) {
-                    drawOval(
-                        brush = cache.braidBrushes[seg],
-                        topLeft = Offset(-segR * 0.94f, -segR * 0.78f),
-                        size = Size(segR * 1.88f, segR * 1.56f)
-                    )
-                }
-            } else {
-                drawOval(
-                    brush = Brush.linearGradient(
-                        colors = FROST_HAIR_COLORS,
-                        start = Offset(bx - segR, by - segR),
-                        end = Offset(bx + segR, by + segR)
-                    ),
-                    topLeft = Offset(bx - segR * 0.94f, by - segR * 0.78f),
-                    size = Size(segR * 1.88f, segR * 1.56f)
+            // Glossy S-wave specular strand highlight
+            val highlightCurve = frostScratchPathC.apply {
+                rewind()
+                moveTo(startX + side * w * 0.006f, startY + h * 0.018f)
+                quadraticTo(
+                    startX + side * w * 0.028f + lockSway * 0.4f,
+                    shoulderY + h * 0.035f,
+                    startX + side * w * 0.014f + lockSway * 0.8f,
+                    endY - h * 0.022f
                 )
             }
-            // Tiny woven plait cross-crease
-            drawLine(
-                color = hairShade.copy(alpha = 0.85f),
-                start = Offset(bx - segR * 0.45f, by - segR * 0.25f),
-                end = Offset(bx + segR * 0.45f, by + segR * 0.25f),
-                strokeWidth = (w * 0.007f).coerceAtLeast(0.7f),
-                cap = StrokeCap.Round
+            drawPath(
+                path = highlightCurve,
+                color = Color.White.copy(alpha = 0.82f),
+                style = Stroke(width = (w * 0.010f).coerceAtLeast(0.8f), cap = StrokeCap.Round)
             )
-            // Micro snowflake hair jewels nestled on segments 1 & 3
-            if (seg == 1 || seg == 3) {
-                drawStarSpark(Offset(bx, by), w * 0.020f, gownPrimary)
-                drawCircle(Color.White, w * 0.008f, Offset(bx, by))
-            }
-            prevBx = bx
-            prevBy = by
+            drawPath(
+                path = lockPath,
+                color = Color(0xFF94A3B8).copy(alpha = 0.68f),
+                style = Stroke(width = contourW * 0.78f, join = StrokeJoin.Round)
+            )
         }
-        // Tapered silky braid tail tip + icy crystal ribbon clasp
-        val tailPath = frostScratchPathC.apply {
-            rewind()
-            moveTo(prevBx - w * 0.022f, prevBy + w * 0.012f)
-            quadraticTo(prevBx + sin(fxPhase * 1.4f - 2.6f) * w * 0.025f, prevBy + h * 0.068f, prevBx - w * 0.004f, prevBy + h * 0.075f)
-            quadraticTo(prevBx + w * 0.024f, prevBy + h * 0.032f, prevBx + w * 0.022f, prevBy + w * 0.012f)
-            close()
-        }
-        drawPath(tailPath, hairBase)
-        drawCircle(gownPrimary, w * 0.015f, Offset(prevBx, prevBy + w * 0.012f))
-        drawCircle(Color.White, w * 0.007f, Offset(prevBx, prevBy + w * 0.012f))
+        drawFrontLooseWaveLock(-1f)
+        drawFrontLooseWaveLock(1f)
 
         // Face, glacier eyes, winged lashes, and bangs
         if (cache != null) {
@@ -992,157 +1245,301 @@ internal fun DrawScope.drawFrostQueenMascot(
             }
         }
 
-        // SCULPTED SWEPT PLATINUM-SILVER FRONT HAIR & ROYAL SIDE BANGS!
-        if (cache != null) {
-            translate(left = cx, top = headCenterY) {
-                val bangsPath = frostScratchPathA.apply {
-                    rewind()
-                    moveTo(-headR * 1.06f, headR * 0.14f)
-                    cubicTo(
-                        -headR * 1.08f, -headR * 0.88f,
-                        -headR * 0.36f, -headR * 1.30f,
-                        headR * 0.16f, -headR * 1.18f
-                    )
-                    cubicTo(
-                        headR * 0.82f, -headR * 1.14f,
-                        headR * 1.12f, -headR * 0.58f,
-                        headR * 1.04f, headR * 0.16f
-                    )
-                    quadraticTo(
-                        headR * 0.82f, -headR * 0.42f,
-                        headR * 0.32f, -headR * 0.48f
-                    )
-                    quadraticTo(
-                        -headR * 0.06f, -headR * 0.24f,
-                        -headR * 0.48f, -headR * 0.46f
-                    )
-                    quadraticTo(
-                        -headR * 0.86f, -headR * 0.34f,
-                        -headR * 1.06f, headR * 0.14f
-                    )
-                    close()
-                }
-                drawPath(path = bangsPath, brush = cache.bangsBrush)
-                val hairSheen = frostScratchPathB.apply {
-                    rewind()
-                    moveTo(-headR * 0.46f, -headR * 0.90f)
-                    quadraticTo(headR * 0.08f, -headR * 1.08f, headR * 0.56f, -headR * 0.84f)
-                }
-                drawPath(
-                    hairSheen,
-                    Color.White.copy(alpha = 0.85f),
-                    style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
-                )
-                drawPath(
-                    path = bangsPath,
-                    color = Color(0xFF94A3B8).copy(alpha = 0.72f),
-                    style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
-                )
-            }
-        } else {
-            val bangsPath = frostScratchPathA.apply {
+        // MODERN VOLUMINOUS PLATINUM CURTAIN-WAVE BANGS & CHEEK-FRAMING TENDRILS!
+        fun DrawScope.drawModernPlatinumCurtainWavesLocal(bangsBrush: Brush) {
+            // Sweeping right curtain-wave bang with long cheek-framing tendril
+            val rightCurtain = frostScratchPathA.apply {
                 rewind()
-                moveTo(cx - headR * 1.06f, headCenterY + headR * 0.14f)
-                // Sweeping up over left temple to sculpted crown crest
+                moveTo(-headR * 0.14f, -headR * 1.12f)
                 cubicTo(
-                    cx - headR * 1.08f, headCenterY - headR * 0.88f,
-                    cx - headR * 0.36f, headTop - headR * 0.30f,
-                    cx + headR * 0.16f, headTop - headR * 0.18f
+                    headR * 0.34f, -headR * 1.32f,
+                    headR * 0.94f, -headR * 1.12f,
+                    headR * 1.14f, -headR * 0.44f
                 )
-                // Dramatic high swept princess swoop across right crown
                 cubicTo(
-                    cx + headR * 0.82f, headTop - headR * 0.14f,
-                    cx + headR * 1.12f, headCenterY - headR * 0.58f,
-                    cx + headR * 1.04f, headCenterY + headR * 0.16f
+                    headR * 1.24f, headR * 0.04f,
+                    headR * 1.14f, headR * 0.38f,
+                    headR * 0.94f, headR * 0.54f
                 )
-                // Framing right cheek inward sweep
+                // Feathered tendril tip curving outward into front shoulder waves
                 quadraticTo(
-                    cx + headR * 0.82f, headCenterY - headR * 0.42f,
-                    cx + headR * 0.32f, headCenterY - headR * 0.48f
+                    headR * 0.88f, headR * 0.18f,
+                    headR * 0.82f, -headR * 0.22f
                 )
-                // Delicate parted princess bang curve
-                quadraticTo(
-                    cx - headR * 0.06f, headCenterY - headR * 0.24f,
-                    cx - headR * 0.48f, headCenterY - headR * 0.46f
-                )
-                quadraticTo(
-                    cx - headR * 0.86f, headCenterY - headR * 0.34f,
-                    cx - headR * 1.06f, headCenterY + headR * 0.14f
+                cubicTo(
+                    headR * 0.64f, -headR * 0.56f,
+                    headR * 0.22f, -headR * 0.44f,
+                    -headR * 0.14f, -headR * 0.72f
                 )
                 close()
             }
+            drawPath(path = rightCurtain, brush = bangsBrush)
             drawPath(
-                path = bangsPath,
-                brush = Brush.verticalGradient(
-                    colors = FROST_HAIR_COLORS,
-                    startY = headTop - headR * 0.25f,
-                    endY = headCenterY + headR * 0.16f
-                )
+                path = rightCurtain,
+                color = Color(0xFF94A3B8).copy(alpha = 0.68f),
+                style = Stroke(width = contourW * 0.85f, join = StrokeJoin.Round)
             )
-            // Pearlescent hair crown specular ribbon sheen
+
+            // Airy left curtain-wave bang with face-framing S-tendril
+            val leftCurtain = frostScratchPathA.apply {
+                rewind()
+                moveTo(-headR * 0.12f, -headR * 1.12f)
+                cubicTo(
+                    -headR * 0.56f, -headR * 1.26f,
+                    -headR * 1.02f, -headR * 0.96f,
+                    -headR * 1.14f, -headR * 0.38f
+                )
+                cubicTo(
+                    -headR * 1.22f, headR * 0.06f,
+                    -headR * 1.12f, headR * 0.36f,
+                    -headR * 0.94f, headR * 0.50f
+                )
+                quadraticTo(
+                    -headR * 0.88f, headR * 0.14f,
+                    -headR * 0.80f, -headR * 0.24f
+                )
+                cubicTo(
+                    -headR * 0.60f, -headR * 0.54f,
+                    -headR * 0.30f, -headR * 0.48f,
+                    -headR * 0.12f, -headR * 0.72f
+                )
+                close()
+            }
+            drawPath(path = leftCurtain, brush = bangsBrush)
+            drawPath(
+                path = leftCurtain,
+                color = Color(0xFF94A3B8).copy(alpha = 0.68f),
+                style = Stroke(width = contourW * 0.85f, join = StrokeJoin.Round)
+            )
+
+            // Glossy platinum-white curtain wave specular ribbons
             val hairSheen = frostScratchPathB.apply {
                 rewind()
-                moveTo(cx - headR * 0.46f, headTop + headR * 0.10f)
-                quadraticTo(cx + headR * 0.08f, headTop - headR * 0.08f, cx + headR * 0.56f, headTop + headR * 0.16f)
+                moveTo(-headR * 0.04f, -headR * 0.98f)
+                quadraticTo(headR * 0.48f, -headR * 1.12f, headR * 0.92f, -headR * 0.54f)
+                moveTo(-headR * 0.20f, -headR * 0.94f)
+                quadraticTo(-headR * 0.64f, -headR * 1.02f, -headR * 0.94f, -headR * 0.48f)
             }
             drawPath(
                 hairSheen,
-                Color.White.copy(alpha = 0.85f),
-                style = Stroke(width = (w * 0.022f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = bangsPath,
-                color = Color(0xFF94A3B8).copy(alpha = 0.72f),
-                style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
+                Color.White.copy(alpha = 0.88f),
+                style = Stroke(width = (w * 0.020f).coerceAtLeast(1.3f), cap = StrokeCap.Round)
             )
         }
 
-        // Equippable hats (including Freya's Glacier Diadem)
+        if (cache != null) {
+            translate(left = cx, top = headCenterY) {
+                drawModernPlatinumCurtainWavesLocal(cache.bangsBrush)
+            }
+        } else {
+            val fallbackBangsBrush = Brush.verticalGradient(
+                colors = FROST_HAIR_COLORS,
+                startY = -headR * 1.28f,
+                endY = headR * 0.56f
+            )
+            translate(left = cx, top = headCenterY) {
+                drawModernPlatinumCurtainWavesLocal(fallbackBangsBrush)
+            }
+        }
+
+        // Equippable hats (including Freya's Prism Crown & Borealis Halo)
         if (effectiveHat == "hat_none") {
-            // Subtle innate diamond snowflake hair-crest sparkle
-            drawFractalSnowflake(
+            // Subtle innate faceted prism hairpin sparkle
+            drawFacetedPrism(
                 center = Offset(cx - headR * 0.38f, headTop + headR * 0.08f),
                 radius = w * 0.032f,
-                rotationDeg = (fxPhase * 20f) % 360f,
-                color = frostLight,
-                strokeWidth = (w * 0.009f).coerceAtLeast(0.8f),
-                detailed = false
+                rotationDeg = sin(fxPhase * 1.4f) * 14f,
+                primaryColor = Color(0xFF38BDF8),
+                highlightColor = Color.White,
+                alpha = 0.95f,
+                spectrumAccent = auroraViolet
             )
         } else {
             drawMascotHat(effectiveHat, "mascot_frost_queen", cx, headTop - headR * 0.12f, headR * 2.0f, eyeY, w, h, frostCache = cache)
         }
     }
 
-    // Foreground rising frost motes and drifting micro snowflakes
+    // Foreground rising rainbow aurora sparks and spinning translucent diamond prisms
     val twoPi = (2.0 * PI).toFloat()
+    val prismColors = listOf(Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFFF472B6))
     for (i in 0 until 4) {
         val norm = ((fxPhase / twoPi) + i * 0.25f) % 1f
         val mx = w * (0.14f + i * 0.24f) + sin(fxPhase + i * 1.7f) * w * 0.035f
         val my = h * (0.86f - norm * 0.72f)
         val fade = sin(norm * PI).toFloat().coerceIn(0f, 1f)
         if (i % 2 == 0) {
-            drawFractalSnowflake(
+            drawFacetedPrism(
                 center = Offset(mx, my),
-                radius = w * (0.026f + extraPose * 0.010f),
+                radius = w * (0.028f + extraPose * 0.011f),
                 rotationDeg = (fxPhase * 42f + i * 55f) % 360f,
-                color = Color.White.copy(alpha = 0.85f * fade),
-                strokeWidth = (w * 0.008f).coerceAtLeast(0.75f),
-                detailed = false
+                primaryColor = prismColors[i % prismColors.size],
+                highlightColor = Color.White,
+                alpha = 0.88f * fade,
+                spectrumAccent = prismColors[(i + 2) % prismColors.size]
             )
         } else {
             drawStarSpark(
                 center = Offset(mx, my),
                 r = w * 0.028f * fade,
-                color = if (i == 1) frostLight.copy(alpha = 0.90f * fade) else auroraMint.copy(alpha = 0.85f * fade)
+                color = prismColors[i % prismColors.size].copy(alpha = 0.90f * fade)
             )
         }
     }
 }
 
 /**
- * Draws a crisp, symmetrical 6-point crystalline fractal snowflake at [center].
- * Reused across Freya's live conjuring hand, her Borealis Snowfall FX, tap trick bursts,
- * Glacier Diadem tiara, and Aurora unlock reveal.
+ * Draws a luminous 3D-shaded octahedral diamond prism with refracting spectrum facets.
+ */
+internal fun DrawScope.drawFacetedPrism(
+    center: Offset,
+    radius: Float,
+    rotationDeg: Float = 0f,
+    primaryColor: Color = Color(0xFF5EEAD4),
+    highlightColor: Color = Color.White,
+    alpha: Float = 1f,
+    spectrumAccent: Color = Color(0xFFA78BFA)
+) {
+    if (radius <= 0.6f || alpha <= 0.01f) return
+    rotate(degrees = rotationDeg, pivot = center) {
+        val top = Offset(center.x, center.y - radius * 1.32f)
+        val bot = Offset(center.x, center.y + radius * 1.32f)
+        val left = Offset(center.x - radius * 0.78f, center.y)
+        val right = Offset(center.x + radius * 0.78f, center.y)
+        val innerLeft = Offset(center.x - radius * 0.24f, center.y - radius * 0.14f)
+        val innerRight = Offset(center.x + radius * 0.24f, center.y + radius * 0.14f)
+
+        // Left lit prism facet
+        val leftFacet = frostScratchPathA.apply {
+            rewind()
+            moveTo(top.x, top.y)
+            lineTo(left.x, left.y)
+            lineTo(bot.x, bot.y)
+            lineTo(innerLeft.x, innerLeft.y)
+            close()
+        }
+        drawPath(leftFacet, highlightColor.copy(alpha = 0.92f * alpha))
+
+        // Right refracted spectrum facet
+        val rightFacet = frostScratchPathB.apply {
+            rewind()
+            moveTo(top.x, top.y)
+            lineTo(right.x, right.y)
+            lineTo(bot.x, bot.y)
+            lineTo(innerRight.x, innerRight.y)
+            close()
+        }
+        drawPath(rightFacet, spectrumAccent.copy(alpha = 0.80f * alpha))
+
+        // Central translucent crystal core diamond
+        val core = frostScratchPathC.apply {
+            rewind()
+            moveTo(top.x, top.y)
+            lineTo(innerRight.x, innerRight.y)
+            lineTo(bot.x, bot.y)
+            lineTo(innerLeft.x, innerLeft.y)
+            close()
+        }
+        drawPath(core, primaryColor.copy(alpha = 0.88f * alpha))
+
+        // Crisp diamond facet outline & ridge glint
+        val outline = frostScratchPathA.apply {
+            rewind()
+            moveTo(top.x, top.y)
+            lineTo(right.x, right.y)
+            lineTo(bot.x, bot.y)
+            lineTo(left.x, left.y)
+            close()
+        }
+        drawPath(
+            path = outline,
+            color = highlightColor.copy(alpha = 0.94f * alpha),
+            style = Stroke(width = (radius * 0.11f).coerceAtLeast(0.8f), join = StrokeJoin.Round)
+        )
+        drawLine(
+            color = highlightColor.copy(alpha = 0.78f * alpha),
+            start = left,
+            end = right,
+            strokeWidth = (radius * 0.08f).coerceAtLeast(0.65f)
+        )
+    }
+}
+
+/**
+ * Draws a luminous 8-point geometric Aurora Prism Mandala with nested spectrum rings and diamond petals.
+ */
+internal fun DrawScope.drawAuroraPrismMandala(
+    center: Offset,
+    radius: Float,
+    rotationDeg: Float,
+    primaryColor: Color,
+    accentColor: Color,
+    strokeWidth: Float
+) {
+    if (radius <= 2f) return
+    val baseRad = Math.toRadians(rotationDeg.toDouble())
+
+    // Outer & inner geometric spectrum rings
+    drawCircle(
+        color = accentColor.copy(alpha = (accentColor.alpha * 0.55f).coerceIn(0f, 1f)),
+        radius = radius * 0.84f,
+        center = center,
+        style = Stroke(width = strokeWidth * 0.85f)
+    )
+    drawCircle(
+        color = primaryColor.copy(alpha = (primaryColor.alpha * 0.75f).coerceIn(0f, 1f)),
+        radius = radius * 0.50f,
+        center = center,
+        style = Stroke(width = strokeWidth * 0.90f)
+    )
+
+    // Interlocking rotated squares forming an 8-point prismatic star lattice
+    for (sq in 0 until 2) {
+        val sqAngle = baseRad + sq * (PI / 4.0)
+        val sqPath = frostScratchPathA.apply { rewind() }
+        for (corner in 0 until 4) {
+            val a = sqAngle + corner * (PI / 2.0)
+            val px = center.x + (cos(a) * radius * 0.76f).toFloat()
+            val py = center.y + (sin(a) * radius * 0.76f).toFloat()
+            if (corner == 0) sqPath.moveTo(px, py) else sqPath.lineTo(px, py)
+        }
+        sqPath.close()
+        drawPath(
+            path = sqPath,
+            color = if (sq == 0) primaryColor else accentColor,
+            style = Stroke(width = strokeWidth * 0.88f, join = StrokeJoin.Round)
+        )
+    }
+
+    // 8 radiating crystal light rays tipped with micro diamonds
+    for (i in 0 until 8) {
+        val a = baseRad + i * (PI / 4.0)
+        val cosA = cos(a).toFloat()
+        val sinA = sin(a).toFloat()
+        val tipR = if (i % 2 == 0) radius else radius * 0.74f
+        drawLine(
+            color = if (i % 2 == 0) primaryColor else accentColor,
+            start = Offset(center.x + cosA * radius * 0.16f, center.y + sinA * radius * 0.16f),
+            end = Offset(center.x + cosA * tipR, center.y + sinA * tipR),
+            strokeWidth = strokeWidth * (if (i % 2 == 0) 1.0f else 0.75f),
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Center diamond prism jewel
+    drawFacetedPrism(
+        center = center,
+        radius = (radius * 0.16f).coerceAtLeast(strokeWidth * 2.2f),
+        rotationDeg = rotationDeg,
+        primaryColor = primaryColor,
+        highlightColor = Color.White,
+        alpha = primaryColor.alpha.coerceIn(0.35f, 1f),
+        spectrumAccent = accentColor
+    )
+}
+
+/**
+ * Legacy helper name retained for API compatibility: renders a crisp 8-ray geometric Star-Prism
+ * compass instead of a snowflake so zero frost/snowflake motifs appear anywhere.
  */
 internal fun DrawScope.drawFractalSnowflake(
     center: Offset,
@@ -1153,41 +1550,28 @@ internal fun DrawScope.drawFractalSnowflake(
     detailed: Boolean = true
 ) {
     if (radius <= 0.5f) return
-    val baseRad = Math.toRadians(rotationDeg.toDouble())
-    for (i in 0 until 6) {
-        val a = baseRad + i * (PI / 3.0)
-        val cosA = cos(a).toFloat()
-        val sinA = sin(a).toFloat()
-        val tip = Offset(center.x + cosA * radius, center.y + sinA * radius)
-        drawLine(color = color, start = center, end = tip, strokeWidth = strokeWidth, cap = StrokeCap.Round)
-
-        if (detailed) {
-            val midDist = radius * 0.58f
-            val branchLen = radius * 0.34f
-            val mid = Offset(center.x + cosA * midDist, center.y + sinA * midDist)
-            val b1a = a + PI / 4.2
-            val b2a = a - PI / 4.2
-            drawLine(
-                color = color,
-                start = mid,
-                end = Offset(mid.x + (cos(b1a) * branchLen).toFloat(), mid.y + (sin(b1a) * branchLen).toFloat()),
-                strokeWidth = strokeWidth * 0.78f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = color,
-                start = mid,
-                end = Offset(mid.x + (cos(b2a) * branchLen).toFloat(), mid.y + (sin(b2a) * branchLen).toFloat()),
-                strokeWidth = strokeWidth * 0.78f,
-                cap = StrokeCap.Round
-            )
-        }
+    drawFacetedPrism(
+        center = center,
+        radius = radius * 0.72f,
+        rotationDeg = rotationDeg,
+        primaryColor = color,
+        highlightColor = Color.White,
+        alpha = color.alpha.coerceIn(0.2f, 1f),
+        spectrumAccent = Color(0xFFA78BFA)
+    )
+    if (detailed) {
+        drawCircle(
+            color = color.copy(alpha = (color.alpha * 0.65f).coerceIn(0f, 1f)),
+            radius = radius * 0.92f,
+            center = center,
+            style = Stroke(width = strokeWidth * 0.85f)
+        )
     }
 }
 
 /**
- * Freya Exclusive Hat ("hat_frost_tiara"): Glacier Diadem — sculpted 5-spire platinum-and-diamond
- * ice tiara with glowing central sapphire crystal & hovering rotating diamond prism!
+ * Freya Exclusive Hat ("hat_frost_tiara"): Prism Crown — sculpted iridescent spectrum tiara
+ * with glowing central aurora crystal & hovering spinning diamond prism!
  */
 internal fun DrawScope.drawFrostQueenTiara(
     cx: Float,
@@ -1201,107 +1585,81 @@ internal fun DrawScope.drawFrostQueenTiara(
     val th = h * 0.17f
     val baseY = headTop + h * 0.032f
     val strokeW = (w * 0.011f).coerceAtLeast(0.9f)
-    val cache = frostCache?.also {
-        it.ensureSizeBrushes(w, h)
-        it.ensureTiaraBrushes(tw, th, h)
-    }
 
-    if (cache != null) {
-        translate(left = cx, top = baseY) {
-            drawCircle(
-                brush = cache.tiaraHaloBrush,
-                radius = tw * 0.42f,
-                center = Offset(0f, -th * 0.70f)
-            )
-            val tiaraPath = frostScratchPathA.apply {
-                rewind()
-                moveTo(-tw * 0.48f, 0f)
-                lineTo(-tw * 0.52f, -th * 0.52f)
-                lineTo(-tw * 0.31f, -th * 0.24f)
-                lineTo(-tw * 0.22f, -th * 0.80f)
-                lineTo(-tw * 0.09f, -th * 0.42f)
-                lineTo(0f, -th * 1.18f)
-                lineTo(tw * 0.09f, -th * 0.42f)
-                lineTo(tw * 0.22f, -th * 0.80f)
-                lineTo(tw * 0.31f, -th * 0.24f)
-                lineTo(tw * 0.52f, -th * 0.52f)
-                lineTo(tw * 0.48f, 0f)
-                quadraticTo(0f, h * 0.018f, -tw * 0.48f, 0f)
-                close()
-            }
-            drawPath(path = tiaraPath, brush = cache.tiaraBrush)
-            drawPath(
-                path = tiaraPath,
-                color = Color(0xFF0284C7).copy(alpha = 0.82f),
-                style = Stroke(width = strokeW, join = StrokeJoin.Round)
-            )
-        }
-    } else {
-        // Delicate outer icy halo behind central spire
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = FROST_TIARA_HALO_COLORS,
-                center = Offset(cx, baseY - th * 0.70f),
-                radius = tw * 0.42f
+    // Iridescent spectrum halo behind central prism spire
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF34D399).copy(alpha = 0.44f),
+                Color(0xFFA78BFA).copy(alpha = 0.28f),
+                Color.Transparent
             ),
-            radius = tw * 0.42f,
-            center = Offset(cx, baseY - th * 0.70f)
-        )
+            center = Offset(cx, baseY - th * 0.72f),
+            radius = tw * 0.46f
+        ),
+        radius = tw * 0.46f,
+        center = Offset(cx, baseY - th * 0.72f)
+    )
 
-        // 5-Spire Sculpted Crystalline Ice Tiara Silhouette
-        val tiaraPath = frostScratchPathA.apply {
-            rewind()
-            moveTo(cx - tw * 0.48f, baseY)
-            lineTo(cx - tw * 0.52f, baseY - th * 0.52f)
-            lineTo(cx - tw * 0.31f, baseY - th * 0.24f)
-            lineTo(cx - tw * 0.22f, baseY - th * 0.80f)
-            lineTo(cx - tw * 0.09f, baseY - th * 0.42f)
-            lineTo(cx, baseY - th * 1.18f)
-            lineTo(cx + tw * 0.09f, baseY - th * 0.42f)
-            lineTo(cx + tw * 0.22f, baseY - th * 0.80f)
-            lineTo(cx + tw * 0.31f, baseY - th * 0.24f)
-            lineTo(cx + tw * 0.52f, baseY - th * 0.52f)
-            lineTo(cx + tw * 0.48f, baseY)
-            quadraticTo(cx, baseY + h * 0.018f, cx - tw * 0.48f, baseY)
-            close()
-        }
-        drawPath(
-            path = tiaraPath,
-            brush = Brush.verticalGradient(
-                colors = FROST_TIARA_COLORS,
-                startY = baseY - th * 1.18f,
-                endY = baseY + h * 0.02f
-            )
-        )
-        drawPath(
-            path = tiaraPath,
-            color = Color(0xFF0284C7).copy(alpha = 0.82f),
-            style = Stroke(width = strokeW, join = StrokeJoin.Round)
-        )
-    }
-
-    // Central faceted glacier-sapphire diamond gem
-    val gemY = baseY - th * 0.42f
-    val gr = w * 0.024f
-    val gem = frostScratchPathB.apply {
+    // 5-Spire Sculpted Prismatic Crown Silhouette
+    val tiaraPath = frostScratchPathA.apply {
         rewind()
-        moveTo(cx, gemY - gr * 1.25f)
-        lineTo(cx + gr * 0.82f, gemY)
-        lineTo(cx, gemY + gr * 1.25f)
-        lineTo(cx - gr * 0.82f, gemY)
+        moveTo(cx - tw * 0.48f, baseY)
+        lineTo(cx - tw * 0.52f, baseY - th * 0.52f)
+        lineTo(cx - tw * 0.31f, baseY - th * 0.24f)
+        lineTo(cx - tw * 0.22f, baseY - th * 0.82f)
+        lineTo(cx - tw * 0.09f, baseY - th * 0.42f)
+        lineTo(cx, baseY - th * 1.18f)
+        lineTo(cx + tw * 0.09f, baseY - th * 0.42f)
+        lineTo(cx + tw * 0.22f, baseY - th * 0.82f)
+        lineTo(cx + tw * 0.31f, baseY - th * 0.24f)
+        lineTo(cx + tw * 0.52f, baseY - th * 0.52f)
+        lineTo(cx + tw * 0.48f, baseY)
+        quadraticTo(cx, baseY + h * 0.018f, cx - tw * 0.48f, baseY)
         close()
     }
-    drawPath(gem, Color(0xFF0EA5E9))
-    drawCircle(Color.White, gr * 0.34f, Offset(cx - gr * 0.16f, gemY - gr * 0.22f))
+    drawPath(
+        path = tiaraPath,
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF34D399), Color.White, Color(0xFF38BDF8), Color(0xFFA78BFA)),
+            start = Offset(cx - tw * 0.5f, baseY - th),
+            end = Offset(cx + tw * 0.5f, baseY)
+        )
+    )
+    drawPath(
+        path = tiaraPath,
+        color = Color(0xFF4F46E5).copy(alpha = 0.80f),
+        style = Stroke(width = strokeW, join = StrokeJoin.Round)
+    )
 
-    // Twin side diamond dots + hovering crown apex crystal star
-    drawCircle(Color(0xFFE0F2FE), w * 0.013f, Offset(cx - tw * 0.22f, baseY - th * 0.48f))
-    drawCircle(Color(0xFFE0F2FE), w * 0.013f, Offset(cx + tw * 0.22f, baseY - th * 0.48f))
-    drawStarSpark(Offset(cx, baseY - th * 1.22f), w * 0.036f, Color.White)
+    // Central faceted aurora prism gem
+    val gemY = baseY - th * 0.44f
+    drawFacetedPrism(
+        center = Offset(cx, gemY),
+        radius = w * 0.028f,
+        rotationDeg = 0f,
+        primaryColor = Color(0xFF38BDF8),
+        highlightColor = Color.White,
+        alpha = 1f,
+        spectrumAccent = Color(0xFFF472B6)
+    )
+
+    // Side prism jewels + hovering apex prism crystal
+    drawCircle(Color(0xFF34D399), w * 0.014f, Offset(cx - tw * 0.22f, baseY - th * 0.48f))
+    drawCircle(Color(0xFFF472B6), w * 0.014f, Offset(cx + tw * 0.22f, baseY - th * 0.48f))
+    drawFacetedPrism(
+        center = Offset(cx, baseY - th * 1.24f),
+        radius = w * 0.032f,
+        rotationDeg = 0f,
+        primaryColor = Color(0xFF34D399),
+        highlightColor = Color.White,
+        alpha = 0.95f,
+        spectrumAccent = Color(0xFFA78BFA)
+    )
 }
 
 /**
- * Freya Exclusive Live FX ("fx_frost_blizzard") — Back Aurora Borealis Ribbon Veil.
+ * Freya Exclusive Live FX ("fx_borealis_flurry") — Back Undulating Rainbow Aurora Ribbons.
  */
 internal fun DrawScope.drawFrostBlizzardFxBehind(
     cx: Float,
@@ -1311,63 +1669,60 @@ internal fun DrawScope.drawFrostBlizzardFxBehind(
     phase: Float,
     frostCache: FrostBrushCache? = null
 ) {
-    val sway = sin(phase) * w * 0.06f
-    val cache = frostCache?.also { it.ensureSizeBrushes(w, h) }
-    if (cache != null) {
-        translate(left = cx, top = cy) {
-            val ribbon = frostScratchPathC.apply {
-                rewind()
-                moveTo(-w * 0.44f, h * 0.18f)
-                cubicTo(
-                    -w * 0.26f + sway, -h * 0.32f,
-                    w * 0.22f - sway, -h * 0.36f,
-                    w * 0.46f, -h * 0.04f
-                )
-            }
-            drawPath(
-                path = ribbon,
-                brush = cache.blizzardRibbonBrush,
-                style = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
-            )
-            drawCircle(
-                brush = cache.blizzardHaloBrush,
-                radius = w * 0.46f,
-                center = Offset.Zero
-            )
-        }
-    } else {
-        val ribbon = frostScratchPathC.apply {
-            rewind()
-            moveTo(cx - w * 0.44f, cy + h * 0.18f)
-            cubicTo(
-                cx - w * 0.26f + sway, cy - h * 0.32f,
-                cx + w * 0.22f - sway, cy - h * 0.36f,
-                cx + w * 0.46f, cy - h * 0.04f
-            )
-        }
-        drawPath(
-            path = ribbon,
-            brush = Brush.horizontalGradient(
-                colors = FROST_BLIZZARD_RIBBON_COLORS,
-                startX = cx - w * 0.46f,
-                endX = cx + w * 0.46f
-            ),
-            style = Stroke(width = w * 0.095f, cap = StrokeCap.Round)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = FROST_BLIZZARD_HALO_COLORS,
-                center = Offset(cx, cy),
-                radius = w * 0.46f
-            ),
-            radius = w * 0.46f,
-            center = Offset(cx, cy)
+    val sway = sin(phase) * w * 0.065f
+    val sway2 = cos(phase * 1.3f) * w * 0.055f
+    val ribbonA = frostScratchPathC.apply {
+        rewind()
+        moveTo(cx - w * 0.46f, cy + h * 0.16f)
+        cubicTo(
+            cx - w * 0.24f + sway, cy - h * 0.34f,
+            cx + w * 0.20f - sway, cy - h * 0.38f,
+            cx + w * 0.48f, cy - h * 0.06f
         )
     }
+    drawPath(
+        path = ribbonA,
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFF34D399).copy(alpha = 0.48f),
+                Color(0xFF38BDF8).copy(alpha = 0.56f),
+                Color(0xFFA78BFA).copy(alpha = 0.52f),
+                Color(0xFFF472B6).copy(alpha = 0.38f),
+                Color.Transparent
+            ),
+            startX = cx - w * 0.48f,
+            endX = cx + w * 0.48f
+        ),
+        style = Stroke(width = w * 0.092f, cap = StrokeCap.Round)
+    )
+    val ribbonB = frostScratchPathB.apply {
+        rewind()
+        moveTo(cx - w * 0.42f, cy - h * 0.02f)
+        cubicTo(
+            cx - w * 0.14f - sway2, cy + h * 0.26f,
+            cx + w * 0.24f + sway2, cy + h * 0.18f,
+            cx + w * 0.44f, cy - h * 0.22f
+        )
+    }
+    drawPath(
+        path = ribbonB,
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0xFFA78BFA).copy(alpha = 0.38f),
+                Color(0xFF34D399).copy(alpha = 0.42f),
+                Color.Transparent
+            ),
+            startX = cx - w * 0.44f,
+            endX = cx + w * 0.44f
+        ),
+        style = Stroke(width = w * 0.054f, cap = StrokeCap.Round)
+    )
 }
 
 /**
- * Freya Exclusive Live FX ("fx_frost_blizzard") — Foreground Drifting 6-Point Fractal Snowfall.
+ * Freya Exclusive Live FX ("fx_borealis_flurry") — Foreground Floating Iridescent Diamond Prisms.
  */
 internal fun DrawScope.drawFrostBlizzardFxFront(
     w: Float,
@@ -1375,27 +1730,28 @@ internal fun DrawScope.drawFrostBlizzardFxFront(
     phase: Float
 ) {
     val twoPi = (2.0 * PI).toFloat()
-    val cols = FROST_BLIZZARD_SNOW_COLORS
+    val cols = listOf(Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFFF472B6))
     for (i in 0 until 4) {
         val progress = ((phase / twoPi) + i * 0.25f) % 1f
         val x = w * (0.12f + i * 0.25f) + sin(phase * 1.4f + i * 1.5f) * w * 0.055f
-        val y = h * (0.10f + progress * 0.80f)
+        val y = h * (0.86f - progress * 0.76f)
         val alpha = (sin(progress * PI).toFloat() * 0.92f).coerceIn(0f, 0.95f)
-        val r = w * (0.044f - (i % 2) * 0.010f)
-        drawFractalSnowflake(
+        val r = w * (0.042f - (i % 2) * 0.008f)
+        drawFacetedPrism(
             center = Offset(x, y),
             radius = r,
             rotationDeg = (phase * 57.3f * (if (i % 2 == 0) 1f else -1f) + i * 40f) % 360f,
-            color = cols[i % cols.size].copy(alpha = alpha),
-            strokeWidth = (w * 0.010f).coerceAtLeast(0.85f),
-            detailed = true
+            primaryColor = cols[i % cols.size],
+            highlightColor = Color.White,
+            alpha = alpha,
+            spectrumAccent = cols[(i + 2) % cols.size]
         )
     }
 }
 
 /**
- * Freya Exclusive Hat ("hat_frost_veil_crown"): Snowflake Coronet — woven silver-crystal
- * arch crowned with 3 sculpted 6-point snowflake rosettes and a shimmering diamond frost halo.
+ * Freya Exclusive Hat ("hat_frost_veil_crown"): Borealis Halo — floating iridescent aurora ribbon
+ * arch crowned with 3 glowing faceted diamond prisms.
  */
 internal fun DrawScope.drawSnowflakeCoronetHat(
     cx: Float,
@@ -1404,54 +1760,45 @@ internal fun DrawScope.drawSnowflakeCoronetHat(
     w: Float,
     h: Float
 ) {
-    val archW = bodyW * 0.80f
-    val baseY = headTop + h * 0.030f
-    val archPeakY = headTop - h * 0.055f
+    val archW = bodyW * 0.84f
+    val baseY = headTop + h * 0.028f
+    val archPeakY = headTop - h * 0.060f
 
-    // Delicate floating frost halo behind the center snowflake crest
+    // Floating iridescent spectrum ring behind the prisms
     drawOval(
-        color = Color(0xFF67E8F9).copy(alpha = 0.55f),
-        topLeft = Offset(cx - archW * 0.36f, archPeakY - h * 0.068f),
-        size = Size(archW * 0.72f, h * 0.058f),
-        style = Stroke(width = (w * 0.013f).coerceAtLeast(1.0f))
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFFF472B6)),
+            startX = cx - archW * 0.42f,
+            endX = cx + archW * 0.42f
+        ),
+        topLeft = Offset(cx - archW * 0.42f, archPeakY - h * 0.068f),
+        size = Size(archW * 0.84f, h * 0.062f),
+        style = Stroke(width = (w * 0.015f).coerceAtLeast(1.1f))
     )
 
-    // Braided platinum-silver headband filigree arc
+    // Delicate silver-spectrum headband filigree arc
     val archPath = frostScratchPathA.apply {
         rewind()
-        moveTo(cx - archW * 0.46f, baseY + h * 0.018f)
-        quadraticTo(cx, archPeakY - h * 0.01f, cx + archW * 0.46f, baseY + h * 0.018f)
+        moveTo(cx - archW * 0.46f, baseY + h * 0.016f)
+        quadraticTo(cx, archPeakY - h * 0.012f, cx + archW * 0.46f, baseY + h * 0.016f)
     }
     drawPath(
         path = archPath,
         color = Color(0xFFE0F2FE),
-        style = Stroke(width = (w * 0.022f).coerceAtLeast(1.6f), cap = StrokeCap.Round)
-    )
-    drawPath(
-        path = archPath,
-        color = Color(0xFF0284C7).copy(alpha = 0.65f),
-        style = Stroke(width = (w * 0.008f).coerceAtLeast(0.8f), cap = StrokeCap.Round)
+        style = Stroke(width = (w * 0.020f).coerceAtLeast(1.5f), cap = StrokeCap.Round)
     )
 
-    // Side pearl-ice snowflake rosettes + central detailed crystal crown star
-    val sideLeft = Offset(cx - archW * 0.27f, baseY - h * 0.022f)
-    val sideRight = Offset(cx + archW * 0.27f, baseY - h * 0.022f)
-    val centerApex = Offset(cx, archPeakY - h * 0.024f)
+    val sideLeft = Offset(cx - archW * 0.29f, baseY - h * 0.026f)
+    val sideRight = Offset(cx + archW * 0.29f, baseY - h * 0.026f)
+    val centerApex = Offset(cx, archPeakY - h * 0.026f)
 
-    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), w * 0.044f, sideLeft)
-    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), w * 0.044f, sideRight)
-    drawCircle(Color(0xFF67E8F9).copy(alpha = 0.55f), w * 0.064f, centerApex)
-
-    drawFractalSnowflake(sideLeft, w * 0.038f, 15f, Color.White, (w * 0.010f).coerceAtLeast(0.85f), detailed = false)
-    drawFractalSnowflake(sideRight, w * 0.038f, -15f, Color.White, (w * 0.010f).coerceAtLeast(0.85f), detailed = false)
-    drawFractalSnowflake(centerApex, w * 0.056f, 0f, Color.White, (w * 0.012f).coerceAtLeast(1.0f), detailed = true)
-
-    drawCircle(Color(0xFF0EA5E9), w * 0.016f, centerApex)
-    drawCircle(Color.White, w * 0.007f, Offset(centerApex.x - w * 0.005f, centerApex.y - w * 0.005f))
+    drawFacetedPrism(sideLeft, w * 0.036f, -18f, Color(0xFF34D399), Color.White, 0.96f, Color(0xFF38BDF8))
+    drawFacetedPrism(sideRight, w * 0.036f, 18f, Color(0xFFF472B6), Color.White, 0.96f, Color(0xFFA78BFA))
+    drawFacetedPrism(centerApex, w * 0.052f, 0f, Color(0xFF38BDF8), Color.White, 1f, Color(0xFFA78BFA))
 }
 
 /**
- * Freya Exclusive Live FX ("fx_glacier_palace") — Back Sunlit Glacier Mandala & Ice Crystal Aura.
+ * Freya Exclusive Live FX ("fx_glacier_prisms") — Back Rotating Aurora Prism Resonance Mandala.
  */
 internal fun DrawScope.drawGlacierPalaceFxBehind(
     cx: Float,
@@ -1462,73 +1809,62 @@ internal fun DrawScope.drawGlacierPalaceFxBehind(
     frostCache: FrostBrushCache? = null
 ) {
     val pulse = 0.92f + 0.08f * sin(phase * 2f)
-    val cache = frostCache?.also { it.ensureSizeBrushes(w, h) }
-    if (cache != null) {
-        translate(left = cx, top = cy) {
-            drawCircle(
-                brush = cache.glacierHaloBrush,
-                radius = w * 0.48f,
-                center = Offset.Zero,
-                alpha = pulse
-            )
-        }
-    } else {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = FROST_GLACIER_HALO_COLORS,
-                center = Offset(cx, cy),
-                radius = w * 0.48f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF34D399).copy(alpha = 0.26f),
+                Color(0xFF38BDF8).copy(alpha = 0.18f),
+                Color(0xFFA78BFA).copy(alpha = 0.12f),
+                Color.Transparent
             ),
-            radius = w * 0.48f,
             center = Offset(cx, cy),
-            alpha = pulse
-        )
-    }
-    drawFractalSnowflake(
+            radius = w * 0.48f
+        ),
+        radius = w * 0.48f,
         center = Offset(cx, cy),
-        radius = w * 0.43f * pulse,
+        alpha = pulse
+    )
+    drawAuroraPrismMandala(
+        center = Offset(cx, cy),
+        radius = w * 0.44f * pulse,
         rotationDeg = (phase * 26f) % 360f,
-        color = Color(0xFFBAE6FD).copy(alpha = 0.42f),
-        strokeWidth = (w * 0.011f).coerceAtLeast(0.9f),
-        detailed = true
+        primaryColor = Color(0xFF67E8F9).copy(alpha = 0.56f),
+        accentColor = Color(0xFFA78BFA).copy(alpha = 0.48f),
+        strokeWidth = (w * 0.011f).coerceAtLeast(0.95f)
     )
 }
 
 /**
- * Freya Exclusive Live FX ("fx_glacier_palace") — Foreground Falling Glacier Prisms & Frost Stars.
+ * Freya Exclusive Live FX ("fx_glacier_prisms") — Foreground Orbiting Rainbow Octahedron Prisms.
  */
 internal fun DrawScope.drawGlacierPalaceFxFront(
     w: Float,
     h: Float,
     phase: Float
 ) {
-    val twoPi = (2.0 * PI).toFloat()
+    val cx = w * 0.5f
+    val cy = h * 0.52f
+    val cols = listOf(Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFFF472B6), Color(0xFFFDE047))
     for (i in 0 until 5) {
-        val progress = ((phase / twoPi) + i * 0.20f) % 1f
-        val x = w * (0.10f + i * 0.20f) + cos(phase * 1.2f + i * 1.4f) * w * 0.036f
-        val y = h * (0.10f + progress * 0.80f)
-        val alpha = (sin(progress * PI).toFloat() * 0.92f).coerceIn(0f, 0.95f)
-        val r = w * (0.036f + (i % 2) * 0.010f)
-        if (i % 2 == 0) {
-            val prism = frostScratchPathB.apply {
-                rewind()
-                moveTo(x, y - r * 1.25f)
-                lineTo(x + r * 0.72f, y)
-                lineTo(x, y + r * 1.25f)
-                lineTo(x - r * 0.72f, y)
-                close()
-            }
-            drawPath(prism, Color(0xFF38BDF8).copy(alpha = alpha * 0.78f))
-            drawPath(prism, Color.White.copy(alpha = alpha * 0.92f), style = Stroke((w * 0.009f).coerceAtLeast(0.8f)))
-        } else {
-            drawStarSpark(Offset(x, y), r * 0.95f, Color.White.copy(alpha = alpha))
-        }
+        val a = phase + i * (2f * PI.toFloat() / 5f)
+        val x = cx + cos(a) * w * 0.42f
+        val y = cy + sin(a) * h * 0.24f
+        val depthAlpha = (0.55f + 0.45f * sin(a)).coerceIn(0.25f, 1f)
+        val r = w * (0.032f + 0.012f * depthAlpha)
+        drawFacetedPrism(
+            center = Offset(x, y),
+            radius = r,
+            rotationDeg = (phase * 64f + i * 72f) % 360f,
+            primaryColor = cols[i % cols.size],
+            highlightColor = Color.White,
+            alpha = depthAlpha,
+            spectrumAccent = cols[(i + 1) % cols.size]
+        )
     }
 }
 
 /**
- * Freya crest motif: shaded 6-fold frozen crystal emblem with filled diamond petals,
- * symmetrical frost branches, and jewel center.
+ * Freya crest motif: delegates to the geometric Aurora Prism Mandala.
  */
 internal fun DrawScope.drawRoyalSnowflakeCrest(
     center: Offset,
@@ -1538,104 +1874,18 @@ internal fun DrawScope.drawRoyalSnowflakeCrest(
     accentColor: Color,
     strokeWidth: Float
 ) {
-    if (radius <= 2f) return
-    val baseRad = Math.toRadians(rotationDeg.toDouble())
-
-    // 1. Six filled, diamond-cut crystal petals radiating from the center
-    val petalPath = frostScratchPathA.apply { rewind() }
-    for (i in 0 until 6) {
-        val a = baseRad + i * (PI / 3.0)
-        val cosA = cos(a).toFloat()
-        val sinA = sin(a).toFloat()
-        val leftA = a - PI / 11.0
-        val rightA = a + PI / 11.0
-        val innerR = radius * 0.16f
-        val midR = radius * 0.56f
-        val tipR = radius * 0.96f
-
-        val pInner = Offset(center.x + cosA * innerR, center.y + sinA * innerR)
-        val pLeft = Offset(center.x + (cos(leftA) * midR).toFloat(), center.y + (sin(leftA) * midR).toFloat())
-        val pTip = Offset(center.x + cosA * tipR, center.y + sinA * tipR)
-        val pRight = Offset(center.x + (cos(rightA) * midR).toFloat(), center.y + (sin(rightA) * midR).toFloat())
-
-        petalPath.moveTo(pInner.x, pInner.y)
-        petalPath.lineTo(pLeft.x, pLeft.y)
-        petalPath.lineTo(pTip.x, pTip.y)
-        petalPath.lineTo(pRight.x, pRight.y)
-        petalPath.close()
-    }
-    drawPath(
-        path = petalPath,
-        color = accentColor.copy(alpha = (accentColor.alpha * 0.42f).coerceIn(0f, 1f))
-    )
-    drawPath(
-        path = petalPath,
-        color = primaryColor,
-        style = Stroke(width = strokeWidth * 0.90f, join = StrokeJoin.Round)
-    )
-
-    // 2. Crisp central crystal spines & delicate upper V-fern branches
-    for (i in 0 until 6) {
-        val a = baseRad + i * (PI / 3.0)
-        val cosA = cos(a).toFloat()
-        val sinA = sin(a).toFloat()
-        val tip = Offset(center.x + cosA * radius, center.y + sinA * radius)
-        drawLine(
-            color = primaryColor,
-            start = center,
-            end = tip,
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round
-        )
-
-        if (radius > 10f) {
-            val branchRoot = Offset(center.x + cosA * (radius * 0.64f), center.y + sinA * (radius * 0.64f))
-            val branchLen = radius * 0.24f
-            val b1 = a + PI / 4.5
-            val b2 = a - PI / 4.5
-            drawLine(
-                color = primaryColor,
-                start = branchRoot,
-                end = Offset(branchRoot.x + (cos(b1) * branchLen).toFloat(), branchRoot.y + (sin(b1) * branchLen).toFloat()),
-                strokeWidth = strokeWidth * 0.78f,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = primaryColor,
-                start = branchRoot,
-                end = Offset(branchRoot.x + (cos(b2) * branchLen).toFloat(), branchRoot.y + (sin(b2) * branchLen).toFloat()),
-                strokeWidth = strokeWidth * 0.78f,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-
-    // 3. Secondary miniature diamond tips between the 6 main arms
-    if (radius > 12f) {
-        for (i in 0 until 6) {
-            val a = baseRad + (i + 0.5) * (PI / 3.0)
-            val cosA = cos(a).toFloat()
-            val sinA = sin(a).toFloat()
-            drawLine(
-                color = accentColor,
-                start = Offset(center.x + cosA * (radius * 0.22f), center.y + sinA * (radius * 0.22f)),
-                end = Offset(center.x + cosA * (radius * 0.46f), center.y + sinA * (radius * 0.46f)),
-                strokeWidth = strokeWidth * 0.80f,
-                cap = StrokeCap.Round
-            )
-        }
-    }
-
-    // 4. Luminous center jewel core
-    drawCircle(
-        color = primaryColor,
-        radius = (radius * 0.13f).coerceAtLeast(strokeWidth * 1.4f),
-        center = center
+    drawAuroraPrismMandala(
+        center = center,
+        radius = radius,
+        rotationDeg = rotationDeg,
+        primaryColor = primaryColor,
+        accentColor = accentColor,
+        strokeWidth = strokeWidth
     )
 }
 
 /**
- * Freya spire motif: shaded translucent 3D glacier crystal spire cluster.
+ * Freya prism spire motif: shaded translucent 3D refracting prism cluster.
  */
 internal fun DrawScope.drawSculptedIceSpireCluster(
     baseCenter: Offset,
@@ -1646,12 +1896,11 @@ internal fun DrawScope.drawSculptedIceSpireCluster(
 ) {
     if (width <= 6f || height <= 6f) return
 
-    fun drawCrystalPillar(cx: Float, baseY: Float, pillarW: Float, pillarH: Float) {
+    fun drawPrismPillar(cx: Float, baseY: Float, pillarW: Float, pillarH: Float) {
         val halfW = pillarW * 0.5f
         val shoulderY = baseY - pillarH * 0.72f
         val apexY = baseY - pillarH
 
-        // Left sunlit crystal facet
         val leftFacet = frostScratchPathA.apply {
             rewind()
             moveTo(cx - halfW, baseY)
@@ -1662,7 +1911,6 @@ internal fun DrawScope.drawSculptedIceSpireCluster(
         }
         drawPath(path = leftFacet, color = litFacetColor)
 
-        // Right refracted cyan crystal facet
         val rightFacet = frostScratchPathB.apply {
             rewind()
             moveTo(cx, baseY)
@@ -1674,20 +1922,19 @@ internal fun DrawScope.drawSculptedIceSpireCluster(
         drawPath(path = rightFacet, color = shadowFacetColor)
     }
 
-    // Left flanking prism, right flanking prism, and central towering glacier prism
-    drawCrystalPillar(
+    drawPrismPillar(
         cx = baseCenter.x - width * 0.28f,
         baseY = baseCenter.y,
         pillarW = width * 0.26f,
         pillarH = height * 0.62f
     )
-    drawCrystalPillar(
+    drawPrismPillar(
         cx = baseCenter.x + width * 0.28f,
         baseY = baseCenter.y,
         pillarW = width * 0.26f,
         pillarH = height * 0.68f
     )
-    drawCrystalPillar(
+    drawPrismPillar(
         cx = baseCenter.x,
         baseY = baseCenter.y,
         pillarW = width * 0.34f,

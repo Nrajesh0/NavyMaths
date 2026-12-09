@@ -129,20 +129,10 @@ object GameCatalog {
             accentHex = 0xFF0891B2
         ),
         MascotDefinition(
-            id = "mascot_pebble",
-            name = "Aero",
-            speciesLabel = "Nova-Suit Ace",
-            personality = "Sleek cobalt-and-crimson jet-suit ace powered by a glowing star core",
-            perkLabel = "+20% All Rewards",
-            costCoins = 4200,
-            defaultColorHex = 0xFF2563EB,
-            accentHex = 0xFF38BDF8
-        ),
-        MascotDefinition(
             id = FROST_QUEEN_MASCOT_ID,
             name = "Freya",
-            speciesLabel = "Frost Sovereign",
-            personality = "Regal glacial princess commanding aurora frost, crystal weaves & starlit blizzards",
+            speciesLabel = "Aurora Prism Weaver",
+            personality = "Regal prism weaver channeling rainbow crystal beams & undulating northern lights",
             perkLabel = "+25% All Rewards",
             costCoins = 6000,
             defaultColorHex = 0xFF14B8A6,
@@ -154,8 +144,8 @@ object GameCatalog {
         MascotDefinition(
             id = CINDERELLA_MASCOT_ID,
             name = "Ella",
-            speciesLabel = "Midnight Princess",
-            personality = "Graceful ballroom dreamer with twinkling crystal slippers & midnight starlight",
+            speciesLabel = "Starlight Weaver",
+            personality = "Graceful stargazer who weaves golden constellations, shooting comets & lunar crescents",
             perkLabel = "+25% All Rewards",
             costCoins = 5500,
             defaultColorHex = 0xFF818CF8,
@@ -167,8 +157,8 @@ object GameCatalog {
         MascotDefinition(
             id = AURELIA_MASCOT_ID,
             name = "Aurelia",
-            speciesLabel = "Sun-Lantern Princess",
-            personality = "Golden-braided storybook dreamer who lifts glowing sky lanterns with her tiny crowned sunfinch buddy",
+            speciesLabel = "Solstice Blossom",
+            personality = "Radiant sunlit weaver who summons glowing golden butterflies & blooming sun-lotus flowers with her tiny crowned sunfinch",
             perkLabel = "+25% All Rewards",
             costCoins = 5500,
             defaultColorHex = 0xFFD97706,
@@ -295,7 +285,7 @@ object GameCatalog {
         RewardItem("hat_none", "Classic Crest", "Natural signature mascot look", RewardCategory.HAT, 0, 0xFF18B86A, "sprout"),
         RewardItem("hat_headphones", "Focus Pods", "Crisp studio headphones for deep flow", RewardCategory.HAT, 150, 0xFF6366F1, "headphones"),
         RewardItem("hat_beanie", "Cozy Beanie", "Soft coral knit beanie with pom-pom", RewardCategory.HAT, 280, 0xFFF43F5E, "beanie"),
-        RewardItem("hat_visor", "Aero Visor", "Sleek sky-blue speed visor", RewardCategory.HAT, 450, 0xFF0EA5E9, "visor"),
+        RewardItem("hat_visor", "Sky Speed Visor", "Sleek sky-blue speed visor", RewardCategory.HAT, 450, 0xFF0EA5E9, "visor"),
         RewardItem("hat_halo", "Solar Halo", "Floating golden streak halo", RewardCategory.HAT, 720, 0xFFF59E0B, "halo"),
         RewardItem("hat_crown", "Royal Crown", "Grandmaster jeweled golden crown", RewardCategory.HAT, 1200, 0xFFEAB308, "crown"),
         // Mascot-exclusive hats
@@ -303,13 +293,12 @@ object GameCatalog {
         RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 650, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
         RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 750, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
         RewardItem("hat_bloop_tiara", "Pixel Crown", "Byte Exclusive · 8-bit golden arcade crown", RewardCategory.HAT, 950, 0xFF0891B2, "tiara", exclusiveMascotId = "mascot_bloop"),
-        RewardItem("hat_pebble_chef", "Holo HUD Crest", "Aero Exclusive · Holographic cyan HUD & golden ear-fins", RewardCategory.HAT, 1600, 0xFFDC2626, "chef", exclusiveMascotId = "mascot_pebble"),
-        RewardItem("hat_frost_tiara", "Glacier Diadem", "Freya Exclusive · Sculpted diamond-ice crown with hovering crystal prism", RewardCategory.HAT, 1800, 0xFF38BDF8, "frost_tiara", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("hat_frost_veil_crown", "Snowflake Coronet", "Freya Exclusive · Woven crystal-braid snowflakes & floating ice halo", RewardCategory.HAT, 950, 0xFF7DD3FC, "frost_veil_crown", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("hat_glass_tiara", "Glass Slipper Tiara", "Ella Exclusive · Faceted diamond crystal crown with sapphire heart crest", RewardCategory.HAT, 1400, 0xFF60A5FA, "glass_tiara", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("hat_bibbidi_fascinator", "Starlight Silk Bow", "Ella Exclusive · Velvet sapphire satin ribbon bow with pearl clasp", RewardCategory.HAT, 850, 0xFFFDE68A, "bibbidi_bow", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("hat_sun_diadem", "Solstice Tiara", "Aurelia Exclusive · Golden filigree diadem with amethyst jewel", RewardCategory.HAT, 1400, 0xFFFBBF24, "sun_diadem", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("hat_floral_braid_crown", "Wildflower Garland", "Aurelia Exclusive · Woven blossom flower crown & perched golden butterfly", RewardCategory.HAT, 650, 0xFFC084FC, "floral_crown", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("hat_frost_tiara", "Prism Crown", "Freya Exclusive · Faceted iridescent crown with hovering diamond prism", RewardCategory.HAT, 1800, 0xFF38BDF8, "frost_tiara", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("hat_frost_veil_crown", "Borealis Halo", "Freya Exclusive · Orbiting crystal prisms & glowing aurora light ribbon", RewardCategory.HAT, 950, 0xFF7DD3FC, "frost_veil_crown", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("hat_glass_tiara", "Crescent Tiara", "Ella Exclusive · Sculpted golden crescent-moon tiara with starlight gem", RewardCategory.HAT, 1400, 0xFF60A5FA, "glass_tiara", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("hat_bibbidi_fascinator", "Nebula Halo", "Ella Exclusive · Orbiting stardust ribbon & celestial crescent crest", RewardCategory.HAT, 850, 0xFFFDE68A, "bibbidi_bow", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("hat_sun_diadem", "Solstice Crown", "Aurelia Exclusive · Golden filigree sunburst crown with blooming lotus gem", RewardCategory.HAT, 1400, 0xFFFBBF24, "sun_diadem", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("hat_floral_braid_crown", "Blossom Wreath", "Aurelia Exclusive · Woven sunlit meadow flowers & fluttering golden butterfly", RewardCategory.HAT, 650, 0xFFC084FC, "floral_crown", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("hat_pascal_pal", "Sunfinch Pal", "Aurelia Exclusive · Tiny crowned golden sunfinch perched on her hair", RewardCategory.HAT, 980, 0xFFF59E0B, "pascal_pal", exclusiveMascotId = AURELIA_MASCOT_ID),
 
         // Live Animated Canvas FX around your Mascot!
@@ -319,21 +308,21 @@ object GameCatalog {
         RewardItem("fx_orbit", "Starlight Orbit", "Twin planets orbiting your mascot", RewardCategory.FX, 780, 0xFF6366F1, "orbit"),
         RewardItem("fx_lightning", "Volt Surge", "High-speed golden sparks pulsing", RewardCategory.FX, 1150, 0xFF18B86A, "lightning"),
         RewardItem("fx_aurora", "Aurora Ring", "Prismatic rotating grandmaster halo", RewardCategory.FX, 1850, 0xFFEC4899, "aurora"),
-        RewardItem("fx_borealis_flurry", "Borealis Snowfall", "Freya Exclusive · Ribboning northern lights & crystalline snowflakes", RewardCategory.FX, 900, 0xFF67E8F9, "borealis_flurry", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("fx_glacier_prisms", "Glacier Prism Aura", "Freya Exclusive · Orbiting diamond-ice prisms & glacial halo", RewardCategory.FX, 1250, 0xFF38BDF8, "glacier_prisms", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("fx_lantern_flotilla", "Lantern Flotilla", "Aurelia Exclusive · Rising golden sky lanterns & warm twilight embers", RewardCategory.FX, 850, 0xFFF59E0B, "lantern_flotilla", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("fx_sundrop_petals", "Sundrop Blossoms", "Aurelia Exclusive · Drifting golden flower petals & solar halo", RewardCategory.FX, 1180, 0xFFC084FC, "sundrop_petals", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("fx_fairy_godmother", "Starlight Ribbon", "Ella Exclusive · Golden star-wand ribbons & rising ballroom stardust", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("fx_midnight_chime", "Midnight XII Chime", "Ella Exclusive · Rotating golden XII clockwork mandala & crystal slippers", RewardCategory.FX, 1150, 0xFF60A5FA, "midnight_chime", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("fx_borealis_flurry", "Aurora Ribbons", "Freya Exclusive · Undulating northern-lights ribbons & drifting light prisms", RewardCategory.FX, 900, 0xFF67E8F9, "borealis_flurry", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("fx_glacier_prisms", "Prism Resonance", "Freya Exclusive · Orbiting diamond prisms & refracting spectrum halo", RewardCategory.FX, 1250, 0xFF38BDF8, "glacier_prisms", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("fx_lantern_flotilla", "Golden Butterflies", "Aurelia Exclusive · Fluttering illuminated solar butterflies & warm golden pollen", RewardCategory.FX, 850, 0xFFF59E0B, "lantern_flotilla", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("fx_sundrop_petals", "Sun-Lotus Bloom", "Aurelia Exclusive · Blooming golden lotus petals & radiant solstice halo", RewardCategory.FX, 1180, 0xFFC084FC, "sundrop_petals", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("fx_fairy_godmother", "Comet Trail", "Ella Exclusive · Sweeping golden shooting comets & swirling starlight trails", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("fx_midnight_chime", "Constellation Chart", "Ella Exclusive · Rotating golden star-chart mandala & orbiting lunar crescents", RewardCategory.FX, 1150, 0xFF60A5FA, "midnight_chime", exclusiveMascotId = CINDERELLA_MASCOT_ID),
 
         // Full-App UI Themes (Free Gifts by default for ALL Limited Characters!)
         RewardItem(DEFAULT_THEME_ID, "Standard UI", "Uses your Settings palette & accent color", RewardCategory.THEME, 0, 0xFF94A3B8, "default"),
-        RewardItem(FROST_THEME_BOREALIS_ID, "Borealis Night UI", "Freya Gift · Full-app northern lights theme, aurora veil & crystal snowfall", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · Aurora Citadel ice spires, crystalline ice staircase, frost-stamp mandalas & frosted glass cards", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Midnight Ball UI", "Ella Gift · Royal palace chandeliers, XII clockwork dials, gilded card filigree & gliding pumpkin coach", RewardCategory.THEME, 0, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
-        RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Crystal Slipper UI", "Ella Gift · Grand palace staircase prisms, crystal slipper watermarks & rising fairy starlight", RewardCategory.THEME, 0, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
-        RewardItem(AURELIA_THEME_LANTERN_NIGHT_ID, "Lantern Night UI", "Aurelia Gift · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 0, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
-        RewardItem(AURELIA_THEME_SUNDROP_BLOOM_ID, "Sundrop Bloom UI", "Aurelia Gift · Full-app sunlit ivory & violet theme with drifting blossoms", RewardCategory.THEME, 0, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
+        RewardItem(FROST_THEME_BOREALIS_ID, "Aurora Night UI", "Freya Gift · Full-app northern lights sky, glowing aurora ribbons & floating light prisms", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(FROST_THEME_GLACIER_ID, "Prism Glass UI", "Freya Gift · Refracted crystal beams, prismatic glass cards & rotating spectrum mandalas", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Starlight Cosmos UI", "Ella Gift · Deep indigo cosmos, golden constellation charts, gilded card filigree & shooting comets", RewardCategory.THEME, 0, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
+        RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Lunar Crescent UI", "Ella Gift · Silvery moonbeam sky, floating golden crescents & shimmering stardust", RewardCategory.THEME, 0, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
+        RewardItem(AURELIA_THEME_LANTERN_NIGHT_ID, "Butterfly Dusk UI", "Aurelia Gift · Full-app twilight amethyst dusk & fluttering golden solar butterflies", RewardCategory.THEME, 0, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
+        RewardItem(AURELIA_THEME_SUNDROP_BLOOM_ID, "Solstice Meadow UI", "Aurelia Gift · Full-app sunlit ivory & amber theme with blooming sun-lotus petals", RewardCategory.THEME, 0, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
@@ -342,12 +331,12 @@ object GameCatalog {
         RewardItem("color_lavender", "Soft Lilac", "Dreamy modern lavender coat", RewardCategory.COLOR, 520, 0xFFA78BFA, "lavender"),
         RewardItem("color_gold", "Championship Gold", "Precious warm honey-gold finish", RewardCategory.COLOR, 980, 0xFFFBBF24, "gold"),
         RewardItem("color_midnight", "Obsidian Star", "Sleek midnight indigo collector coat", RewardCategory.COLOR, 1450, 0xFF334155, "midnight"),
-        RewardItem("color_aurora_emerald", "Borealis Gown", "Freya Exclusive · Shimmering northern-lights emerald & amethyst frost silk", RewardCategory.COLOR, 850, 0xFF2DD4BF, "aurora_emerald", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("color_midnight_glacier", "Sapphire Solstice", "Freya Exclusive · Deep royal obsidian ice velvet & silver-cyan lattice", RewardCategory.COLOR, 1350, 0xFF0284C7, "midnight_glacier", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("color_midnight_waltz", "Midnight Velvet", "Ella Exclusive · Deep royal sapphire velvet gown with spun champagne-gold filigree", RewardCategory.COLOR, 950, 0xFF2563EB, "midnight_waltz", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("color_pink_blossom_gown", "Ballroom Rose Silk", "Ella Exclusive · Fairytale pastel blush-rose silk gown with pearl sash", RewardCategory.COLOR, 750, 0xFFF472B6, "pink_blossom_gown", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("color_sundrop_silk", "Solstice Sun-Gown", "Aurelia Exclusive · Royal berry-rose bodice with spun champagne-gold silk", RewardCategory.COLOR, 780, 0xFFF59E0B, "sundrop_silk", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("color_twilight_lagoon", "Lantern Velvet", "Aurelia Exclusive · Midnight twilight indigo velvet & glowing lilac trim", RewardCategory.COLOR, 1100, 0xFF6D28D9, "twilight_lagoon", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("color_aurora_emerald", "Borealis Gown", "Freya Exclusive · Shimmering northern-lights emerald & amethyst prism silk", RewardCategory.COLOR, 850, 0xFF2DD4BF, "aurora_emerald", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("color_midnight_glacier", "Sapphire Prism", "Freya Exclusive · Deep indigo silk with iridescent silver-cyan prism trim", RewardCategory.COLOR, 1350, 0xFF0284C7, "midnight_glacier", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("color_midnight_waltz", "Nebula Velvet", "Ella Exclusive · Deep midnight nebula velvet gown stitched with golden constellations", RewardCategory.COLOR, 950, 0xFF2563EB, "midnight_waltz", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("color_pink_blossom_gown", "Starlight Rose Silk", "Ella Exclusive · Luminous blush-rose nebula silk gown with golden star-filigree", RewardCategory.COLOR, 750, 0xFFF472B6, "pink_blossom_gown", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("color_sundrop_silk", "Solstice Sun-Gown", "Aurelia Exclusive · Sunlit coral-gold wrap gown with embroidered sunburst obi", RewardCategory.COLOR, 780, 0xFFF59E0B, "sundrop_silk", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("color_twilight_lagoon", "Twilight Blossom", "Aurelia Exclusive · Deep twilight indigo silk & luminous golden butterfly trim", RewardCategory.COLOR, 1100, 0xFF6D28D9, "twilight_lagoon", exclusiveMascotId = AURELIA_MASCOT_ID),
 
         // Profile Titles
         RewardItem("title_spark", "Spark Rookie", "Starting profile title", RewardCategory.TITLE, 0, 0xFF18B86A, "bolt"),
@@ -355,9 +344,9 @@ object GameCatalog {
         RewardItem("title_squares", "Square Savant", "Master of squares up to 50²", RewardCategory.TITLE, 480, 0xFF6366F1, "squares"),
         RewardItem("title_bot_slayer", "Arena Champion", "Conqueror of the Bot Arena", RewardCategory.TITLE, 850, 0xFFF43F5E, "bot"),
         RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 1600, 0xFFF59E0B, "crown"),
-        RewardItem("title_frost_sovereign", "Frost Sovereign", "Freya Exclusive · Sovereign of the Aurora Glacier", RewardCategory.TITLE, 900, 0xFF38BDF8, "frost_sovereign", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
-        RewardItem("title_sundrop_luminary", "Sundrop Luminary", "Aurelia Exclusive · Keeper of the Golden Sky Lanterns", RewardCategory.TITLE, 900, 0xFFF59E0B, "sundrop_luminary", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("title_midnight_royalty", "Midnight Royalty", "Ella Exclusive · Star of the Royal Crystal Ballroom", RewardCategory.TITLE, 900, 0xFF60A5FA, "midnight_royalty", exclusiveMascotId = CINDERELLA_MASCOT_ID)
+        RewardItem("title_frost_sovereign", "Aurora Sovereign", "Freya Exclusive · Sovereign of the Prismatic Aurora", RewardCategory.TITLE, 900, 0xFF38BDF8, "frost_sovereign", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("title_sundrop_luminary", "Solstice Luminary", "Aurelia Exclusive · Weaver of Sun-Lotus Blossoms & Butterflies", RewardCategory.TITLE, 900, 0xFFF59E0B, "sundrop_luminary", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("title_midnight_royalty", "Starlight Sovereign", "Ella Exclusive · Weaver of Golden Constellations & Comets", RewardCategory.TITLE, 900, 0xFF60A5FA, "midnight_royalty", exclusiveMascotId = CINDERELLA_MASCOT_ID)
     )
 
     const val STREAK_FREEZE_COST = 350

@@ -18,11 +18,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Ella ("mascot_cinderella") midnight princess Canvas renderer:
- * - Side-parted honey waves, coiled chignon, and beveled sapphire headband
- * - Velvet choker with cameo, pearl earrings, and pleated organza collar
- * - Satin ballgown with fold shading, draped hip panniers, petticoat, and crystal slippers
- * - Ivory opera-gloved arms holding an animated starlight wand
+ * Ella ("mascot_cinderella") Starlight Weaver Canvas renderer:
+ * - Preserved honey-blonde coiffure, coiled chignon, pearl drop earrings, and royal sapphire eyes
+ * - Delicate golden crescent-star filigree circlet and lunar crescent pendant
+ * - Celestial Star-Nebula Velvet Gown with translucent starry flutter sleeves and stitched constellations
+ * - Raised palm conjuring a floating golden crescent moon, orbiting star-orrery & shooting comet ribbon
  */
 private val cindyScratchPathA = Path()
 private val cindyScratchPathB = Path()
@@ -375,13 +375,13 @@ internal fun DrawScope.drawCinderellaMascot(
     }
 
     if (extraPose > 0.06f || isHappy) {
-        val clockAlpha = (0.22f + extraPose * 0.42f + if (isFever) 0.16f else 0f).coerceIn(0f, 0.72f)
-        drawMidnightClockMandala(
+        val chartAlpha = (0.24f + extraPose * 0.44f + if (isFever) 0.16f else 0f).coerceIn(0f, 0.76f)
+        drawConstellationChartMandala(
             center = auraCenter,
-            radius = w * (0.37f + extraPose * 0.06f),
+            radius = w * (0.38f + extraPose * 0.06f),
             phase = fxPhase,
-            goldColor = champagneGold.copy(alpha = clockAlpha),
-            accentColor = gownLight.copy(alpha = clockAlpha * 0.85f),
+            goldColor = champagneGold.copy(alpha = chartAlpha),
+            accentColor = gownLight.copy(alpha = chartAlpha * 0.85f),
             strokeWidth = (w * 0.009f).coerceAtLeast(0.85f)
         )
     }
@@ -396,369 +396,275 @@ internal fun DrawScope.drawCinderellaMascot(
         val waistY = shoulderY + h * 0.118f * squashY
         val hemY = h * 0.862f + dy * 0.60f
 
-        // Chignon bun updo, satin headband, and back hair silhouette
-        val bunCenter = Offset(cx, headTop - headR * 0.28f)
-        val bunRx = headR * 0.47f
-        val bunRy = headR * 0.36f
-        if (cache != null) {
-            translate(left = bunCenter.x, top = bunCenter.y) {
-                drawOval(
-                    brush = cache.chignonBrush,
-                    topLeft = Offset(-bunRx, -bunRy),
-                    size = Size(bunRx * 2f, bunRy * 2f)
-                )
-            }
-        } else {
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = CINDY_BUN_COLORS,
-                    center = Offset(bunCenter.x - bunRx * 0.14f, bunCenter.y - bunRy * 0.20f),
-                    radius = bunRx * 1.4f
-                ),
-                topLeft = Offset(bunCenter.x - bunRx, bunCenter.y - bunRy),
-                size = Size(bunRx * 2f, bunRy * 2f)
+        // 1. Modern Voluminous Loose Honey-Gold Blowout Waves (replaces top chignon bun updo!)
+        val waveSwayL = sin(fxPhase * 1.18f) * w * (0.015f + extraPose * 0.014f)
+        val waveSwayR = cos(fxPhase * 1.24f + 0.8f) * w * (0.015f + extraPose * 0.014f)
+        val hairBottomY = waistY + h * 0.150f
+
+        // Flowing multi-tier honey-blonde loose wave cascade behind head, shoulders & back
+        val looseCascade = cindyScratchPathA.apply {
+            rewind()
+            moveTo(cx, headTop - headR * 0.14f)
+            // Right crown lift into lush outward S-wave
+            cubicTo(
+                cx + headR * 1.14f, headTop - headR * 0.05f,
+                cx + headR * 1.32f, headCenterY + headR * 0.48f,
+                cx + headR * 1.18f + waveSwayR * 0.4f, shoulderY + h * 0.045f
             )
+            cubicTo(
+                cx + headR * 1.42f + waveSwayR, waistY - h * 0.010f,
+                cx + headR * 1.28f + waveSwayR * 1.15f, hairBottomY - h * 0.030f,
+                cx + headR * 0.90f + waveSwayR, hairBottomY
+            )
+            // Scalloped blowout curl tips across the lower back
+            quadraticTo(
+                cx + headR * 0.44f + waveSwayR * 0.5f, hairBottomY + h * 0.034f,
+                cx + (waveSwayL + waveSwayR) * 0.35f, hairBottomY + h * 0.014f
+            )
+            quadraticTo(
+                cx - headR * 0.44f + waveSwayL * 0.5f, hairBottomY + h * 0.034f,
+                cx - headR * 0.90f + waveSwayL, hairBottomY
+            )
+            // Left outer S-wave cascade up to crown
+            cubicTo(
+                cx - headR * 1.28f + waveSwayL * 1.15f, hairBottomY - h * 0.030f,
+                cx - headR * 1.42f + waveSwayL, waistY - h * 0.010f,
+                cx - headR * 1.18f + waveSwayL * 0.4f, shoulderY + h * 0.045f
+            )
+            cubicTo(
+                cx - headR * 1.32f, headCenterY + headR * 0.48f,
+                cx - headR * 1.14f, headTop - headR * 0.05f,
+                cx, headTop - headR * 0.14f
+            )
+            close()
         }
-        // Ribbed twisted chignon fold lines + top silk sheen
-        for (rib in -1..1) {
-            val offsetX = rib * bunRx * 0.28f
-            val ribArc = cindyScratchPathB.apply {
+        drawPath(
+            path = looseCascade,
+            brush = Brush.verticalGradient(
+                colors = CINDY_HAIR_COLORS,
+                startY = headTop - headR * 0.14f,
+                endY = hairBottomY + h * 0.03f
+            )
+        )
+        // Warm golden ribbon highlights & depth folds along her loose back waves
+        for (side in listOf(-1f, 1f)) {
+            val sw = if (side < 0f) waveSwayL else waveSwayR
+            val waveRib = cindyScratchPathB.apply {
                 rewind()
-                moveTo(bunCenter.x - bunRx * 0.58f + offsetX * 0.25f, bunCenter.y + bunRy * 0.25f)
-                quadraticTo(
-                    bunCenter.x + offsetX,
-                    bunCenter.y - bunRy * 0.55f,
-                    bunCenter.x + bunRx * 0.56f + offsetX * 0.25f,
-                    bunCenter.y + bunRy * 0.18f
+                moveTo(cx + side * headR * 0.94f, headCenterY + headR * 0.32f)
+                cubicTo(
+                    cx + side * headR * 1.22f + sw * 0.5f, shoulderY + h * 0.038f,
+                    cx + side * headR * 1.00f + sw * 0.8f, waistY + h * 0.018f,
+                    cx + side * headR * 0.76f + sw, hairBottomY - h * 0.015f
                 )
             }
             drawPath(
-                path = ribArc,
-                color = if (rib == 0) hairHighlight.copy(alpha = 0.72f) else hairShade.copy(alpha = 0.38f),
-                style = Stroke(width = (w * 0.008f).coerceAtLeast(0.7f), cap = StrokeCap.Round)
+                path = waveRib,
+                color = hairHighlight.copy(alpha = 0.48f),
+                style = Stroke(width = (w * 0.015f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
             )
         }
-        drawOval(
-            color = hairShade.copy(alpha = 0.78f),
-            topLeft = Offset(bunCenter.x - bunRx, bunCenter.y - bunRy),
-            size = Size(bunRx * 2f, bunRy * 2f),
-            style = Stroke(width = contourW * 0.88f)
-        )
-
-        // Beveled 3D Sky-Sapphire Satin Headband cradling the chignon cleanly
-        val bandTop = headTop - headR * 0.08f
-        drawArc(
-            color = gownDeep,
-            startAngle = 194f,
-            sweepAngle = 152f,
-            useCenter = false,
-            topLeft = Offset(cx - headR * 0.94f, bandTop),
-            size = Size(headR * 1.88f, headR * 0.86f),
-            style = Stroke(width = (w * 0.032f).coerceAtLeast(2.4f), cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = gownPrimary,
-            startAngle = 196f,
-            sweepAngle = 148f,
-            useCenter = false,
-            topLeft = Offset(cx - headR * 0.92f, bandTop - headR * 0.01f),
-            size = Size(headR * 1.84f, headR * 0.84f),
-            style = Stroke(width = (w * 0.023f).coerceAtLeast(1.8f), cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = Color.White.copy(alpha = 0.82f),
-            startAngle = 216f,
-            sweepAngle = 108f,
-            useCenter = false,
-            topLeft = Offset(cx - headR * 0.86f, bandTop + headR * 0.01f),
-            size = Size(headR * 1.72f, headR * 0.76f),
-            style = Stroke(width = (w * 0.0075f).coerceAtLeast(0.75f), cap = StrokeCap.Round)
-        )
-
-        // Soft full honey-blonde hair silhouette behind ears & crown
-        if (cache != null) {
-            translate(left = cx, top = headCenterY) {
-                drawOval(
-                    brush = cache.backHairBrush,
-                    topLeft = Offset(-headR * 1.07f, -headR * 1.05f),
-                    size = Size(headR * 2.14f, headR * 1.98f)
-                )
-            }
-        } else {
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = CINDY_HAIR_COLORS,
-                    center = Offset(cx - headR * 0.18f, headCenterY - headR * 0.32f),
-                    radius = headR * 1.38f
-                ),
-                topLeft = Offset(cx - headR * 1.07f, headCenterY - headR * 1.05f),
-                size = Size(headR * 2.14f, headR * 1.98f)
-            )
-        }
-        drawOval(
+        drawPath(
+            path = looseCascade,
             color = hairShade.copy(alpha = 0.74f),
-            topLeft = Offset(cx - headR * 1.07f, headCenterY - headR * 1.05f),
-            size = Size(headR * 2.14f, headR * 1.98f),
-            style = Stroke(width = contourW * 0.88f)
+            style = Stroke(width = contourW * 0.90f, join = StrokeJoin.Round)
         )
 
-        // Crystal slippers peeking beneath the front hem
-        val slipperReveal = (0.86f + jumpVal * 0.14f + extraPose * 0.14f).coerceIn(0.84f, 1.0f)
-        val waltzFootWave = sin(fxPhase * 1.4f) * h * 0.009f * (0.55f + extraPose)
-        val slipperY = hemY + h * (0.018f + (jumpVal + extraPose) * 0.016f)
-        drawCrystalGlassSlipper(
-            center = Offset(cx - w * 0.072f + velocityLag * 0.25f, slipperY + waltzFootWave),
-            size = w * 0.094f,
-            flipped = true,
-            alpha = slipperReveal,
-            outlineColor = Color(0xFF1D4ED8)
-        )
-        drawCrystalGlassSlipper(
-            center = Offset(cx + w * 0.074f + velocityLag * 0.25f, slipperY - waltzFootWave - h * 0.005f),
-            size = w * 0.094f,
-            flipped = false,
-            alpha = slipperReveal,
-            outlineColor = Color(0xFF1D4ED8)
-        )
+        // Gilded Starlight Ballet Slippers peeking beneath the front cosmos hem
+        val footWave = sin(fxPhase * 1.4f) * h * 0.008f * (0.55f + extraPose)
+        val shoeY = hemY + h * (0.016f + (jumpVal + extraPose) * 0.014f)
+        for (side in listOf(-1f, 1f)) {
+            val sx = cx + side * w * 0.068f + velocityLag * 0.25f
+            val sy = shoeY + (if (side < 0f) footWave else -footWave - h * 0.004f)
+            drawOval(
+                color = richGold,
+                topLeft = Offset(sx - w * 0.036f, sy - h * 0.015f),
+                size = Size(w * 0.072f, h * 0.032f)
+            )
+            drawOval(
+                color = champagneGold,
+                topLeft = Offset(sx - w * 0.028f, sy - h * 0.012f),
+                size = Size(w * 0.056f, h * 0.022f)
+            )
+            drawStarSpark(Offset(sx + side * w * 0.012f, sy - h * 0.004f), w * 0.012f, Color.White)
+        }
 
-        // Ballgown skirt, silk fold shading, and hip panniers
-        val skirtFlare = 1f + jumpVal * 0.075f + extraPose * 0.10f
-        val skirtW = w * 0.305f * squashX * skirtFlare
+        // Celestial Star-Nebula Velvet Gown (square-neck bodice, scalloped moon-cloud overskirt & constellation skirt)
+        val skirtFlare = 1f + jumpVal * 0.070f + extraPose * 0.095f
+        val skirtW = w * 0.300f * squashX * skirtFlare
         val gownSway = sin(fxPhase * 1.25f) * w * (0.014f + extraPose * 0.020f) + velocityLag
-        val hemLift = jumpVal * h * 0.022f + extraPose * h * 0.014f
+        val hemLift = jumpVal * h * 0.020f + extraPose * h * 0.014f
         val skirtBotY = hemY - hemLift
 
-        // Frothy ivory lace crinoline petticoat peeking smoothly along the arched bottom edge
-        val pettiPath = cindyScratchPathB.apply {
-            rewind()
-            moveTo(cx - skirtW * 0.90f + gownSway, skirtBotY - h * 0.010f)
-            for (s in 0 until 6) {
-                val tMid = (s + 0.5f) / 6f
-                val tEnd = (s + 1f) / 6f
-                val xMid = lerpFloat(cx - skirtW * 0.90f, cx + skirtW * 0.90f, tMid) + gownSway
-                val xEnd = lerpFloat(cx - skirtW * 0.90f, cx + skirtW * 0.90f, tEnd) + gownSway
-                val arch = 1f - abs(tMid - 0.5f) * 1.5f
-                quadraticTo(
-                    xMid,
-                    skirtBotY + h * (0.036f + arch * 0.010f),
-                    xEnd,
-                    skirtBotY + h * (0.006f + arch * 0.006f)
-                )
-            }
-            lineTo(cx, waistY + h * 0.06f)
-            close()
-        }
-        drawPath(pettiPath, Color(0xFFF8FBFF).copy(alpha = 0.95f))
-        drawPath(pettiPath, gownLight.copy(alpha = 0.58f), style = Stroke(contourW * 0.72f, join = StrokeJoin.Round))
-
-        // Main Princess Ballgown Silhouette (tailored V-waist corset + sweeping tulip-bell skirt)
+        // Main sweeping cosmos velvet skirt & tailored square-neck constellation bodice
         val gownPath = cindyScratchPathA.apply {
             rewind()
-            // Upper fitted sweetheart bodice
-            moveTo(cx - w * 0.100f * squashX, shoulderY + h * 0.020f)
-            quadraticTo(cx - w * 0.048f * squashX, shoulderY - h * 0.002f, cx, shoulderY + h * 0.038f)
-            quadraticTo(cx + w * 0.048f * squashX, shoulderY - h * 0.002f, cx + w * 0.100f * squashX, shoulderY + h * 0.020f)
-            // Tapered princess corset waist
-            quadraticTo(cx + w * 0.070f * squashX, (shoulderY + waistY) * 0.54f, cx + w * 0.066f * squashX, waistY)
-            // Grand sweeping skirt drape down to floor
+            moveTo(cx - w * 0.098f * squashX, shoulderY + h * 0.012f)
+            lineTo(cx + w * 0.098f * squashX, shoulderY + h * 0.012f)
+            quadraticTo(cx + w * 0.074f * squashX, (shoulderY + waistY) * 0.54f, cx + w * 0.070f * squashX, waistY)
             cubicTo(
-                cx + skirtW * 0.68f + gownSway * 0.35f, waistY + (skirtBotY - waistY) * 0.30f,
-                cx + skirtW * 1.02f + gownSway, skirtBotY - h * 0.075f,
-                cx + skirtW + gownSway, skirtBotY - h * 0.008f
+                cx + skirtW * 0.64f + gownSway * 0.35f, waistY + (skirtBotY - waistY) * 0.34f,
+                cx + skirtW * 1.00f + gownSway, skirtBotY - h * 0.070f,
+                cx + skirtW + gownSway, skirtBotY - h * 0.006f
             )
-            // Gentle central slipper reveal arch at front center hem
-            quadraticTo(cx + skirtW * 0.44f + gownSway * 0.6f, skirtBotY + h * 0.034f, cx + gownSway * 0.5f, skirtBotY - h * 0.006f)
-            quadraticTo(cx - skirtW * 0.44f + gownSway * 0.6f, skirtBotY + h * 0.034f, cx - skirtW + gownSway, skirtBotY - h * 0.008f)
+            quadraticTo(cx + gownSway * 0.55f, skirtBotY + h * 0.036f, cx - skirtW + gownSway, skirtBotY - h * 0.006f)
             cubicTo(
-                cx - skirtW * 1.02f + gownSway, skirtBotY - h * 0.075f,
-                cx - skirtW * 0.68f + gownSway * 0.35f, waistY + (skirtBotY - waistY) * 0.30f,
-                cx - w * 0.066f * squashX, waistY
+                cx - skirtW * 1.00f + gownSway, skirtBotY - h * 0.070f,
+                cx - skirtW * 0.64f + gownSway * 0.35f, waistY + (skirtBotY - waistY) * 0.34f,
+                cx - w * 0.070f * squashX, waistY
             )
-            quadraticTo(cx - w * 0.070f * squashX, (shoulderY + waistY) * 0.54f, cx - w * 0.100f * squashX, shoulderY + h * 0.020f)
+            quadraticTo(cx - w * 0.074f * squashX, (shoulderY + waistY) * 0.54f, cx - w * 0.098f * squashX, shoulderY + h * 0.012f)
             close()
         }
         drawPath(
             path = gownPath,
             brush = Brush.verticalGradient(
-                colors = cache?.gownColors ?: listOf(gownLight, gownPrimary, gownDeep),
+                colors = listOf(gownDeep, gownPrimary, Color(0xFF1E1B4B)),
                 startY = shoulderY,
                 endY = skirtBotY + h * 0.03f
             )
         )
 
-        // Central luminous satin highlight fold + sculpted chiaroscuro pleat ridges
-        val centerPleat = cindyScratchPathB.apply {
+        // Luminous starry nebula gradient shimmer in lower skirt
+        val nebulaGlow = cindyScratchPathB.apply {
             rewind()
-            moveTo(cx, waistY + h * 0.022f)
-            cubicTo(
-                cx + skirtW * 0.14f, (waistY + skirtBotY) * 0.54f,
-                cx + skirtW * 0.30f + gownSway * 0.6f, skirtBotY - h * 0.04f,
-                cx + skirtW * 0.28f + gownSway * 0.6f, skirtBotY + h * 0.010f
+            moveTo(cx - skirtW * 0.68f + gownSway * 0.8f, skirtBotY - h * 0.02f)
+            quadraticTo(cx + gownSway * 0.5f, waistY + (skirtBotY - waistY) * 0.42f, cx + skirtW * 0.68f + gownSway * 0.8f, skirtBotY - h * 0.02f)
+            quadraticTo(cx + gownSway * 0.5f, skirtBotY + h * 0.03f, cx - skirtW * 0.68f + gownSway * 0.8f, skirtBotY - h * 0.02f)
+            close()
+        }
+        drawPath(
+            path = nebulaGlow,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    gownLight.copy(alpha = 0.24f),
+                    champagneGold.copy(alpha = 0.22f)
+                ),
+                startY = waistY + (skirtBotY - waistY) * 0.40f,
+                endY = skirtBotY + h * 0.03f
             )
-            quadraticTo(
-                cx + gownSway * 0.5f,
-                skirtBotY - h * 0.006f,
-                cx - skirtW * 0.24f + gownSway * 0.6f,
-                skirtBotY + h * 0.012f
+        )
+
+        // Golden Constellation Lines & Twinkling Stars embroidered across the cosmos skirt
+        val starPts = listOf(
+            Offset(cx - skirtW * 0.44f + gownSway * 0.72f, skirtBotY - h * 0.070f),
+            Offset(cx - skirtW * 0.16f + gownSway * 0.66f, skirtBotY - h * 0.105f),
+            Offset(cx + skirtW * 0.14f + gownSway * 0.66f, skirtBotY - h * 0.064f),
+            Offset(cx + skirtW * 0.42f + gownSway * 0.74f, skirtBotY - h * 0.096f),
+            Offset(cx + skirtW * 0.02f + gownSway * 0.70f, skirtBotY - h * 0.022f)
+        )
+        for (idx in 0 until starPts.size - 1) {
+            drawLine(
+                color = champagneGold.copy(alpha = 0.48f),
+                start = starPts[idx],
+                end = starPts[idx + 1],
+                strokeWidth = (w * 0.0065f).coerceAtLeast(0.65f),
+                cap = StrokeCap.Round
             )
+        }
+        starPts.forEachIndexed { i, pt ->
+            val tw = 0.62f + 0.38f * sin(fxPhase * 2.4f + i * 1.3f)
+            drawStarSpark(pt, w * 0.017f * tw, champagneGold.copy(alpha = 0.92f * tw))
+        }
+
+        // Scalloped translucent Moon-Cloud Overskirt draping from the gilded empire waist (NO hip panniers!)
+        val overDrop = (skirtBotY - waistY) * 0.44f
+        val overskirt = cindyScratchPathB.apply {
+            rewind()
+            moveTo(cx - w * 0.072f * squashX, waistY)
+            lineTo(cx + w * 0.072f * squashX, waistY)
             cubicTo(
-                cx - skirtW * 0.14f, (waistY + skirtBotY) * 0.54f,
-                cx - w * 0.02f, waistY + h * 0.02f,
-                cx, waistY + h * 0.022f
+                cx + skirtW * 0.56f + gownSway * 0.35f, waistY + overDrop * 0.42f,
+                cx + skirtW * 0.74f + gownSway * 0.55f, waistY + overDrop * 0.86f,
+                cx + skirtW * 0.62f + gownSway * 0.55f, waistY + overDrop * 0.94f
+            )
+            // Three graceful celestial crescent-wave scallops across the overskirt hem
+            quadraticTo(cx + skirtW * 0.30f + gownSway * 0.45f, waistY + overDrop * 1.15f, cx + skirtW * 0.14f + gownSway * 0.38f, waistY + overDrop * 0.76f)
+            quadraticTo(cx + gownSway * 0.35f, waistY + overDrop * 1.18f, cx - skirtW * 0.14f + gownSway * 0.38f, waistY + overDrop * 0.76f)
+            quadraticTo(cx - skirtW * 0.30f + gownSway * 0.45f, waistY + overDrop * 1.15f, cx - skirtW * 0.62f + gownSway * 0.55f, waistY + overDrop * 0.94f)
+            cubicTo(
+                cx - skirtW * 0.74f + gownSway * 0.55f, waistY + overDrop * 0.86f,
+                cx - skirtW * 0.56f + gownSway * 0.35f, waistY + overDrop * 0.42f,
+                cx - w * 0.072f * squashX, waistY
             )
             close()
         }
         drawPath(
-            path = centerPleat,
+            path = overskirt,
             brush = Brush.verticalGradient(
-                colors = cache?.pleatHighlightColors ?: listOf(
-                    Color.White.copy(alpha = 0.44f),
-                    champagneGold.copy(alpha = 0.16f),
-                    Color.White.copy(alpha = 0.05f)
+                colors = listOf(
+                    gownLight.copy(alpha = 0.72f),
+                    gownPrimary.copy(alpha = 0.58f),
+                    Color(0xFF818CF8).copy(alpha = 0.32f)
                 ),
                 startY = waistY,
-                endY = skirtBotY
+                endY = waistY + overDrop * 1.18f
             )
         )
-        for (foldIdx in -2..2) {
-            if (foldIdx == 0) continue
-            val frac = foldIdx / 2.5f
-            val foldPath = cindyScratchPathC.apply {
-                rewind()
-                moveTo(cx + w * 0.034f * frac, waistY + h * 0.022f)
-                quadraticTo(
-                    cx + skirtW * 0.56f * frac + gownSway * 0.45f,
-                    (waistY + skirtBotY) * 0.56f,
-                    cx + skirtW * 0.78f * frac + gownSway * 0.85f,
-                    skirtBotY + h * 0.004f
-                )
-            }
-            drawPath(
-                path = foldPath,
-                color = if (foldIdx % 2 == 0) Color.White.copy(alpha = 0.28f) else gownDeep.copy(alpha = 0.30f),
-                style = Stroke(width = (w * 0.0085f).coerceAtLeast(0.75f), cap = StrokeCap.Round)
-            )
-        }
+        drawPath(
+            path = overskirt,
+            color = champagneGold.copy(alpha = 0.82f),
+            style = Stroke(width = (w * 0.0095f).coerceAtLeast(0.85f), join = StrokeJoin.Round)
+        )
+
+        // Crisp gown contour + gilded hem border
         drawPath(
             path = gownPath,
-            color = gownDeep.copy(alpha = 0.76f),
+            color = Color(0xFF0F172A).copy(alpha = 0.78f),
             style = Stroke(width = contourW * 0.95f, join = StrokeJoin.Round)
         )
 
-        // PLUSH DRAPED DOWNWARD HIP PANNIERS (hug the skirt silhouette cleanly — NO protruding saucers!)
-        val swagDrop = (skirtBotY - waistY) * 0.46f
-        fun drawCouturePannier(side: Float) {
-            val swagSway = gownSway * 0.50f + sin(fxPhase * 1.4f + side) * w * 0.007f
-            val pannier = cindyScratchPathB.apply {
-                rewind()
-                moveTo(cx, waistY + h * 0.026f)
-                quadraticTo(
-                    cx + side * w * 0.048f * squashX,
-                    waistY - h * 0.002f,
-                    cx + side * w * 0.072f * squashX,
-                    waistY + h * 0.006f
-                )
-                cubicTo(
-                    cx + side * skirtW * 0.64f + swagSway * 0.4f, waistY + swagDrop * 0.22f,
-                    cx + side * skirtW * 0.84f + swagSway, waistY + swagDrop * 0.76f,
-                    cx + side * skirtW * 0.54f + swagSway, waistY + swagDrop * 0.98f
-                )
-                quadraticTo(
-                    cx + side * skirtW * 0.26f + swagSway * 0.5f,
-                    waistY + swagDrop * 0.72f,
-                    cx,
-                    waistY + swagDrop * 0.44f
-                )
-                close()
-            }
-            drawPath(
-                path = pannier,
-                brush = Brush.verticalGradient(
-                    colors = cache?.pannierColors ?: listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        Color(0xFFF4F9FF).copy(alpha = 0.84f),
-                        gownLight.copy(alpha = 0.52f)
-                    ),
-                    startY = waistY,
-                    endY = waistY + swagDrop
-                )
-            )
-            // Soft silk fold crease inside each pannier drape
-            val innerFold = cindyScratchPathC.apply {
-                rewind()
-                moveTo(cx + side * w * 0.036f * squashX, waistY + h * 0.020f)
-                quadraticTo(
-                    cx + side * skirtW * 0.42f + swagSway * 0.5f,
-                    waistY + swagDrop * 0.44f,
-                    cx + side * skirtW * 0.46f + swagSway * 0.8f,
-                    waistY + swagDrop * 0.84f
-                )
-            }
-            drawPath(
-                innerFold,
-                gownPrimary.copy(alpha = 0.28f),
-                style = Stroke(contourW * 0.72f, cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = pannier,
-                color = Color.White.copy(alpha = 0.95f),
-                style = Stroke(width = (w * 0.0085f).coerceAtLeast(0.8f), join = StrokeJoin.Round)
-            )
-        }
-        drawCouturePannier(-1f)
-        drawCouturePannier(1f)
-
-        // Tailored V-waist princess corset piping & golden filigree waist jewel
-        drawLine(
-            Color.White.copy(alpha = 0.42f),
-            Offset(cx - w * 0.036f * squashX, shoulderY + h * 0.036f),
-            Offset(cx - w * 0.020f * squashX, waistY + h * 0.004f),
-            (w * 0.006f).coerceAtLeast(0.65f),
-            StrokeCap.Round
-        )
-        drawLine(
-            Color.White.copy(alpha = 0.42f),
-            Offset(cx + w * 0.036f * squashX, shoulderY + h * 0.036f),
-            Offset(cx + w * 0.020f * squashX, waistY + h * 0.004f),
-            (w * 0.006f).coerceAtLeast(0.65f),
-            StrokeCap.Round
-        )
-        val vWaist = cindyScratchPathB.apply {
+        // Gilded Square-Neck Bodice Trim & Starlight Waist Sash with Lunar Crescent Clasp
+        val squareNeck = cindyScratchPathB.apply {
             rewind()
-            moveTo(cx - w * 0.068f * squashX, waistY)
-            lineTo(cx, waistY + h * 0.026f)
-            lineTo(cx + w * 0.068f * squashX, waistY)
+            moveTo(cx - w * 0.088f * squashX, shoulderY + h * 0.014f)
+            lineTo(cx - w * 0.072f * squashX, shoulderY + h * 0.044f)
+            lineTo(cx + w * 0.072f * squashX, shoulderY + h * 0.044f)
+            lineTo(cx + w * 0.088f * squashX, shoulderY + h * 0.014f)
         }
         drawPath(
-            vWaist,
-            champagneGold.copy(alpha = 0.92f),
-            style = Stroke((w * 0.009f).coerceAtLeast(0.8f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            path = squareNeck,
+            color = champagneGold,
+            style = Stroke(width = (w * 0.012f).coerceAtLeast(1.0f), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        drawCircle(richGold, w * 0.015f, Offset(cx, waistY + h * 0.024f))
-        drawCircle(champagneGold, w * 0.011f, Offset(cx, waistY + h * 0.024f))
-        drawCircle(Color.White, w * 0.0055f, Offset(cx - w * 0.003f, waistY + h * 0.021f))
-
-        // Twinkling diamond-dust stars stitched gracefully along lower skirt curve
-        for (i in -2..2) {
-            val sx = cx + (i / 2.2f) * skirtW * 0.78f + gownSway * 0.75f
-            val sy = skirtBotY - h * (0.032f + (2 - abs(i)) * 0.013f)
-            val tw = 0.56f + 0.44f * sin(fxPhase * 2.2f + i * 1.25f)
-            drawStarSpark(Offset(sx, sy), w * 0.019f * tw, Color.White.copy(alpha = 0.90f * tw))
+        // Curved golden starlight sash & crescent buckle at waist
+        val waistArc = cindyScratchPathC.apply {
+            rewind()
+            moveTo(cx - w * 0.072f * squashX, waistY)
+            quadraticTo(cx, waistY + h * 0.016f, cx + w * 0.072f * squashX, waistY)
         }
+        drawPath(
+            path = waistArc,
+            color = richGold,
+            style = Stroke(width = (w * 0.018f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+        )
+        drawPath(
+            path = waistArc,
+            color = champagneGold,
+            style = Stroke(width = (w * 0.009f).coerceAtLeast(0.85f), cap = StrokeCap.Round)
+        )
+        drawLunarCrescent(
+            center = Offset(cx, waistY + h * 0.012f),
+            radius = w * 0.022f,
+            rotationDeg = 20f,
+            color = Color.White,
+            glowAlpha = 0.40f
+        )
 
-        // Neck, choker, and off-shoulder bertha collar
+        // Neck & Golden Chain with Hanging Lunar Crescent Pendant (replaces black velvet choker)
         val neckPath = cindyScratchPathB.apply {
             rewind()
             moveTo(cx - w * 0.025f, chinY - h * 0.012f)
             lineTo(cx + w * 0.025f, chinY - h * 0.012f)
             cubicTo(
                 cx + w * 0.028f, shoulderY - h * 0.004f,
-                cx + w * 0.072f, shoulderY + h * 0.012f,
-                cx + w * 0.088f, shoulderY + h * 0.024f
+                cx + w * 0.070f, shoulderY + h * 0.010f,
+                cx + w * 0.082f, shoulderY + h * 0.022f
             )
-            quadraticTo(cx, shoulderY + h * 0.044f, cx - w * 0.088f, shoulderY + h * 0.024f)
+            quadraticTo(cx, shoulderY + h * 0.040f, cx - w * 0.082f, shoulderY + h * 0.022f)
             cubicTo(
-                cx - w * 0.072f, shoulderY + h * 0.012f,
+                cx - w * 0.070f, shoulderY + h * 0.010f,
                 cx - w * 0.028f, shoulderY - h * 0.004f,
                 cx - w * 0.025f, chinY - h * 0.012f
             )
@@ -770,30 +676,33 @@ internal fun DrawScope.drawCinderellaMascot(
             topLeft = Offset(cx - w * 0.025f, chinY - h * 0.010f),
             size = Size(w * 0.050f, h * 0.020f)
         )
-        // Curved Black Velvet Choker with octagonal golden-pearl cameo
-        val chokerY = lerpFloat(chinY, shoulderY, 0.45f)
-        val chokerArc = cindyScratchPathC.apply {
+        val chainY = lerpFloat(chinY, shoulderY, 0.58f)
+        val chainArc = cindyScratchPathC.apply {
             rewind()
-            moveTo(cx - w * 0.029f, chokerY - h * 0.002f)
-            quadraticTo(cx, chokerY + h * 0.008f, cx + w * 0.029f, chokerY - h * 0.002f)
+            moveTo(cx - w * 0.032f, chainY - h * 0.004f)
+            quadraticTo(cx, chainY + h * 0.014f, cx + w * 0.032f, chainY - h * 0.004f)
         }
         drawPath(
-            path = chokerArc,
-            color = velvetBlack,
-            style = Stroke(width = (w * 0.013f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+            path = chainArc,
+            color = champagneGold,
+            style = Stroke(width = (w * 0.008f).coerceAtLeast(0.75f), cap = StrokeCap.Round)
         )
-        drawCircle(champagneGold, w * 0.009f, Offset(cx, chokerY + h * 0.006f))
-        drawCircle(Color.White, w * 0.0055f, Offset(cx, chokerY + h * 0.006f))
+        drawLunarCrescent(
+            center = Offset(cx, chainY + h * 0.015f),
+            radius = w * 0.014f,
+            rotationDeg = -25f,
+            color = champagneGold,
+            glowAlpha = 0.35f
+        )
 
-        // Curved gloved arms, pleated shoulder collar, and wand
+        // Graceful bare arms with translucent Starry Flutter Sleeves & golden wrist bangles (NO opera gloves!)
         val castLift = (if (isHappy || isTrickExcited) 1f else extraPose).coerceIn(0f, 1f)
-        val leftShoulder = Offset(cx - w * 0.098f * squashX, shoulderY + h * 0.020f)
-        val rightShoulder = Offset(cx + w * 0.098f * squashX, shoulderY + h * 0.020f)
+        val leftShoulder = Offset(cx - w * 0.098f * squashX, shoulderY + h * 0.018f)
+        val rightShoulder = Offset(cx + w * 0.098f * squashX, shoulderY + h * 0.018f)
 
-        // Left arm (her right): gracefully lifting tulle pannier edge at rest -> poised royal waltz arch on cheers
         val idleLeftHand = Offset(
-            cx - w * 0.198f + sin(fxPhase) * w * 0.010f + gownSway * 0.35f,
-            waistY + h * 0.056f - sin(fxPhase * 1.2f) * h * 0.010f
+            cx - w * 0.194f + sin(fxPhase) * w * 0.010f + gownSway * 0.35f,
+            waistY + h * 0.052f - sin(fxPhase * 1.2f) * h * 0.010f
         )
         val castLeftHand = Offset(
             cx - w * 0.228f - cos(fxPhase * 1.3f) * w * 0.015f,
@@ -805,11 +714,6 @@ internal fun DrawScope.drawCinderellaMascot(
             Offset(cx - w * 0.196f, shoulderY + h * 0.012f),
             castLift
         )
-        val leftGloveStart = Offset(
-            lerpFloat(leftShoulder.x, leftHandPos.x, 0.36f) + (leftElbowCtrl.x - (leftShoulder.x + leftHandPos.x) * 0.5f) * 0.5f,
-            lerpFloat(leftShoulder.y, leftHandPos.y, 0.36f) + (leftElbowCtrl.y - (leftShoulder.y + leftHandPos.y) * 0.5f) * 0.5f
-        )
-
         val leftArmCurve = cindyScratchPathB.apply {
             rewind()
             moveTo(leftShoulder.x, leftShoulder.y)
@@ -817,49 +721,22 @@ internal fun DrawScope.drawCinderellaMascot(
         }
         drawPath(leftArmCurve, skinShade, style = Stroke(width = w * 0.025f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(leftArmCurve, skinLight, style = Stroke(width = w * 0.020f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val leftGloveCurve = cindyScratchPathC.apply {
-            rewind()
-            moveTo(leftGloveStart.x, leftGloveStart.y)
-            quadraticTo(
-                lerpOffset(leftElbowCtrl, leftHandPos, 0.58f).x,
-                lerpOffset(leftElbowCtrl, leftHandPos, 0.58f).y,
-                leftHandPos.x,
-                leftHandPos.y
-            )
-        }
-        drawPath(leftGloveCurve, CINDY_GLOVE_COLORS[2], style = Stroke(width = w * 0.023f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(leftGloveCurve, CINDY_GLOVE_COLORS[0], style = Stroke(width = w * 0.019f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        // Pearl cuff & delicate gloved hand
-        drawCircle(gownLight, w * 0.013f, leftGloveStart)
-        drawCircle(champagneGold, w * 0.006f, leftGloveStart)
-        drawOval(
-            color = CINDY_GLOVE_COLORS[0],
-            topLeft = Offset(leftHandPos.x - w * 0.017f, leftHandPos.y - w * 0.013f),
-            size = Size(w * 0.034f, w * 0.026f)
-        )
-        drawOval(
-            color = gownLight.copy(alpha = 0.55f),
-            topLeft = Offset(leftHandPos.x - w * 0.017f, leftHandPos.y - w * 0.013f),
-            size = Size(w * 0.034f, w * 0.026f),
-            style = Stroke(contourW * 0.50f)
-        )
+        // Golden star bangle near left wrist
+        val leftWrist = lerpOffset(leftElbowCtrl, leftHandPos, 0.80f)
+        drawCircle(champagneGold, w * 0.013f, leftWrist)
+        drawCircle(skinLight, w * 0.016f, leftHandPos)
 
-        // Right arm (her left): smooth sweeping curve holding the spinning star wand
-        val wandArcX = sin(fxPhase * 1.12f) * w * 0.016f
-        val wandArcY = cos(fxPhase * 1.12f) * h * 0.012f
+        // Right arm: poised upward cradling her floating Golden Crescent Moon & Star-Orrery!
+        val orreryArcX = sin(fxPhase * 1.12f) * w * 0.016f
+        val orreryArcY = cos(fxPhase * 1.12f) * h * 0.012f
         val rightHandPos = Offset(
-            lerpFloat(cx + w * 0.220f, cx + w * 0.246f, castLift) + wandArcX,
-            lerpFloat(shoulderY + h * 0.004f, shoulderY - h * 0.072f, castLift) + wandArcY
+            lerpFloat(cx + w * 0.214f, cx + w * 0.242f, castLift) + orreryArcX,
+            lerpFloat(shoulderY + h * 0.008f, shoulderY - h * 0.068f, castLift) + orreryArcY
         )
         val rightElbowCtrl = Offset(
-            cx + w * 0.184f,
+            cx + w * 0.180f,
             shoulderY + h * (0.074f - castLift * 0.036f)
         )
-        val rightGloveStart = Offset(
-            lerpFloat(rightShoulder.x, rightHandPos.x, 0.36f) + (rightElbowCtrl.x - (rightShoulder.x + rightHandPos.x) * 0.5f) * 0.5f,
-            lerpFloat(rightShoulder.y, rightHandPos.y, 0.36f) + (rightElbowCtrl.y - (rightShoulder.y + rightHandPos.y) * 0.5f) * 0.5f
-        )
-
         val rightArmCurve = cindyScratchPathB.apply {
             rewind()
             moveTo(rightShoulder.x, rightShoulder.y)
@@ -867,158 +744,200 @@ internal fun DrawScope.drawCinderellaMascot(
         }
         drawPath(rightArmCurve, skinShade, style = Stroke(width = w * 0.025f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(rightArmCurve, skinLight, style = Stroke(width = w * 0.020f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        val rightGloveCurve = cindyScratchPathC.apply {
-            rewind()
-            moveTo(rightGloveStart.x, rightGloveStart.y)
-            quadraticTo(
-                lerpOffset(rightElbowCtrl, rightHandPos, 0.58f).x,
-                lerpOffset(rightElbowCtrl, rightHandPos, 0.58f).y,
-                rightHandPos.x,
-                rightHandPos.y
-            )
-        }
-        drawPath(rightGloveCurve, CINDY_GLOVE_COLORS[2], style = Stroke(width = w * 0.023f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawPath(rightGloveCurve, CINDY_GLOVE_COLORS[0], style = Stroke(width = w * 0.019f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(gownLight, w * 0.013f, rightGloveStart)
-        drawCircle(champagneGold, w * 0.006f, rightGloveStart)
-        drawOval(
-            color = CINDY_GLOVE_COLORS[0],
-            topLeft = Offset(rightHandPos.x - w * 0.017f, rightHandPos.y - w * 0.013f),
-            size = Size(w * 0.034f, w * 0.026f)
-        )
-        drawOval(
-            color = gownLight.copy(alpha = 0.55f),
-            topLeft = Offset(rightHandPos.x - w * 0.017f, rightHandPos.y - w * 0.013f),
-            size = Size(w * 0.034f, w * 0.026f),
-            style = Stroke(contourW * 0.50f)
-        )
+        val rightWrist = lerpOffset(rightElbowCtrl, rightHandPos, 0.80f)
+        drawCircle(champagneGold, w * 0.013f, rightWrist)
+        drawCircle(skinLight, w * 0.016f, rightHandPos)
 
-        // PLEATED OFF-THE-SHOULDER ORGANZA BERTHA COLLAR (replaces clunky white circle balls!)
-        fun drawPleatedShoulderBertha(side: Float) {
-            val sx = cx + side * w * 0.100f * squashX
-            val sy = shoulderY + h * 0.020f
-            val bertha = cindyScratchPathA.apply {
+        // Translucent Starry Chiffon Flutter Sleeves draping delicately off both shoulders
+        fun drawStarryFlutterSleeve(side: Float) {
+            val sx = cx + side * w * 0.094f * squashX
+            val sy = shoulderY + h * 0.014f
+            val flutter = sin(fxPhase * 1.6f + side) * w * 0.012f
+            val sleeve = cindyScratchPathA.apply {
                 rewind()
-                moveTo(cx, shoulderY + h * 0.042f)
-                quadraticTo(cx + side * w * 0.056f * squashX, shoulderY + h * 0.006f, sx + side * w * 0.018f, sy - h * 0.008f)
+                moveTo(sx - side * w * 0.014f, sy - h * 0.006f)
                 cubicTo(
-                    sx + side * w * 0.050f, sy - h * 0.010f,
-                    sx + side * w * 0.058f, sy + h * 0.022f,
-                    sx + side * w * 0.016f, sy + h * 0.034f
+                    sx + side * w * 0.048f, sy - h * 0.018f,
+                    sx + side * w * 0.092f + flutter, sy + h * 0.032f,
+                    sx + side * w * 0.064f + flutter, sy + h * 0.072f
                 )
-                quadraticTo(cx + side * w * 0.045f * squashX, shoulderY + h * 0.052f, cx, shoulderY + h * 0.052f)
+                quadraticTo(
+                    sx + side * w * 0.028f, sy + h * 0.048f,
+                    sx - side * w * 0.008f, sy + h * 0.028f
+                )
                 close()
             }
             drawPath(
-                path = bertha,
+                path = sleeve,
                 brush = Brush.verticalGradient(
-                    colors = cache?.berthaColors ?: listOf(
-                        Color.White.copy(alpha = 0.96f),
-                        Color(0xFFF4F9FF).copy(alpha = 0.88f),
-                        gownLight.copy(alpha = 0.58f)
+                    colors = listOf(
+                        gownLight.copy(alpha = 0.82f),
+                        Color(0xFF818CF8).copy(alpha = 0.56f),
+                        Color(0xFF312E81).copy(alpha = 0.34f)
                     ),
-                    startY = sy - h * 0.012f,
-                    endY = shoulderY + h * 0.056f
+                    startY = sy - h * 0.018f,
+                    endY = sy + h * 0.075f
                 )
-            )
-            // Delicate diagonal pleat fold line across chiffon shawl
-            drawLine(
-                color = gownPrimary.copy(alpha = 0.28f),
-                start = Offset(sx + side * w * 0.018f, sy + h * 0.002f),
-                end = Offset(cx + side * w * 0.046f * squashX, shoulderY + h * 0.044f),
-                strokeWidth = contourW * 0.65f,
-                cap = StrokeCap.Round
             )
             drawPath(
-                path = bertha,
-                color = Color.White.copy(alpha = 0.95f),
+                path = sleeve,
+                color = champagneGold.copy(alpha = 0.80f),
                 style = Stroke(width = contourW * 0.72f, join = StrokeJoin.Round)
             )
+            drawStarSpark(Offset(sx + side * w * 0.042f, sy + h * 0.026f), w * 0.013f, Color.White)
         }
-        drawPleatedShoulderBertha(-1f)
-        drawPleatedShoulderBertha(1f)
-        // Tiny golden-pearl brooch centering the pleated bertha neckline
-        drawCircle(champagneGold, w * 0.011f, Offset(cx, shoulderY + h * 0.046f))
-        drawCircle(Color.White, w * 0.006f, Offset(cx, shoulderY + h * 0.046f))
+        drawStarryFlutterSleeve(-1f)
+        drawStarryFlutterSleeve(1f)
 
-        // Star wand & swirling fairy ribbon
-        val wandTip = Offset(
-            rightHandPos.x + w * 0.068f + sin(fxPhase * 1.6f) * w * 0.008f,
-            rightHandPos.y - h * (0.112f + sin(fxPhase * 2.0f) * 0.010f)
+        // NEW SIGNATURE POWER: Floating Golden Crescent Moon, Spinning Star-Orrery & Shooting Comet Trail!
+        val orreryCenter = Offset(
+            rightHandPos.x + w * 0.048f,
+            rightHandPos.y - h * (0.095f + sin(fxPhase * 1.9f) * 0.014f)
         )
-        drawLine(
-            color = richGold,
-            start = rightHandPos,
-            end = wandTip,
-            strokeWidth = (w * 0.013f).coerceAtLeast(1.1f),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = champagneGold,
-            start = rightHandPos,
-            end = wandTip,
-            strokeWidth = (w * 0.008f).coerceAtLeast(0.8f),
-            cap = StrokeCap.Round
-        )
-        val wandGlowR = w * (0.135f + extraPose * 0.04f)
-        if (cache != null && extraPose <= 0.001f) {
-            translate(left = wandTip.x, top = wandTip.y) {
-                drawCircle(
-                    brush = if (isHappy || isFever) cache.wandOrbBrushActive else cache.wandOrbBrushIdle,
-                    radius = wandGlowR,
-                    center = Offset.Zero
-                )
-            }
-        } else {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (isHappy || isFever) cache?.wandOrbColorsActive ?: listOf(
-                        Color.White.copy(alpha = 0.98f),
-                        champagneGold.copy(alpha = 0.76f),
-                        gownPrimary.copy(alpha = 0.38f),
-                        Color.Transparent
-                    ) else cache?.wandOrbColorsIdle ?: listOf(
-                        Color.White.copy(alpha = 0.94f),
-                        champagneGold.copy(alpha = 0.52f),
-                        gownPrimary.copy(alpha = 0.24f),
-                        Color.Transparent
-                    ),
-                    center = wandTip,
-                    radius = wandGlowR
+        val orreryR = w * (0.082f + extraPose * 0.032f + if (isFever) 0.016f else 0f)
+        // Soft golden-indigo cosmic glow
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    champagneGold.copy(alpha = if (isHappy || isFever) 0.68f else 0.48f),
+                    Color(0xFF818CF8).copy(alpha = 0.30f),
+                    Color.Transparent
                 ),
-                radius = wandGlowR,
-                center = wandTip
+                center = orreryCenter,
+                radius = orreryR * 1.95f
+            ),
+            radius = orreryR * 1.95f,
+            center = orreryCenter
+        )
+        // Twin tilted golden astrolabe orbit rings rotating live around the crescent
+        rotate(degrees = (fxPhase * 34f) % 360f, pivot = orreryCenter) {
+            drawOval(
+                color = champagneGold.copy(alpha = 0.76f),
+                topLeft = Offset(orreryCenter.x - orreryR * 1.28f, orreryCenter.y - orreryR * 0.44f),
+                size = Size(orreryR * 2.56f, orreryR * 0.88f),
+                style = Stroke(width = (w * 0.010f).coerceAtLeast(0.85f))
             )
         }
-        rotate(degrees = (fxPhase * 45f) % 360f, pivot = wandTip) {
-            drawStarSpark(wandTip, w * (0.048f + extraPose * 0.016f), champagneGold)
-            drawStarSpark(wandTip, w * (0.029f + extraPose * 0.010f), Color.White)
+        rotate(degrees = -(fxPhase * 28f + 52f) % 360f, pivot = orreryCenter) {
+            drawOval(
+                color = Color(0xFF93C5FD).copy(alpha = 0.68f),
+                topLeft = Offset(orreryCenter.x - orreryR * 1.10f, orreryCenter.y - orreryR * 0.38f),
+                size = Size(orreryR * 2.20f, orreryR * 0.76f),
+                style = Stroke(width = (w * 0.0085f).coerceAtLeast(0.75f))
+            )
+        }
+        // Central glowing sculpted Golden Lunar Crescent hovering above her open palm!
+        drawLunarCrescent(
+            center = orreryCenter,
+            radius = orreryR * 0.74f,
+            rotationDeg = -22f + sin(fxPhase * 1.4f) * 14f,
+            color = champagneGold,
+            glowAlpha = 0.65f
+        )
+        // Orbiting miniature golden star planetoid
+        val planetAngle = fxPhase * 2.1f
+        val planetPos = Offset(
+            orreryCenter.x + cos(planetAngle) * orreryR * 1.18f,
+            orreryCenter.y + sin(planetAngle) * orreryR * 0.48f
+        )
+        drawStarSpark(planetPos, w * 0.024f, Color.White)
+
+        // Secondary twin comet flare above left palm during cheers/victory/fever/tricks!
+        if (castLift > 0.25f) {
+            val leftCometPos = Offset(leftHandPos.x - w * 0.032f, leftHandPos.y - h * 0.068f)
+            drawShootingComet(
+                head = leftCometPos,
+                tailDirDeg = 135f + sin(fxPhase * 2f) * 18f,
+                length = w * 0.14f * castLift,
+                headRadius = w * 0.036f * castLift,
+                goldColor = champagneGold.copy(alpha = castLift),
+                trailColor = Color(0xFF93C5FD).copy(alpha = castLift * 0.80f)
+            )
         }
 
-        val ribbonWave = sin(fxPhase * 1.55f) * w * 0.036f
-        val magicRibbon = cindyScratchPathC.apply {
+        // Sweeping Golden Shooting Comet Arc soaring smoothly from her Star-Orrery over her crown
+        val ribbonWave = sin(fxPhase * 1.55f) * w * 0.038f
+        val cometArc = cindyScratchPathC.apply {
             rewind()
-            moveTo(wandTip.x, wandTip.y)
+            moveTo(orreryCenter.x, orreryCenter.y)
             cubicTo(
-                wandTip.x + w * 0.075f, wandTip.y - h * 0.105f + ribbonWave,
+                orreryCenter.x + w * 0.080f, orreryCenter.y - h * 0.105f + ribbonWave,
                 cx + w * 0.20f, headTop - h * 0.055f - ribbonWave,
-                cx - w * 0.05f, headTop - h * 0.11f + ribbonWave * 0.35f
+                cx - w * 0.08f, headTop - h * 0.115f + ribbonWave * 0.35f
             )
         }
         drawPath(
-            path = magicRibbon,
+            path = cometArc,
             brush = Brush.linearGradient(
-                colors = cache?.fairyRibbonColors ?: listOf(
-                    champagneGold.copy(alpha = 0.90f),
-                    Color.White.copy(alpha = 0.76f),
-                    gownPrimary.copy(alpha = 0.48f),
+                colors = listOf(
+                    champagneGold.copy(alpha = 0.92f),
+                    Color.White.copy(alpha = 0.80f),
+                    Color(0xFF818CF8).copy(alpha = 0.52f),
                     Color.Transparent
                 ),
-                start = wandTip,
-                end = Offset(cx - w * 0.05f, headTop - h * 0.11f)
+                start = orreryCenter,
+                end = Offset(cx - w * 0.08f, headTop - h * 0.115f)
             ),
-            style = Stroke(width = (w * (0.014f + extraPose * 0.010f)).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+            style = Stroke(width = (w * (0.015f + extraPose * 0.011f)).coerceAtLeast(1.1f), cap = StrokeCap.Round)
         )
+
+        // 2. Modern Stylish Front-Draped Loose Honey-Gold S-Wave Locks over Shoulders
+        fun drawFrontHoneyWaveLock(side: Float) {
+            val lockSway = sin(fxPhase * 1.32f + side * 0.85f) * w * (0.012f + extraPose * 0.012f)
+            val startX = cx + side * headR * 0.86f
+            val startY = headCenterY + headR * 0.24f
+            val endY = waistY + h * 0.042f
+            val lockPath = cindyScratchPathB.apply {
+                rewind()
+                moveTo(startX - side * w * 0.022f, startY)
+                cubicTo(
+                    startX + side * w * 0.056f, shoulderY - h * 0.008f,
+                    startX + side * w * 0.014f + lockSway * 0.5f, shoulderY + h * 0.068f,
+                    startX + side * w * 0.040f + lockSway, endY
+                )
+                quadraticTo(
+                    startX + side * w * 0.006f + lockSway, endY + h * 0.020f,
+                    startX - side * w * 0.018f + lockSway * 0.8f, endY - h * 0.008f
+                )
+                cubicTo(
+                    startX - side * w * 0.036f + lockSway * 0.4f, shoulderY + h * 0.056f,
+                    startX - side * w * 0.004f, shoulderY + h * 0.002f,
+                    startX - side * w * 0.022f, startY
+                )
+                close()
+            }
+            drawPath(
+                path = lockPath,
+                brush = Brush.verticalGradient(
+                    colors = CINDY_HAIR_COLORS,
+                    startY = startY,
+                    endY = endY + h * 0.02f
+                )
+            )
+            val highlightCurve = cindyScratchPathC.apply {
+                rewind()
+                moveTo(startX + side * w * 0.008f, startY + h * 0.016f)
+                quadraticTo(
+                    startX + side * w * 0.032f + lockSway * 0.4f,
+                    shoulderY + h * 0.038f,
+                    startX + side * w * 0.016f + lockSway * 0.8f,
+                    endY - h * 0.020f
+                )
+            }
+            drawPath(
+                path = highlightCurve,
+                color = hairHighlight.copy(alpha = 0.82f),
+                style = Stroke(width = (w * 0.010f).coerceAtLeast(0.8f), cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = lockPath,
+                color = hairShade.copy(alpha = 0.72f),
+                style = Stroke(width = contourW * 0.78f, join = StrokeJoin.Round)
+            )
+        }
+        drawFrontHoneyWaveLock(-1f)
+        drawFrontHoneyWaveLock(1f)
 
         // Face, pearl earrings, and sapphire eyes
         // Twin Pearl Drop Earrings (gold stud + luminous pearl drop)
@@ -1292,59 +1211,81 @@ internal fun DrawScope.drawCinderellaMascot(
             }
         }
 
-        // Asymmetrical side-parted waves & temple curls
-        fun DrawScope.drawAsymmetricBangsLocal() {
-            // Major sculpted sweep starting from a high left side-part and curving cleanly across the forehead & right temple
-            val majorSweep = cindyScratchPathA.apply {
+        // Modern Stylish Curtain-Wave Bangs & Face-Framing Tendrils
+        fun DrawScope.drawModernCurtainWavesLocal() {
+            // Voluminous side-swept right curtain wave with long cheek-framing tendril
+            val rightCurtain = cindyScratchPathA.apply {
                 rewind()
-                moveTo(-headR * 0.42f, -headR * 0.94f)
-                cubicTo(headR * 0.25f, -headR * 1.12f, headR * 1.12f, -headR * 0.74f, headR * 1.04f, headR * 0.36f)
-                quadraticTo(headR * 0.95f, headR * 0.56f, headR * 0.82f, headR * 0.46f)
-                cubicTo(headR * 0.92f, headR * 0.14f, headR * 0.80f, -headR * 0.34f, headR * 0.48f, -headR * 0.50f)
-                quadraticTo(headR * 0.08f, -headR * 0.58f, -headR * 0.36f, -headR * 0.68f)
-                quadraticTo(-headR * 0.48f, -headR * 0.80f, -headR * 0.42f, -headR * 0.94f)
+                moveTo(-headR * 0.22f, -headR * 0.96f)
+                cubicTo(
+                    headR * 0.42f, -headR * 1.18f,
+                    headR * 1.18f, -headR * 0.72f,
+                    headR * 1.08f, headR * 0.48f
+                )
+                quadraticTo(headR * 0.96f, headR * 0.76f, headR * 0.78f, headR * 0.62f)
+                cubicTo(
+                    headR * 0.90f, headR * 0.22f,
+                    headR * 0.78f, -headR * 0.34f,
+                    headR * 0.36f, -headR * 0.50f
+                )
+                quadraticTo(headR * 0.04f, -headR * 0.56f, -headR * 0.18f, -headR * 0.70f)
                 close()
             }
-            // Counter-sweep lock on left temple framing cheek smoothly
-            val leftSweep = cindyScratchPathC.apply {
+            // Voluminous left curtain wave with cheek-framing tendril
+            val leftCurtain = cindyScratchPathC.apply {
                 rewind()
-                moveTo(-headR * 0.36f, -headR * 0.93f)
-                cubicTo(-headR * 0.96f, -headR * 0.76f, -headR * 1.12f, -headR * 0.18f, -headR * 1.04f, headR * 0.36f)
-                quadraticTo(-headR * 0.95f, headR * 0.56f, -headR * 0.82f, headR * 0.46f)
-                cubicTo(-headR * 0.92f, headR * 0.12f, -headR * 0.82f, -headR * 0.38f, -headR * 0.36f, -headR * 0.68f)
+                moveTo(-headR * 0.16f, -headR * 0.95f)
+                cubicTo(
+                    -headR * 0.86f, -headR * 1.08f,
+                    -headR * 1.18f, -headR * 0.48f,
+                    -headR * 1.08f, headR * 0.48f
+                )
+                quadraticTo(-headR * 0.96f, headR * 0.76f, -headR * 0.78f, headR * 0.62f)
+                cubicTo(
+                    -headR * 0.90f, headR * 0.20f,
+                    -headR * 0.78f, -headR * 0.36f,
+                    -headR * 0.18f, -headR * 0.70f
+                )
                 close()
             }
             if (cache != null) {
-                drawPath(majorSweep, cache.bangsBrush)
-                drawPath(leftSweep, cache.bangsBrush)
+                drawPath(rightCurtain, cache.bangsBrush)
+                drawPath(leftCurtain, cache.bangsBrush)
             } else {
                 val bBrush = Brush.verticalGradient(
                     colors = CINDY_HAIR_COLORS,
                     startY = -headR * 1.18f,
-                    endY = headR * 0.56f
+                    endY = headR * 0.72f
                 )
-                drawPath(majorSweep, bBrush)
-                drawPath(leftSweep, bBrush)
+                drawPath(rightCurtain, bBrush)
+                drawPath(leftCurtain, bBrush)
             }
-            // Glossy honey-gold highlight ribbons hugging the curvature of her parted waves
+            // Glossy honey-gold highlight ribbons along her curtain waves
             val sheen = cindyScratchPathB.apply {
                 rewind()
-                moveTo(-headR * 0.22f, -headR * 0.84f)
-                quadraticTo(headR * 0.38f, -headR * 0.92f, headR * 0.78f, -headR * 0.48f)
-                moveTo(-headR * 0.48f, -headR * 0.82f)
-                quadraticTo(-headR * 0.82f, -headR * 0.66f, -headR * 0.90f, -headR * 0.22f)
+                moveTo(-headR * 0.08f, -headR * 0.88f)
+                quadraticTo(headR * 0.45f, -headR * 0.94f, headR * 0.82f, -headR * 0.42f)
+                moveTo(-headR * 0.28f, -headR * 0.86f)
+                quadraticTo(-headR * 0.76f, -headR * 0.74f, -headR * 0.88f, -headR * 0.26f)
             }
             drawPath(sheen, hairHighlight.copy(alpha = 0.88f), style = Stroke((w * 0.017f).coerceAtLeast(1.2f), cap = StrokeCap.Round))
-            drawPath(majorSweep, hairShade.copy(alpha = 0.74f), style = Stroke(contourW * 0.82f, join = StrokeJoin.Round))
-            drawPath(leftSweep, hairShade.copy(alpha = 0.74f), style = Stroke(contourW * 0.82f, join = StrokeJoin.Round))
+            drawPath(rightCurtain, hairShade.copy(alpha = 0.74f), style = Stroke(contourW * 0.82f, join = StrokeJoin.Round))
+            drawPath(leftCurtain, hairShade.copy(alpha = 0.74f), style = Stroke(contourW * 0.82f, join = StrokeJoin.Round))
         }
         translate(left = cx, top = headCenterY) {
-            drawAsymmetricBangsLocal()
+            drawModernCurtainWavesLocal()
         }
 
-        // Equippable hats anchored atop her coiffure and headband
+        // Equippable hats or innate Golden Crescent-Star Hairpin Clip tucked into her loose waves
         if (effectiveHat == "hat_none") {
-            drawStarSpark(Offset(cx, headTop - headR * 0.42f), w * 0.028f, champagneGold)
+            drawLunarCrescent(
+                center = Offset(cx + headR * 0.56f, headTop + headR * 0.18f),
+                radius = w * 0.024f,
+                rotationDeg = 22f,
+                color = champagneGold,
+                glowAlpha = 0.45f
+            )
+            drawStarSpark(Offset(cx + headR * 0.44f, headTop + headR * 0.22f), w * 0.016f, Color.White)
         } else {
             drawMascotHat(
                 hatId = effectiveHat,
@@ -1376,204 +1317,205 @@ internal fun DrawScope.drawCinderellaMascot(
 }
 
 /**
- * Faceted crystal stiletto pump with open d'Orsay foot collar, slender vertical heel,
- * arched bridge, pointed toe box, and butterfly-bow brooch on the vamp.
+ * Sculpted glowing Lunar Crescent Moon with subtle specular highlight & starlight halo.
+ */
+internal fun DrawScope.drawLunarCrescent(
+    center: Offset,
+    radius: Float,
+    rotationDeg: Float = -20f,
+    color: Color = Color(0xFFFDE68A),
+    glowAlpha: Float = 0.45f,
+    alpha: Float = 1f
+) {
+    val clampedAlpha = alpha.coerceIn(0f, 1f)
+    if (radius <= 0.8f || clampedAlpha <= 0.01f) return
+    val effColor = color.copy(alpha = (color.alpha * clampedAlpha).coerceIn(0f, 1f))
+    val effGlow = (glowAlpha * clampedAlpha).coerceIn(0f, 1f)
+    if (effGlow > 0.02f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(effColor.copy(alpha = effGlow), Color.Transparent),
+                center = center,
+                radius = radius * 1.85f
+            ),
+            radius = radius * 1.85f,
+            center = center
+        )
+    }
+    rotate(degrees = rotationDeg, pivot = center) {
+        val crescent = cindyScratchPathA.apply {
+            rewind()
+            moveTo(center.x + radius * 0.32f, center.y - radius * 0.94f)
+            cubicTo(
+                center.x - radius * 0.96f, center.y - radius * 0.82f,
+                center.x - radius * 0.96f, center.y + radius * 0.82f,
+                center.x + radius * 0.32f, center.y + radius * 0.94f
+            )
+            cubicTo(
+                center.x - radius * 0.36f, center.y + radius * 0.56f,
+                center.x - radius * 0.36f, center.y - radius * 0.56f,
+                center.x + radius * 0.32f, center.y - radius * 0.94f
+            )
+            close()
+        }
+        drawPath(path = crescent, color = effColor)
+        drawPath(
+            path = crescent,
+            color = Color.White.copy(alpha = (effColor.alpha * 0.85f).coerceIn(0f, 1f)),
+            style = Stroke(width = (radius * 0.11f).coerceAtLeast(0.75f), join = StrokeJoin.Round)
+        )
+    }
+}
+
+/**
+ * Animated blazing Shooting Comet with 4-point star head and curved tapering stardust tail.
+ */
+internal fun DrawScope.drawShootingComet(
+    head: Offset,
+    tailDirDeg: Float,
+    length: Float,
+    headRadius: Float,
+    goldColor: Color = Color(0xFFFDE68A),
+    trailColor: Color = Color(0xFF93C5FD)
+) {
+    if (length <= 2f || headRadius <= 0.6f) return
+    val rad = Math.toRadians(tailDirDeg.toDouble())
+    val tailEnd = Offset(head.x + (cos(rad) * length).toFloat(), head.y + (sin(rad) * length).toFloat())
+    val perpX = (-sin(rad)).toFloat() * length * 0.14f
+    val perpY = (cos(rad)).toFloat() * length * 0.14f
+    val ctrl = Offset((head.x + tailEnd.x) * 0.5f + perpX, (head.y + tailEnd.y) * 0.5f + perpY)
+    val tailPath = cindyScratchPathB.apply {
+        rewind()
+        moveTo(head.x, head.y)
+        quadraticTo(ctrl.x, ctrl.y, tailEnd.x, tailEnd.y)
+    }
+    drawPath(
+        path = tailPath,
+        brush = Brush.linearGradient(
+            colors = listOf(Color.White.copy(alpha = goldColor.alpha), goldColor, trailColor, Color.Transparent),
+            start = head,
+            end = tailEnd
+        ),
+        style = Stroke(width = (headRadius * 0.62f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+    )
+    drawStarSpark(head, headRadius, goldColor)
+    drawStarSpark(head, headRadius * 0.56f, Color.White.copy(alpha = goldColor.alpha))
+}
+
+/**
+ * Convenience overload for UI backdrops and burst animations using travel angle & alpha.
+ */
+internal fun DrawScope.drawShootingComet(
+    head: Offset,
+    tailLength: Float,
+    angleDeg: Float,
+    alpha: Float = 1f
+) {
+    val a = alpha.coerceIn(0f, 1f)
+    if (a <= 0.01f || tailLength <= 2f) return
+    drawShootingComet(
+        head = head,
+        tailDirDeg = angleDeg + 180f,
+        length = tailLength,
+        headRadius = (tailLength * 0.14f).coerceIn(3f, 12f),
+        goldColor = Color(0xFFFDE68A).copy(alpha = a),
+        trailColor = Color(0xFF93C5FD).copy(alpha = (a * 0.85f).coerceIn(0f, 1f))
+    )
+}
+
+/**
+ * Rotating Golden Constellation Chart Mandala — celestial astrolabe rings with connected
+ * golden star constellations and cardinal lunar crescents (replaces XII clockwork).
+ */
+internal fun DrawScope.drawConstellationChartMandala(
+    center: Offset,
+    radius: Float,
+    phase: Float,
+    goldColor: Color,
+    accentColor: Color,
+    strokeWidth: Float
+) {
+    if (radius <= 2f) return
+    // Concentric astrolabe rings
+    drawCircle(color = goldColor, radius = radius, center = center, style = Stroke(strokeWidth * 1.15f))
+    drawCircle(color = accentColor, radius = radius * 0.82f, center = center, style = Stroke(strokeWidth * 0.72f))
+    drawCircle(color = goldColor.copy(alpha = goldColor.alpha * 0.58f), radius = radius * 0.54f, center = center, style = Stroke(strokeWidth * 0.65f))
+
+    // Rotating connected 6-star constellation polygon inside the astrolabe
+    val rot = phase * 0.18f
+    var prevStar: Offset? = null
+    var firstStar: Offset? = null
+    for (i in 0 until 6) {
+        val a = rot + i * (PI / 3.0)
+        val starR = radius * (if (i % 2 == 0) 0.78f else 0.54f)
+        val pt = Offset(center.x + (cos(a) * starR).toFloat(), center.y + (sin(a) * starR).toFloat())
+        if (firstStar == null) firstStar = pt
+        prevStar?.let { p ->
+            drawLine(
+                color = goldColor.copy(alpha = (goldColor.alpha * 0.78f).coerceIn(0f, 1f)),
+                start = p,
+                end = pt,
+                strokeWidth = strokeWidth * 0.80f,
+                cap = StrokeCap.Round
+            )
+        }
+        drawStarSpark(pt, (radius * 0.08f).coerceAtLeast(2.4f), Color.White.copy(alpha = goldColor.alpha.coerceAtLeast(0.45f)))
+        prevStar = pt
+    }
+    if (prevStar != null && firstStar != null) {
+        drawLine(
+            color = goldColor.copy(alpha = (goldColor.alpha * 0.78f).coerceIn(0f, 1f)),
+            start = prevStar,
+            end = firstStar,
+            strokeWidth = strokeWidth * 0.80f,
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Twin opposing miniature crescents along the outer astrolabe ring
+    for (k in 0 until 2) {
+        val ca = -rot * 1.3f + k * PI
+        val cp = Offset(center.x + (cos(ca) * radius * 0.91f).toFloat(), center.y + (sin(ca) * radius * 0.91f).toFloat())
+        drawLunarCrescent(
+            center = cp,
+            radius = (radius * 0.11f).coerceAtLeast(2.8f),
+            rotationDeg = (Math.toDegrees(ca)).toFloat(),
+            color = goldColor,
+            glowAlpha = 0f
+        )
+    }
+}
+
+/**
+ * Legacy helper name retained for API compatibility: draws a Golden Lunar Crescent & Orbiting Star
+ * emblem so zero glass slippers appear anywhere in the app.
  */
 internal fun DrawScope.drawCrystalGlassSlipper(
     center: Offset,
     size: Float,
     flipped: Boolean = false,
     alpha: Float = 1f,
-    outlineColor: Color = Color(0xFF1D4ED8),
+    outlineColor: Color = Color(0xFFFDE68A),
     showRoyalCushion: Boolean = false
 ) {
     if (size <= 1f || alpha <= 0.02f) return
-    val dir = if (flipped) -1f else 1f
-    val sw = size
-    val sh = size * 0.86f
-    val groundY = center.y + sh * 0.40f
-    val strokeBase = (size * 0.056f).coerceAtLeast(1.0f)
-
-    // Optional Royal Velvet Cushion & Gold Tassels beneath the slipper (Grand Duke's proclamation pillow)
-    if (showRoyalCushion) {
-        val cushW = sw * 1.18f
-        val cushH = sh * 0.24f
-        val cushTop = groundY - cushH * 0.18f
-        val cushionPath = cindyScratchPathA.apply {
-            rewind()
-            moveTo(center.x - cushW * 0.50f, cushTop + cushH * 0.55f)
-            quadraticTo(center.x, cushTop - cushH * 0.35f, center.x + cushW * 0.50f, cushTop + cushH * 0.55f)
-            quadraticTo(center.x, cushTop + cushH * 1.25f, center.x - cushW * 0.50f, cushTop + cushH * 0.55f)
-            close()
-        }
-        drawPath(
-            path = cushionPath,
-            color = Color(0xFF1E3A8A).copy(alpha = 0.38f * alpha)
-        )
-        drawPath(
-            path = cushionPath,
-            color = Color(0xFFD97706).copy(alpha = 0.78f * alpha),
-            style = Stroke(width = (strokeBase * 0.82f).coerceAtLeast(0.85f), join = StrokeJoin.Round)
-        )
-        // Gold corner tassels on the royal pillow
-        drawCircle(
-            color = Color(0xFFF59E0B).copy(alpha = 0.85f * alpha),
-            radius = (size * 0.048f).coerceAtLeast(1.1f),
-            center = Offset(center.x - cushW * 0.51f, cushTop + cushH * 0.56f)
-        )
-        drawCircle(
-            color = Color(0xFFF59E0B).copy(alpha = 0.85f * alpha),
-            radius = (size * 0.048f).coerceAtLeast(1.1f),
-            center = Offset(center.x + cushW * 0.51f, cushTop + cushH * 0.56f)
-        )
-    }
-
-    // 1. Far-side inner shoe opening & sapphire crystal insole cavity (unmistakable open pump mouth)
-    val openingPath = cindyScratchPathA.apply {
-        rewind()
-        moveTo(center.x - dir * sw * 0.34f, center.y - sh * 0.42f)
-        quadraticTo(
-            center.x - dir * sw * 0.04f,
-            center.y - sh * 0.28f,
-            center.x + dir * sw * 0.14f,
-            center.y + sh * 0.04f
-        )
-        quadraticTo(
-            center.x - dir * sw * 0.16f,
-            center.y + sh * 0.08f,
-            center.x - dir * sw * 0.34f,
-            center.y - sh * 0.42f
-        )
-        close()
-    }
-    drawPath(
-        path = openingPath,
-        color = outlineColor.copy(alpha = 0.24f * alpha)
-    )
-    drawPath(
-        path = openingPath,
-        color = outlineColor.copy(alpha = 0.55f * alpha),
-        style = Stroke(width = (strokeBase * 0.65f).coerceAtLeast(0.7f), join = StrokeJoin.Round)
-    )
-
-    // 2. Main crystal pump silhouette:
-    // High heel counter -> deep low-cut vamp throat -> acute diamond-pointed toe -> flat sole pad ->
-    // high dramatic stiletto arch gap -> needle-thin vertical stiletto heel spike
-    val pumpPath = cindyScratchPathC.apply {
-        rewind()
-        // Top of heel collar
-        moveTo(center.x - dir * sw * 0.44f, center.y - sh * 0.42f)
-        lineTo(center.x - dir * sw * 0.33f, center.y - sh * 0.42f)
-        // Plunging open foot cutout down to the front vamp throat
-        cubicTo(
-            center.x - dir * sw * 0.24f, center.y - sh * 0.04f,
-            center.x - dir * sw * 0.06f, center.y + sh * 0.08f,
-            center.x + dir * sw * 0.14f, center.y + sh * 0.04f
-        )
-        // Straight faceted vamp slope to a sharp pointed crystal stiletto toe tip
-        lineTo(center.x + dir * sw * 0.50f, center.y + sh * 0.31f)
-        // Upturned pointed toe underside down to the front sole contact pad
-        lineTo(center.x + dir * sw * 0.34f, groundY)
-        lineTo(center.x + dir * sw * 0.08f, groundY)
-        // High dramatic stiletto arch sweeping way up under the instep
-        cubicTo(
-            center.x - dir * sw * 0.04f, groundY - sh * 0.06f,
-            center.x - dir * sw * 0.16f, center.y - sh * 0.02f,
-            center.x - dir * sw * 0.30f, center.y - sh * 0.04f
-        )
-        // Needle-thin vertical stiletto heel spike dropping straight to the ground
-        lineTo(center.x - dir * sw * 0.33f, groundY)
-        lineTo(center.x - dir * sw * 0.41f, groundY)
-        // Slender stiletto heel back rising into curved heel counter
-        lineTo(center.x - dir * sw * 0.39f, center.y - sh * 0.08f)
-        quadraticTo(
-            center.x - dir * sw * 0.48f,
-            center.y - sh * 0.24f,
-            center.x - dir * sw * 0.44f,
-            center.y - sh * 0.42f
-        )
-        close()
-    }
-
-    drawPath(
-        path = pumpPath,
-        color = CINDY_SLIPPER_COLORS[1].copy(alpha = 0.88f * alpha)
-    )
-
-    // 3. Internal prism facet lines along heel cup, arch bridge, and pointed toe box
-    val facetW = (size * 0.028f).coerceAtLeast(0.6f)
-    drawLine(
-        color = Color.White.copy(alpha = 0.90f * alpha),
-        start = Offset(center.x - dir * sw * 0.38f, center.y - sh * 0.32f),
-        end = Offset(center.x - dir * sw * 0.26f, center.y - sh * 0.04f),
-        strokeWidth = facetW,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = Color.White.copy(alpha = 0.90f * alpha),
-        start = Offset(center.x - dir * sw * 0.14f, center.y + sh * 0.11f),
-        end = Offset(center.x + dir * sw * 0.40f, center.y + sh * 0.32f),
-        strokeWidth = facetW,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = outlineColor.copy(alpha = 0.42f * alpha),
-        start = Offset(center.x + dir * sw * 0.12f, center.y + sh * 0.16f),
-        end = Offset(center.x + dir * sw * 0.32f, groundY - sh * 0.03f),
-        strokeWidth = facetW,
-        cap = StrokeCap.Round
-    )
-
-    // 4. Crisp sapphire outer contour + luminous white inner specular rim
-    drawPath(
-        path = pumpPath,
-        color = outlineColor.copy(alpha = 0.82f * alpha),
-        style = Stroke(width = strokeBase, join = StrokeJoin.Round)
-    )
-    drawPath(
-        path = pumpPath,
-        color = Color.White.copy(alpha = 0.94f * alpha),
-        style = Stroke(width = (strokeBase * 0.44f).coerceAtLeast(0.55f), join = StrokeJoin.Round)
-    )
-
-    // Crystal butterfly-bow brooch perched on the front vamp throat
-    val broochCenter = Offset(center.x + dir * sw * 0.18f, center.y + sh * 0.03f)
-    val bw = sw * 0.18f
-    val bh = sh * 0.16f
-    val bowPath = cindyScratchPathB.apply {
-        rewind()
-        moveTo(broochCenter.x, broochCenter.y)
-        lineTo(broochCenter.x - dir * bw * 0.72f, broochCenter.y - bh * 0.78f)
-        lineTo(broochCenter.x - dir * bw * 0.92f, broochCenter.y + bh * 0.16f)
-        close()
-        moveTo(broochCenter.x, broochCenter.y)
-        lineTo(broochCenter.x + dir * bw * 0.78f, broochCenter.y - bh * 0.65f)
-        lineTo(broochCenter.x + dir * bw * 0.42f, broochCenter.y + bh * 0.42f)
-        close()
-    }
-    drawPath(
-        path = bowPath,
-        color = Color.White.copy(alpha = 0.95f * alpha)
-    )
-    drawPath(
-        path = bowPath,
-        color = outlineColor.copy(alpha = 0.85f * alpha),
-        style = Stroke(width = (strokeBase * 0.62f).coerceAtLeast(0.65f), join = StrokeJoin.Round)
-    )
-    drawCircle(
-        color = Color(0xFFF59E0B).copy(alpha = 0.95f * alpha),
-        radius = (size * 0.042f).coerceAtLeast(0.9f),
-        center = broochCenter
+    val rot = if (flipped) 24f else -24f
+    drawLunarCrescent(
+        center = center,
+        radius = size * 0.44f,
+        rotationDeg = rot,
+        color = Color(0xFFFDE68A).copy(alpha = alpha),
+        glowAlpha = if (showRoyalCushion) 0.35f * alpha else 0.18f * alpha
     )
     drawStarSpark(
-        center = Offset(broochCenter.x + dir * bw * 0.15f, broochCenter.y - bh * 0.55f),
-        r = size * 0.15f,
-        color = Color.White.copy(alpha = 0.96f * alpha)
+        center = Offset(center.x + (if (flipped) -size * 0.22f else size * 0.22f), center.y - size * 0.14f),
+        r = size * 0.20f,
+        color = Color.White.copy(alpha = 0.92f * alpha)
     )
 }
 
 /**
- * Animated crystal butterfly with flapping faceted wings for Cinderella's fairy-tale UI story glimpses.
+ * Animated starlight butterfly helper (kept for compatibility & celestial flutter accents).
  */
 internal fun DrawScope.drawCrystalButterfly(
     center: Offset,
@@ -1593,14 +1535,12 @@ internal fun DrawScope.drawCrystalButterfly(
     rotate(degrees = tiltDeg, pivot = center) {
         val wings = cindyScratchPathB.apply {
             rewind()
-            // Upper left & right wings
             moveTo(center.x, center.y)
             cubicTo(center.x - w * 0.45f, center.y - h * 0.95f, center.x - w * 1.15f, center.y - h * 0.55f, center.x - w * 0.72f, center.y + h * 0.05f)
             close()
             moveTo(center.x, center.y)
             cubicTo(center.x + w * 0.45f, center.y - h * 0.95f, center.x + w * 1.15f, center.y - h * 0.55f, center.x + w * 0.72f, center.y + h * 0.05f)
             close()
-            // Lower left & right wings
             moveTo(center.x, center.y)
             cubicTo(center.x - w * 0.85f, center.y + h * 0.15f, center.x - w * 0.65f, center.y + h * 0.85f, center.x - w * 0.12f, center.y + h * 0.48f)
             close()
@@ -1608,16 +1548,8 @@ internal fun DrawScope.drawCrystalButterfly(
             cubicTo(center.x + w * 0.85f, center.y + h * 0.15f, center.x + w * 0.65f, center.y + h * 0.85f, center.x + w * 0.12f, center.y + h * 0.48f)
             close()
         }
-        drawPath(
-            path = wings,
-            color = primaryColor.copy(alpha = 0.28f * alpha)
-        )
-        drawPath(
-            path = wings,
-            color = primaryColor.copy(alpha = 0.78f * alpha),
-            style = Stroke(width = strokeW, join = StrokeJoin.Round)
-        )
-        // Golden diamond body
+        drawPath(path = wings, color = primaryColor.copy(alpha = 0.28f * alpha))
+        drawPath(path = wings, color = primaryColor.copy(alpha = 0.78f * alpha), style = Stroke(width = strokeW, join = StrokeJoin.Round))
         drawLine(
             color = accentColor.copy(alpha = 0.90f * alpha),
             start = Offset(center.x, center.y - h * 0.35f),
@@ -1629,8 +1561,7 @@ internal fun DrawScope.drawCrystalButterfly(
 }
 
 /**
- * Ornate golden clockwork mandala featuring XII cardinal filigree marks & slender hands
- * poised just before midnight (11:59).
+ * Legacy helper name retained for API compatibility: delegates to Constellation Chart Mandala.
  */
 internal fun DrawScope.drawMidnightClockMandala(
     center: Offset,
@@ -1640,45 +1571,19 @@ internal fun DrawScope.drawMidnightClockMandala(
     accentColor: Color,
     strokeWidth: Float
 ) {
-    if (radius <= 2f) return
-    drawCircle(color = goldColor, radius = radius, center = center, style = Stroke(strokeWidth * 1.25f))
-    drawCircle(color = accentColor, radius = radius * 0.88f, center = center, style = Stroke(strokeWidth * 0.70f))
-    drawCircle(color = goldColor.copy(alpha = goldColor.alpha * 0.65f), radius = radius * 0.74f, center = center, style = Stroke(strokeWidth * 0.65f))
-    for (i in 0 until 12) {
-        val a = -PI / 2.0 + i * (PI / 6.0) + phase * 0.08
-        val cosA = cos(a).toFloat()
-        val sinA = sin(a).toFloat()
-        val inner = if (i % 3 == 0) radius * 0.76f else radius * 0.84f
-        val outer = radius * 0.96f
-        drawLine(
-            color = if (i == 0) Color.White.copy(alpha = goldColor.alpha.coerceAtLeast(0.45f)) else goldColor,
-            start = Offset(center.x + cosA * inner, center.y + sinA * inner),
-            end = Offset(center.x + cosA * outer, center.y + sinA * outer),
-            strokeWidth = if (i % 3 == 0) strokeWidth * 1.38f else strokeWidth * 0.78f,
-            cap = StrokeCap.Round
-        )
-    }
-    val hourAngle = -PI / 2.0 - 0.12 + sin(phase * 0.5f) * 0.04
-    val minAngle = -PI / 2.0 - 0.03 + cos(phase * 0.7f) * 0.03
-    drawLine(
-        color = goldColor,
-        start = center,
-        end = Offset(center.x + (cos(hourAngle) * radius * 0.48f).toFloat(), center.y + (sin(hourAngle) * radius * 0.48f).toFloat()),
-        strokeWidth = strokeWidth * 1.25f,
-        cap = StrokeCap.Round
+    drawConstellationChartMandala(
+        center = center,
+        radius = radius,
+        phase = phase,
+        goldColor = goldColor,
+        accentColor = accentColor,
+        strokeWidth = strokeWidth
     )
-    drawLine(
-        color = accentColor,
-        start = center,
-        end = Offset(center.x + (cos(minAngle) * radius * 0.70f).toFloat(), center.y + (sin(minAngle) * radius * 0.70f).toFloat()),
-        strokeWidth = strokeWidth * 0.92f,
-        cap = StrokeCap.Round
-    )
-    drawCircle(color = goldColor, radius = strokeWidth * 1.45f, center = center)
 }
 
 /**
- * Enchanted Pumpkin Carriage & spoked golden coach wheel silhouette for Midnight Ball story glimpses.
+ * Legacy helper name retained for API compatibility: draws a sweeping Twin Shooting Comet
+ * celestial emblem instead of a pumpkin carriage.
  */
 internal fun DrawScope.drawPumpkinCoachSilhouette(
     center: Offset,
@@ -1689,54 +1594,26 @@ internal fun DrawScope.drawPumpkinCoachSilhouette(
     strokeWidth: Float
 ) {
     if (width <= 4f) return
-    val ch = width * 0.58f
-    val coachCx = center.x
-    val coachCy = center.y - ch * 0.12f
-    val cabRx = width * 0.28f
-    val cabRy = ch * 0.34f
-    drawOval(
-        color = carriageColor,
-        topLeft = Offset(coachCx - cabRx, coachCy - cabRy),
-        size = Size(cabRx * 2f, cabRy * 2f),
-        style = Stroke(strokeWidth * 1.15f)
+    drawShootingComet(
+        head = Offset(center.x + width * 0.30f, center.y - width * 0.08f),
+        tailDirDeg = 162f + sin(phase) * 6f,
+        length = width * 0.72f,
+        headRadius = width * 0.11f,
+        goldColor = goldColor,
+        trailColor = carriageColor
     )
-    drawOval(
-        color = goldColor.copy(alpha = goldColor.alpha * 0.70f),
-        topLeft = Offset(coachCx - cabRx * 0.52f, coachCy - cabRy),
-        size = Size(cabRx * 1.04f, cabRy * 2f),
-        style = Stroke(strokeWidth * 0.85f)
+    drawLunarCrescent(
+        center = Offset(center.x - width * 0.22f, center.y + width * 0.04f),
+        radius = width * 0.15f,
+        rotationDeg = -18f,
+        color = goldColor,
+        glowAlpha = 0f
     )
-    // Baroque curved roof finial
-    drawStarSpark(Offset(coachCx, coachCy - cabRy - ch * 0.09f), width * 0.056f, goldColor)
-    val runner = cindyScratchPathC.apply {
-        rewind()
-        moveTo(coachCx - width * 0.45f, coachCy + cabRy * 0.70f)
-        quadraticTo(coachCx, coachCy + cabRy * 1.25f, coachCx + width * 0.45f, coachCy + cabRy * 0.70f)
-    }
-    drawPath(runner, goldColor, style = Stroke(strokeWidth * 1.05f, cap = StrokeCap.Round))
-    val wheelR = width * 0.135f
-    fun drawSpokedWheel(wx: Float, wy: Float) {
-        val wc = Offset(wx, wy)
-        drawCircle(goldColor, wheelR, wc, style = Stroke(strokeWidth))
-        drawCircle(goldColor, wheelR * 0.25f, wc)
-        for (s in 0 until 6) {
-            val a = phase * 0.45f + s * (PI / 3.0).toFloat()
-            drawLine(
-                color = goldColor.copy(alpha = goldColor.alpha * 0.75f),
-                start = wc,
-                end = Offset(wx + cos(a) * wheelR, wy + sin(a) * wheelR),
-                strokeWidth = strokeWidth * 0.65f
-            )
-        }
-    }
-    val wheelY = coachCy + cabRy * 0.88f
-    drawSpokedWheel(coachCx - width * 0.25f, wheelY)
-    drawSpokedWheel(coachCx + width * 0.25f, wheelY)
 }
 
 /**
- * Cinderella Exclusive Hat ("hat_glass_tiara"): Upgraded Filigree Crystal Tiara —
- * lacy cathedral-crystal scrollwork, openwork sapphire arches, side pearl spires & diamond crest.
+ * Ella Exclusive Hat ("hat_glass_tiara"): Crescent Tiara — sculpted golden lunar-crescent crown
+ * with radiant central starlight diamond & celestial filigree arches.
  */
 internal fun DrawScope.drawGlassSlipperTiara(
     cx: Float,
@@ -1746,92 +1623,48 @@ internal fun DrawScope.drawGlassSlipperTiara(
     h: Float,
     cinderellaCache: CinderellaBrushCache? = null
 ) {
-    val tw = bodyW * 0.74f
+    val tw = bodyW * 0.76f
     val th = h * 0.165f
-    val baseY = headTop + h * 0.016f
-    val strokeW = (w * 0.010f).coerceAtLeast(0.9f)
-    val cache = cinderellaCache?.also {
-        it.ensureSizeBrushes(w, h)
-        it.ensureTiaraBrushes(tw, th, h)
-    }
+    val baseY = headTop + h * 0.014f
+    val strokeW = (w * 0.011f).coerceAtLeast(0.95f)
 
-    if (cache != null) {
-        translate(left = cx, top = baseY) {
-            drawCircle(brush = cache.tiaraHaloBrush, radius = tw * 0.46f, center = Offset(0f, -th * 0.68f))
-            val tiaraPath = cindyScratchPathA.apply {
-                rewind()
-                moveTo(-tw * 0.48f, 0f)
-                cubicTo(-tw * 0.40f, -th * 0.55f, -tw * 0.28f, -th * 0.76f, -tw * 0.20f, -th * 0.44f)
-                cubicTo(-tw * 0.12f, -th * 0.96f, -tw * 0.05f, -th * 1.18f, 0f, -th * 1.22f)
-                cubicTo(tw * 0.05f, -th * 1.18f, tw * 0.12f, -th * 0.96f, tw * 0.20f, -th * 0.44f)
-                cubicTo(tw * 0.28f, -th * 0.76f, tw * 0.40f, -th * 0.55f, tw * 0.48f, 0f)
-                quadraticTo(0f, h * 0.015f, -tw * 0.48f, 0f)
-                close()
-            }
-            drawPath(path = tiaraPath, brush = cache.tiaraBrush)
-            drawPath(path = tiaraPath, color = Color(0xFF1D4ED8).copy(alpha = 0.80f), style = Stroke(strokeW, join = StrokeJoin.Round))
-            val scroll = cindyScratchPathB.apply {
-                rewind()
-                moveTo(-tw * 0.34f, -th * 0.10f)
-                quadraticTo(-tw * 0.18f, -th * 0.52f, 0f, -th * 0.16f)
-                quadraticTo(tw * 0.18f, -th * 0.52f, tw * 0.34f, -th * 0.10f)
-            }
-            drawPath(scroll, Color.White.copy(alpha = 0.94f), style = Stroke(strokeW * 0.85f, cap = StrokeCap.Round))
-        }
-    } else {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = CINDY_TIARA_HALO_COLORS,
-                center = Offset(cx, baseY - th * 0.68f),
-                radius = tw * 0.46f
-            ),
-            radius = tw * 0.46f,
-            center = Offset(cx, baseY - th * 0.68f)
-        )
-        val tiaraPath = cindyScratchPathA.apply {
-            rewind()
-            moveTo(cx - tw * 0.48f, baseY)
-            cubicTo(cx - tw * 0.40f, baseY - th * 0.55f, cx - tw * 0.28f, baseY - th * 0.76f, cx - tw * 0.20f, baseY - th * 0.44f)
-            cubicTo(cx - tw * 0.12f, baseY - th * 0.96f, cx - tw * 0.05f, baseY - th * 1.18f, cx, baseY - th * 1.22f)
-            cubicTo(cx + tw * 0.05f, baseY - th * 1.18f, cx + tw * 0.12f, baseY - th * 0.96f, cx + tw * 0.20f, baseY - th * 0.44f)
-            cubicTo(cx + tw * 0.28f, baseY - th * 0.76f, cx + tw * 0.40f, baseY - th * 0.55f, cx + tw * 0.48f, baseY)
-            quadraticTo(cx, baseY + h * 0.015f, cx - tw * 0.48f, baseY)
-            close()
-        }
-        drawPath(
-            path = tiaraPath,
-            brush = Brush.verticalGradient(colors = CINDY_TIARA_COLORS, startY = baseY - th * 1.22f, endY = baseY + h * 0.02f)
-        )
-        drawPath(path = tiaraPath, color = Color(0xFF1D4ED8).copy(alpha = 0.80f), style = Stroke(strokeW, join = StrokeJoin.Round))
-        val scroll = cindyScratchPathB.apply {
-            rewind()
-            moveTo(cx - tw * 0.34f, baseY - th * 0.10f)
-            quadraticTo(cx - tw * 0.18f, baseY - th * 0.52f, cx, baseY - th * 0.16f)
-            quadraticTo(cx + tw * 0.18f, baseY - th * 0.52f, cx + tw * 0.34f, baseY - th * 0.10f)
-        }
-        drawPath(scroll, Color.White.copy(alpha = 0.94f), style = Stroke(strokeW * 0.85f, cap = StrokeCap.Round))
-    }
+    // Warm golden starlight aura behind the crescent apex
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFDE68A).copy(alpha = 0.52f), Color(0xFF818CF8).copy(alpha = 0.25f), Color.Transparent),
+            center = Offset(cx, baseY - th * 0.75f),
+            radius = tw * 0.48f
+        ),
+        radius = tw * 0.48f,
+        center = Offset(cx, baseY - th * 0.75f)
+    )
 
-    // Center sapphire heart-diamond gem + side gold pearls & star apex
-    val gemY = baseY - th * 0.50f
-    val gr = w * 0.022f
-    val gem = cindyScratchPathB.apply {
+    // Delicate golden filigree crown arch
+    val crownArch = cindyScratchPathA.apply {
         rewind()
-        moveTo(cx, gemY - gr * 1.25f)
-        lineTo(cx + gr * 0.82f, gemY)
-        lineTo(cx, gemY + gr * 1.25f)
-        lineTo(cx - gr * 0.82f, gemY)
-        close()
+        moveTo(cx - tw * 0.46f, baseY)
+        quadraticTo(cx - tw * 0.24f, baseY - th * 0.62f, cx, baseY - th * 0.40f)
+        quadraticTo(cx + tw * 0.24f, baseY - th * 0.62f, cx + tw * 0.46f, baseY)
     }
-    drawPath(gem, Color(0xFF2563EB))
-    drawCircle(Color.White, gr * 0.32f, Offset(cx - gr * 0.15f, gemY - gr * 0.22f))
-    drawCircle(Color(0xFFFDE68A), w * 0.011f, Offset(cx - tw * 0.28f, baseY - th * 0.62f))
-    drawCircle(Color(0xFFFDE68A), w * 0.011f, Offset(cx + tw * 0.28f, baseY - th * 0.62f))
-    drawStarSpark(Offset(cx, baseY - th * 1.26f), w * 0.036f, Color(0xFFFDE68A))
+    drawPath(crownArch, Color(0xFFF59E0B), style = Stroke(strokeW * 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(crownArch, Color(0xFFFDE68A), style = Stroke(strokeW * 0.95f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+    // Sculpted central Golden Lunar Crescent perched atop the crown cradling a blazing star!
+    drawLunarCrescent(
+        center = Offset(cx, baseY - th * 0.82f),
+        radius = th * 0.44f,
+        rotationDeg = -90f,
+        color = Color(0xFFFDE68A),
+        glowAlpha = 0.45f
+    )
+    drawStarSpark(Offset(cx, baseY - th * 0.86f), w * 0.036f, Color.White)
+    drawStarSpark(Offset(cx - tw * 0.28f, baseY - th * 0.44f), w * 0.020f, Color(0xFFFDE68A))
+    drawStarSpark(Offset(cx + tw * 0.28f, baseY - th * 0.44f), w * 0.020f, Color(0xFFFDE68A))
 }
 
 /**
- * Ella hat ("hat_bibbidi_fascinator"): double satin sapphire bow with a pearl clasp and twin crystal starlets.
+ * Ella Exclusive Hat ("hat_bibbidi_fascinator"): Nebula Halo — floating golden starlight orbit
+ * ring crowned with twin lunar crescents and twinkling stardust.
  */
 internal fun DrawScope.drawBibbidiCircletHat(
     cx: Float,
@@ -1840,43 +1673,28 @@ internal fun DrawScope.drawBibbidiCircletHat(
     w: Float,
     h: Float
 ) {
-    val bowW = bodyW * 0.64f
-    val bowH = h * 0.088f
-    val by = headTop + h * 0.012f
-    val strokeW = (w * 0.010f).coerceAtLeast(0.9f)
+    val haloW = bodyW * 0.86f
+    val haloH = h * 0.070f
+    val hy = headTop - h * 0.048f
 
-    val arch = cindyScratchPathA.apply {
-        rewind()
-        moveTo(cx - bodyW * 0.42f, by + h * 0.028f)
-        quadraticTo(cx, by - h * 0.024f, cx + bodyW * 0.42f, by + h * 0.028f)
-    }
-    drawPath(arch, Color(0xFF2563EB), style = Stroke((w * 0.022f).coerceAtLeast(1.8f), cap = StrokeCap.Round))
-
-    val bowPath = cindyScratchPathB.apply {
-        rewind()
-        moveTo(cx, by - bowH * 0.15f)
-        cubicTo(cx - bowW * 0.55f, by - bowH * 1.05f, cx - bowW * 0.62f, by + bowH * 0.68f, cx, by + bowH * 0.14f)
-        cubicTo(cx + bowW * 0.62f, by + bowH * 0.68f, cx + bowW * 0.55f, by - bowH * 1.05f, cx, by - bowH * 0.15f)
-        close()
-    }
-    drawPath(
-        path = bowPath,
-        brush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF93C5FD), Color(0xFF3B82F6), Color(0xFF1D4ED8)),
-            startY = by - bowH,
-            endY = by + bowH * 0.6f
-        )
+    // Glowing indigo-gold floating cosmic orbit halo
+    drawOval(
+        brush = Brush.horizontalGradient(
+            colors = listOf(Color(0xFF818CF8), Color(0xFFFDE68A), Color.White, Color(0xFFFDE68A), Color(0xFF818CF8)),
+            startX = cx - haloW * 0.5f,
+            endX = cx + haloW * 0.5f
+        ),
+        topLeft = Offset(cx - haloW * 0.5f, hy - haloH * 0.5f),
+        size = Size(haloW, haloH),
+        style = Stroke(width = (w * 0.016f).coerceAtLeast(1.2f))
     )
-    drawPath(bowPath, Color.White.copy(alpha = 0.85f), style = Stroke(strokeW, join = StrokeJoin.Round))
-
-    drawCircle(Color(0xFFFDE68A), w * 0.026f, Offset(cx, by))
-    drawCircle(Color.White, w * 0.013f, Offset(cx - w * 0.006f, by - w * 0.006f))
-    drawStarSpark(Offset(cx - bowW * 0.34f, by - bowH * 0.42f), w * 0.022f, Color.White)
-    drawStarSpark(Offset(cx + bowW * 0.34f, by - bowH * 0.42f), w * 0.022f, Color(0xFFFDE68A))
+    drawLunarCrescent(Offset(cx - haloW * 0.36f, hy), w * 0.026f, -35f, Color(0xFFFDE68A), 0.30f)
+    drawLunarCrescent(Offset(cx + haloW * 0.36f, hy), w * 0.026f, 215f, Color(0xFFFDE68A), 0.30f)
+    drawStarSpark(Offset(cx, hy - haloH * 0.55f), w * 0.036f, Color.White)
 }
 
 /**
- * Ella live FX ("fx_fairy_godmother"): back dual-strand golden magic ribbon veil.
+ * Ella Exclusive Live FX ("fx_fairy_godmother"): Comet Trail — back sweeping golden stardust arc.
  */
 internal fun DrawScope.drawFairyGodmotherFxBehind(
     cx: Float,
@@ -1887,41 +1705,24 @@ internal fun DrawScope.drawFairyGodmotherFxBehind(
     cinderellaCache: CinderellaBrushCache? = null
 ) {
     val sway = sin(phase * 1.2f) * w * 0.06f
-    val cache = cinderellaCache?.also { it.ensureSizeBrushes(w, h) }
-    if (cache != null) {
-        translate(left = cx, top = cy) {
-            val ribbon = cindyScratchPathC.apply {
-                rewind()
-                moveTo(-w * 0.45f, h * 0.16f)
-                cubicTo(
-                    -w * 0.24f + sway, -h * 0.34f,
-                    w * 0.24f - sway, -h * 0.30f,
-                    w * 0.46f, h * 0.04f
-                )
-            }
-            drawPath(ribbon, cache.fairyRibbonBrush, style = Stroke(width = w * 0.088f, cap = StrokeCap.Round))
-            drawCircle(brush = cache.auraBrushIdle, radius = w * 0.44f, center = Offset.Zero)
-        }
-    } else {
-        val ribbon = cindyScratchPathC.apply {
-            rewind()
-            moveTo(cx - w * 0.45f, cy + h * 0.16f)
-            cubicTo(
-                cx - w * 0.24f + sway, cy - h * 0.34f,
-                cx + w * 0.24f - sway, cy - h * 0.30f,
-                cx + w * 0.46f, cy + h * 0.04f
-            )
-        }
-        drawPath(
-            path = ribbon,
-            brush = Brush.horizontalGradient(colors = CINDY_FAIRY_RIBBON_COLORS, startX = cx - w * 0.46f, endX = cx + w * 0.46f),
-            style = Stroke(width = w * 0.088f, cap = StrokeCap.Round)
+    val ribbon = cindyScratchPathC.apply {
+        rewind()
+        moveTo(cx - w * 0.46f, cy + h * 0.16f)
+        cubicTo(
+            cx - w * 0.24f + sway, cy - h * 0.34f,
+            cx + w * 0.24f - sway, cy - h * 0.30f,
+            cx + w * 0.46f, cy + h * 0.04f
         )
     }
+    drawPath(
+        path = ribbon,
+        brush = Brush.horizontalGradient(colors = CINDY_FAIRY_RIBBON_COLORS, startX = cx - w * 0.46f, endX = cx + w * 0.46f),
+        style = Stroke(width = w * 0.072f, cap = StrokeCap.Round)
+    )
 }
 
 /**
- * Ella exclusive FX ("fx_fairy_godmother"): foreground swirling golden stardust.
+ * Ella Exclusive Live FX ("fx_fairy_godmother"): Comet Trail — foreground streaking golden shooting comets.
  */
 internal fun DrawScope.drawFairyGodmotherFxFront(
     w: Float,
@@ -1930,46 +1731,32 @@ internal fun DrawScope.drawFairyGodmotherFxFront(
 ) {
     val twoPi = (2.0 * PI).toFloat()
     val cols = CINDY_FAIRY_SPARK_COLORS
-    for (i in 0 until 5) {
-        val progress = ((phase / twoPi) + i * 0.20f) % 1f
-        val x = w * (0.12f + i * 0.19f) + sin(phase * 1.5f + i * 1.6f) * w * 0.055f
-        val y = h * (0.86f - progress * 0.74f)
+    for (i in 0 until 4) {
+        val progress = ((phase / twoPi) + i * 0.25f) % 1f
+        val x = w * (0.14f + progress * 0.72f)
+        val y = h * (0.20f + i * 0.18f + sin(progress * PI).toFloat() * 0.12f)
         val alpha = (sin(progress * PI).toFloat() * 0.94f).coerceIn(0f, 0.96f)
-        when (i) {
-            0 -> {
-                drawCrystalGlassSlipper(
-                    center = Offset(x, y),
-                    size = w * 0.105f,
-                    flipped = false,
-                    alpha = alpha,
-                    outlineColor = Color(0xFF1D4ED8),
-                    showRoyalCushion = true
-                )
-            }
-            2 -> {
-                drawCrystalButterfly(
-                    center = Offset(x, y),
-                    wingspan = w * 0.088f,
-                    flapPhase = phase * 5.5f,
-                    tiltDeg = -16f,
-                    primaryColor = Color(0xFF2563EB),
-                    accentColor = Color(0xFFF59E0B),
-                    alpha = alpha
-                )
-            }
-            else -> {
-                drawStarSpark(
-                    center = Offset(x, y),
-                    r = w * (0.040f - (i % 2) * 0.010f),
-                    color = cols[i % cols.size].copy(alpha = alpha)
-                )
-            }
+        if (i % 2 == 0) {
+            drawShootingComet(
+                head = Offset(x, y),
+                tailDirDeg = 165f,
+                length = w * 0.18f,
+                headRadius = w * 0.036f,
+                goldColor = Color(0xFFFDE68A).copy(alpha = alpha),
+                trailColor = Color(0xFF93C5FD).copy(alpha = alpha * 0.78f)
+            )
+        } else {
+            drawStarSpark(
+                center = Offset(w - x, y),
+                r = w * 0.034f,
+                color = cols[i % cols.size].copy(alpha = alpha)
+            )
         }
     }
 }
 
 /**
- * Ella exclusive FX ("fx_midnight_chime"): back rotating XII clock mandala aura.
+ * Ella Exclusive Live FX ("fx_midnight_chime"): Constellation Chart — back rotating golden star chart.
  */
 internal fun DrawScope.drawMidnightChimeFxBehind(
     cx: Float,
@@ -1980,31 +1767,24 @@ internal fun DrawScope.drawMidnightChimeFxBehind(
     cinderellaCache: CinderellaBrushCache? = null
 ) {
     val pulse = 0.94f + 0.06f * sin(phase * 2f)
-    val cache = cinderellaCache?.also { it.ensureSizeBrushes(w, h) }
-    if (cache != null) {
-        translate(left = cx, top = cy) {
-            drawCircle(brush = cache.midnightHaloBrush, radius = w * 0.47f, center = Offset.Zero, alpha = pulse)
-        }
-    } else {
-        drawCircle(
-            brush = Brush.radialGradient(colors = CINDY_MIDNIGHT_HALO_COLORS, center = Offset(cx, cy), radius = w * 0.47f),
-            radius = w * 0.47f,
-            center = Offset(cx, cy),
-            alpha = pulse
-        )
-    }
-    drawMidnightClockMandala(
+    drawCircle(
+        brush = Brush.radialGradient(colors = CINDY_MIDNIGHT_HALO_COLORS, center = Offset(cx, cy), radius = w * 0.47f),
+        radius = w * 0.47f,
         center = Offset(cx, cy),
-        radius = w * 0.42f * pulse,
+        alpha = pulse
+    )
+    drawConstellationChartMandala(
+        center = Offset(cx, cy),
+        radius = w * 0.43f * pulse,
         phase = phase,
-        goldColor = Color(0xFFFDE68A).copy(alpha = 0.56f),
-        accentColor = Color(0xFF93C5FD).copy(alpha = 0.46f),
+        goldColor = Color(0xFFFDE68A).copy(alpha = 0.58f),
+        accentColor = Color(0xFF93C5FD).copy(alpha = 0.48f),
         strokeWidth = (w * 0.011f).coerceAtLeast(0.95f)
     )
 }
 
 /**
- * Ella exclusive FX ("fx_midnight_chime"): foreground chime sparks and floating slipper gleams.
+ * Ella Exclusive Live FX ("fx_midnight_chime"): Constellation Chart — foreground orbiting lunar crescents & stars.
  */
 internal fun DrawScope.drawMidnightChimeFxFront(
     w: Float,
@@ -2015,38 +1795,23 @@ internal fun DrawScope.drawMidnightChimeFxFront(
     for (i in 0 until 4) {
         val progress = ((phase / twoPi) + i * 0.25f) % 1f
         val angle = progress * twoPi + i * 1.1f
-        val x = w * 0.5f + cos(angle) * w * 0.36f
-        val y = h * 0.52f + sin(angle) * h * 0.32f
+        val x = w * 0.5f + cos(angle) * w * 0.37f
+        val y = h * 0.52f + sin(angle) * h * 0.30f
         val alpha = (0.55f + 0.40f * sin(phase * 2f + i)).coerceIn(0.25f, 0.95f)
-        when (i) {
-            0 -> {
-                drawCrystalGlassSlipper(
-                    center = Offset(x, y),
-                    size = w * 0.102f,
-                    flipped = false,
-                    alpha = alpha,
-                    outlineColor = Color(0xFF1D4ED8),
-                    showRoyalCushion = true
-                )
-            }
-            2 -> {
-                drawCrystalButterfly(
-                    center = Offset(x, y),
-                    wingspan = w * 0.084f,
-                    flapPhase = phase * 5.5f,
-                    tiltDeg = -18f,
-                    primaryColor = Color(0xFF93C5FD),
-                    accentColor = Color(0xFFFDE68A),
-                    alpha = alpha
-                )
-            }
-            else -> {
-                drawStarSpark(
-                    Offset(x, y),
-                    w * 0.032f,
-                    if (i % 2 == 1) Color(0xFFFDE68A).copy(alpha = alpha) else Color.White.copy(alpha = alpha)
-                )
-            }
+        if (i % 2 == 0) {
+            drawLunarCrescent(
+                center = Offset(x, y),
+                radius = w * 0.042f,
+                rotationDeg = (Math.toDegrees(angle.toDouble())).toFloat(),
+                color = Color(0xFFFDE68A).copy(alpha = alpha),
+                glowAlpha = 0.32f * alpha
+            )
+        } else {
+            drawStarSpark(
+                Offset(x, y),
+                w * 0.032f,
+                Color.White.copy(alpha = alpha)
+            )
         }
     }
 }

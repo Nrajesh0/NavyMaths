@@ -119,6 +119,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 add("mascot_solenne")
                 add("mascot_lyra")
                 add("mascot_seraphina")
+                add("mascot_pebble")
                 if (!GameCatalog.isAureliaEventActive) add(GameCatalog.AURELIA_MASCOT_ID)
                 if (!GameCatalog.isCinderellaEventActive) add(GameCatalog.CINDERELLA_MASCOT_ID)
             }
@@ -126,6 +127,7 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 add("hat_nyx_eclipse")
                 add("hat_shen_celestial")
                 add("hat_kuro_kitsune")
+                add("hat_pebble_chef")
                 if (!GameCatalog.isAureliaEventActive) {
                     add("hat_sun_diadem")
                     add("hat_floral_braid_crown")
@@ -465,10 +467,6 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             "mascot_kibo" -> if (attempts.any { it.operation == OperationType.SQUARES }) xpEarned = (xpEarned * 1.20).roundToInt()
             "mascot_astro" -> if (mode == GameMode.QUEST) coinsEarned = (coinsEarned * 1.15).roundToInt()
             "mascot_bloop" -> if (mode == GameMode.ARCADE_DROP || mode == GameMode.ARCADE_TRUE_FALSE || mode == GameMode.ARCADE_MATRIX || mode == GameMode.ARCADE_OPERATOR) {
-                coinsEarned = (coinsEarned * 1.20).roundToInt()
-            }
-            "mascot_pebble" -> {
-                xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
             GameCatalog.FROST_QUEEN_MASCOT_ID,

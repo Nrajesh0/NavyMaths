@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
@@ -169,7 +168,7 @@ internal fun LimitedFrostShowcaseCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AcUnit,
+                                imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
                                 tint = Color(0xFF67E8F9),
                                 modifier = Modifier.size(13.dp)
@@ -286,7 +285,7 @@ internal fun LimitedFrostShowcaseCard(
                         )
                         Text(
                             text = if (unlocked) {
-                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + ice crowns & frost gowns."
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + prism crowns & aurora gowns."
                             } else {
                                 "30-day event · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
                             },
@@ -539,7 +538,7 @@ internal fun LimitedSunLanternShowcaseCard(
                         )
                         Text(
                             text = if (unlocked) {
-                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + lantern crowns & gowns."
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + solstice crowns & blossom gowns."
                             } else {
                                 "Limited banner · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
                             },
@@ -703,7 +702,7 @@ internal fun CinderellaShowcaseCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = "ROYAL BALLROOM",
+                                text = "STARLIGHT COSMOS",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
@@ -784,7 +783,7 @@ internal fun CinderellaShowcaseCard(
                             )
                         }
                         Text(
-                            text = "Tap to waltz",
+                            text = "Tap to starcast",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFFDE68A).copy(alpha = 0.88f)
                         )
@@ -814,7 +813,7 @@ internal fun CinderellaShowcaseCard(
                         )
                         Text(
                             text = if (unlocked) {
-                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + crystal tiaras & gowns."
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + lunar tiaras & starlight gowns."
                             } else {
                                 "Limited event · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
                             },

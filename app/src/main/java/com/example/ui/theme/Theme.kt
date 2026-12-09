@@ -19,12 +19,12 @@ import com.example.data.model.GameCatalog
  */
 enum class AppThemeAtmosphere(val label: String) {
     NONE("Standard"),
-    FREYA_BOREALIS_NIGHT("Borealis Night UI"),
-    FREYA_GLACIER_PALACE("Liquid Ice Glass"),
-    CINDERELLA_MIDNIGHT_BALL("Midnight Ball UI"),
-    CINDERELLA_GLASS_SLIPPER("Crystal Slipper UI"),
-    AURELIA_LANTERN_NIGHT("Lantern Night UI"),
-    AURELIA_SUNDROP_BLOOM("Sundrop Bloom UI");
+    FREYA_BOREALIS_NIGHT("Aurora Night UI"),
+    FREYA_GLACIER_PALACE("Prism Glass UI"),
+    CINDERELLA_MIDNIGHT_BALL("Starlight Cosmos UI"),
+    CINDERELLA_GLASS_SLIPPER("Lunar Crescent UI"),
+    AURELIA_LANTERN_NIGHT("Butterfly Dusk UI"),
+    AURELIA_SUNDROP_BLOOM("Solstice Meadow UI");
 
     companion object {
         fun fromThemeId(themeId: String): AppThemeAtmosphere = when (themeId) {

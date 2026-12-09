@@ -40,7 +40,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MonetizationOn
@@ -85,7 +84,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Limited-time character promo overlay for Freya (Frost Sovereign).
+ * Limited-time character promo overlay for Freya (Aurora Prism Weaver).
  * Shown up to 3 times on app open until owned.
  */
 @Composable
@@ -330,29 +329,29 @@ fun LimitedFrostPromoDialog(
                                 val heroCenter = Offset(size.width * 0.5f, size.height * 0.34f)
                                 val pedestalCenter = Offset(size.width * 0.5f, size.height * 0.50f)
 
-                                // Rotating frost magic mandala halo behind Freya
+                                // Rotating aurora prism mandala halo behind Freya
                                 val sigilRadius = size.width * (0.34f + auroraPhase * 0.02f)
                                 drawCircle(
-                                    color = Color(0xFF67E8F9).copy(alpha = 0.16f + auroraPhase * 0.08f),
+                                    color = Color(0xFF5EEAD4).copy(alpha = 0.18f + auroraPhase * 0.08f),
                                     radius = sigilRadius,
                                     center = heroCenter,
                                     style = Stroke(width = 1.dp.toPx())
                                 )
-                                drawFractalSnowflake(
+                                drawAuroraPrismMandala(
                                     center = heroCenter,
                                     radius = sigilRadius * 0.96f,
                                     rotationDeg = orbitPhase * 360f,
-                                    color = Color(0xFFA5F3FC).copy(alpha = 0.18f),
-                                    strokeWidth = 1.4.dp.toPx(),
-                                    detailed = true
+                                    primaryColor = Color(0xFF5EEAD4).copy(alpha = 0.24f),
+                                    accentColor = Color(0xFFC084FC).copy(alpha = 0.20f),
+                                    strokeWidth = 1.4.dp.toPx()
                                 )
-                                drawFractalSnowflake(
+                                drawAuroraPrismMandala(
                                     center = heroCenter,
                                     radius = sigilRadius * 0.58f,
                                     rotationDeg = -orbitPhase * 360f + 30f,
-                                    color = Color(0xFF38BDF8).copy(alpha = 0.22f),
-                                    strokeWidth = 1.1.dp.toPx(),
-                                    detailed = false
+                                    primaryColor = Color(0xFF38BDF8).copy(alpha = 0.24f),
+                                    accentColor = Color(0xFFF472B6).copy(alpha = 0.18f),
+                                    strokeWidth = 1.1.dp.toPx()
                                 )
 
                                 // Perspective glowing glacial summoning pedestal beneath Freya
@@ -429,13 +428,11 @@ fun LimitedFrostPromoDialog(
                                         val ang = k * (PI / 3.0) + burst * 0.85
                                         val px = heroCenter.x + cos(ang).toFloat() * ringR
                                         val py = heroCenter.y + sin(ang).toFloat() * ringR
-                                        drawFractalSnowflake(
+                                        drawFacetedPrism(
                                             center = Offset(px, py),
-                                            radius = (7.dp.toPx() * fade).coerceAtLeast(1.5f),
+                                            radius = (8.dp.toPx() * fade).coerceAtLeast(2f),
                                             rotationDeg = burst * 180f + k * 30f,
-                                            color = Color.White.copy(alpha = 0.90f * fade),
-                                            strokeWidth = 1.4.dp.toPx(),
-                                            detailed = false
+                                            alpha = 0.92f * fade
                                         )
                                     }
                                 }
@@ -469,7 +466,7 @@ fun LimitedFrostPromoDialog(
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.AcUnit,
+                                            imageVector = Icons.Rounded.AutoAwesome,
                                             contentDescription = null,
                                             tint = Color(0xFF67E8F9),
                                             modifier = Modifier.size(13.dp)
@@ -564,7 +561,7 @@ fun LimitedFrostPromoDialog(
                                 )
 
                                 Text(
-                                    text = "Frost Sovereign",
+                                    text = "Aurora Prism Weaver",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontFamily = BricolageFontFamily,
                                         fontWeight = FontWeight.SemiBold,
@@ -621,13 +618,13 @@ fun LimitedFrostPromoDialog(
                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.AcUnit,
+                                                imageVector = Icons.Rounded.AutoAwesome,
                                                 contentDescription = null,
                                                 tint = Color(0xFF7DD3FC),
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
-                                                text = "Exclusive Ice Gear",
+                                                text = "Exclusive Prism Gear",
                                                 style = MaterialTheme.typography.labelMedium.copy(
                                                     fontWeight = FontWeight.Bold
                                                 ),

@@ -27,7 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,7 +68,7 @@ private val themeTourStops = listOf(
     ),
     ThemeTourStop(
         title = "Try & Apply",
-        description = "Preview Borealis Night UI or Liquid Ice Glass below — or apply any style right from the gallery."
+        description = "Preview Aurora Night UI or Prism Glass UI below — or apply any style right from the gallery."
     ),
     ThemeTourStop(
         title = "Switch Anytime",
@@ -209,14 +209,14 @@ fun FrostThemeTourOverlay(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             QuickThemeChip(
-                                label = "Borealis Night",
+                                label = "Aurora Night",
                                 isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_BOREALIS_ID,
                                 onClick = { onApplyTheme(GameCatalog.FROST_THEME_BOREALIS_ID) },
                                 testTag = "frost_theme_tour_apply_borealis",
                                 modifier = Modifier.weight(1f)
                             )
                             QuickThemeChip(
-                                label = "Liquid Ice Glass",
+                                label = "Prism Glass",
                                 isActive = profile.equippedThemeId == GameCatalog.FROST_THEME_GLACIER_ID,
                                 onClick = { onApplyTheme(GameCatalog.FROST_THEME_GLACIER_ID) },
                                 testTag = "frost_theme_tour_apply_glacier",
@@ -341,7 +341,7 @@ private fun QuickThemeChip(
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = if (isActive) Icons.Rounded.Check else Icons.Rounded.AcUnit,
+                imageVector = if (isActive) Icons.Rounded.Check else Icons.Rounded.AutoAwesome,
                 contentDescription = null,
                 tint = if (isActive) palette.emeraldDeep else palette.skyDeep,
                 modifier = Modifier.size(15.dp)
