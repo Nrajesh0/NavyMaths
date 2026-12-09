@@ -6,8 +6,18 @@ object GameCatalog {
     const val CINDERELLA_MASCOT_ID = "mascot_cinderella"
     const val AURELIA_MASCOT_ID = "mascot_aurelia"
 
-    // Feature toggles to keep Aurelia (Limited #2) and Ella (Limited #3) hidden from user-facing UI until ready to launch
-    const val SHOW_AURELIA_EVENT = false
+    // Feature toggles for Limited #2 (Aurelia) and Limited #3 (Ella)
+    // Aurelia runs Dec 15 at 8:00 AM through Jan 15 (3 launch pop-ups max, hidden once owned).
+    const val SHOW_AURELIA_EVENT = true
+    const val AURELIA_ENFORCE_SCHEDULE_DATES = true
+    const val AURELIA_EVENT_START_MONTH = 12
+    const val AURELIA_EVENT_START_DAY = 15
+    const val AURELIA_EVENT_START_HOUR = 8
+    const val AURELIA_EVENT_END_MONTH = 1
+    const val AURELIA_EVENT_END_DAY = 15
+    const val AURELIA_EVENT_DATE_LABEL = "DEC 15 – JAN 15"
+    const val AURELIA_EVENT_DURATION_DAYS = 31
+    const val AURELIA_PROMO_MAX_POPUPS = 3
     const val SHOW_CINDERELLA_EVENT = false
 
     const val FROST_EVENT_DURATION_DAYS = 30
@@ -24,6 +34,9 @@ object GameCatalog {
     @Volatile
     var cinderellaUnhiddenByCode: Boolean = false
 
+    @Volatile
+    var overrideCalendarForTesting: Triple<Int, Int, Int>? = null
+
     val isAureliaEventActive: Boolean
         get() = SHOW_AURELIA_EVENT || aureliaUnhiddenByCode
 
@@ -33,20 +46,33 @@ object GameCatalog {
     fun resetHiddenEventOverridesForTesting() {
         aureliaUnhiddenByCode = false
         cinderellaUnhiddenByCode = false
+        overrideCalendarForTesting = null
     }
     const val DEFAULT_THEME_ID = "theme_default"
     const val FROST_THEME_BOREALIS_ID = "fx_frost_blizzard"
     const val FROST_THEME_GLACIER_ID = "fx_glacier_palace"
+    const val AURELIA_THEME_LANTERN_NIGHT_ID = "fx_sky_lanterns"
+    const val AURELIA_THEME_SUNDROP_BLOOM_ID = "fx_sundrop_bloom"
     const val CINDERELLA_THEME_MIDNIGHT_BALL_ID = "theme_midnight_ball"
     const val CINDERELLA_THEME_GLASS_SLIPPER_ID = "theme_glass_slipper"
     val frostGiftThemeIds: List<String> = listOf(FROST_THEME_BOREALIS_ID, FROST_THEME_GLACIER_ID)
+    val aureliaGiftThemeIds: List<String> = listOf(AURELIA_THEME_LANTERN_NIGHT_ID, AURELIA_THEME_SUNDROP_BLOOM_ID)
+    val cinderellaGiftThemeIds: List<String> = listOf(CINDERELLA_THEME_MIDNIGHT_BALL_ID, CINDERELLA_THEME_GLASS_SLIPPER_ID)
+
+    fun giftThemeIdsForMascot(mascotId: String): List<String> = when (mascotId) {
+        FROST_QUEEN_MASCOT_ID -> frostGiftThemeIds
+        AURELIA_MASCOT_ID -> aureliaGiftThemeIds
+        CINDERELLA_MASCOT_ID -> cinderellaGiftThemeIds
+        else -> emptyList()
+    }
+
     val fullAppThemeRewardIds: Set<String> = setOf(
         FROST_THEME_BOREALIS_ID,
         FROST_THEME_GLACIER_ID,
         CINDERELLA_THEME_MIDNIGHT_BALL_ID,
         CINDERELLA_THEME_GLASS_SLIPPER_ID,
-        "fx_sky_lanterns",
-        "fx_sundrop_bloom"
+        AURELIA_THEME_LANTERN_NIGHT_ID,
+        AURELIA_THEME_SUNDROP_BLOOM_ID
     )
 
     val timedDurationsSeconds = listOf(60, 120, 300) // 1 min, 2 min, 5 min
@@ -105,12 +131,12 @@ object GameCatalog {
         MascotDefinition(
             id = "mascot_pebble",
             name = "Aero",
-            speciesLabel = "Arc-Suit Hero",
-            personality = "Sleek crimson-and-gold jet-suit ace powered by a glowing cyan arc core",
+            speciesLabel = "Nova-Suit Ace",
+            personality = "Sleek cobalt-and-crimson jet-suit ace powered by a glowing star core",
             perkLabel = "+20% All Rewards",
             costCoins = 4200,
-            defaultColorHex = 0xFFDC2626,
-            accentHex = 0xFFDC2626
+            defaultColorHex = 0xFF2563EB,
+            accentHex = 0xFF38BDF8
         ),
         MascotDefinition(
             id = FROST_QUEEN_MASCOT_ID,
@@ -119,7 +145,7 @@ object GameCatalog {
             personality = "Regal glacial princess commanding aurora frost, crystal weaves & starlit blizzards",
             perkLabel = "+25% All Rewards",
             costCoins = 6000,
-            defaultColorHex = 0xFF38BDF8,
+            defaultColorHex = 0xFF14B8A6,
             accentHex = 0xFF38BDF8,
             isLimitedTime = true,
             limitedDurationDays = FROST_EVENT_DURATION_DAYS,
@@ -129,11 +155,11 @@ object GameCatalog {
             id = CINDERELLA_MASCOT_ID,
             name = "Ella",
             speciesLabel = "Midnight Princess",
-            personality = "Graceful ballroom dreamer with twinkling glass slippers & Bibbidi-Bobbidi starlight",
+            personality = "Graceful ballroom dreamer with twinkling crystal slippers & midnight starlight",
             perkLabel = "+25% All Rewards",
             costCoins = 5500,
-            defaultColorHex = 0xFF60A5FA,
-            accentHex = 0xFF3B82F6,
+            defaultColorHex = 0xFF818CF8,
+            accentHex = 0xFF6366F1,
             isLimitedTime = true,
             limitedDurationDays = FROST_EVENT_DURATION_DAYS,
             limitedTagline = "30-Day Limited Event · Keep Forever Once Unlocked"
@@ -142,16 +168,16 @@ object GameCatalog {
             id = AURELIA_MASCOT_ID,
             name = "Aurelia",
             speciesLabel = "Sun-Lantern Princess",
-            personality = "Golden-braided storybook dreamer who lifts glowing sky lanterns with her tiny emerald chameleon buddy",
-            perkLabel = "+20% All Rewards",
-            costCoins = 0,
-            defaultColorHex = 0xFFA855F7,
+            personality = "Golden-braided storybook dreamer who lifts glowing sky lanterns with her tiny crowned sunfinch buddy",
+            perkLabel = "+25% All Rewards",
+            costCoins = 5500,
+            defaultColorHex = 0xFFD97706,
             accentHex = 0xFFF59E0B,
             isLimitedTime = true,
-            limitedDurationDays = FROST_EVENT_DURATION_DAYS,
-            limitedTagline = "Limited Edition · Free Trial Preview",
-            isTrial = true,
-            trialTagline = "LIMITED EDITION · FREE TRIAL"
+            limitedDurationDays = AURELIA_EVENT_DURATION_DAYS,
+            limitedTagline = "Dec 15 – Jan 15 Limited Event · Keep Forever Once Unlocked",
+            isTrial = false,
+            trialTagline = ""
         )
     )
 
@@ -272,7 +298,7 @@ object GameCatalog {
         RewardItem("hat_visor", "Aero Visor", "Sleek sky-blue speed visor", RewardCategory.HAT, 450, 0xFF0EA5E9, "visor"),
         RewardItem("hat_halo", "Solar Halo", "Floating golden streak halo", RewardCategory.HAT, 720, 0xFFF59E0B, "halo"),
         RewardItem("hat_crown", "Royal Crown", "Grandmaster jeweled golden crown", RewardCategory.HAT, 1200, 0xFFEAB308, "crown"),
-        // Mascot-Exclusive Signature Hats!
+        // Mascot-exclusive hats
         RewardItem("hat_mochi_bow", "Sakura Ribbon", "Mochi Exclusive · Pastel ribbon bow", RewardCategory.HAT, 380, 0xFFEC4899, "bow", exclusiveMascotId = "mascot_mochi"),
         RewardItem("hat_kibo_wizard", "Star Wizard Hat", "Kibo Exclusive · Enchanted scholar cap", RewardCategory.HAT, 650, 0xFF4F46E5, "wizard", exclusiveMascotId = "mascot_kibo"),
         RewardItem("hat_astro_supernova", "Cyber Pearl Halo", "Lumi Exclusive · Iridescent Y2K bubble crown", RewardCategory.HAT, 750, 0xFFEC4899, "supernova", exclusiveMascotId = "mascot_astro"),
@@ -281,10 +307,10 @@ object GameCatalog {
         RewardItem("hat_frost_tiara", "Glacier Diadem", "Freya Exclusive · Sculpted diamond-ice crown with hovering crystal prism", RewardCategory.HAT, 1800, 0xFF38BDF8, "frost_tiara", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("hat_frost_veil_crown", "Snowflake Coronet", "Freya Exclusive · Woven crystal-braid snowflakes & floating ice halo", RewardCategory.HAT, 950, 0xFF7DD3FC, "frost_veil_crown", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("hat_glass_tiara", "Glass Slipper Tiara", "Ella Exclusive · Faceted diamond crystal crown with sapphire heart crest", RewardCategory.HAT, 1400, 0xFF60A5FA, "glass_tiara", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("hat_bibbidi_fascinator", "Bibbidi Silk Bow", "Ella Exclusive · Velvet sapphire satin ribbon bow with pearl clasp", RewardCategory.HAT, 850, 0xFFFDE68A, "bibbidi_bow", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("hat_sun_diadem", "Solstice Tiara", "Aurelia Exclusive · Golden filigree diadem with amethyst jewel (Free Trial)", RewardCategory.HAT, 0, 0xFFFBBF24, "sun_diadem", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("hat_bibbidi_fascinator", "Starlight Silk Bow", "Ella Exclusive · Velvet sapphire satin ribbon bow with pearl clasp", RewardCategory.HAT, 850, 0xFFFDE68A, "bibbidi_bow", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("hat_sun_diadem", "Solstice Tiara", "Aurelia Exclusive · Golden filigree diadem with amethyst jewel", RewardCategory.HAT, 1400, 0xFFFBBF24, "sun_diadem", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("hat_floral_braid_crown", "Wildflower Garland", "Aurelia Exclusive · Woven blossom flower crown & perched golden butterfly", RewardCategory.HAT, 650, 0xFFC084FC, "floral_crown", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("hat_pascal_pal", "Crownling Pal", "Aurelia Exclusive · Tiny crowned emerald chameleon perched on her hair", RewardCategory.HAT, 980, 0xFF10B981, "pascal_pal", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("hat_pascal_pal", "Sunfinch Pal", "Aurelia Exclusive · Tiny crowned golden sunfinch perched on her hair", RewardCategory.HAT, 980, 0xFFF59E0B, "pascal_pal", exclusiveMascotId = AURELIA_MASCOT_ID),
 
         // Live Animated Canvas FX around your Mascot!
         RewardItem("fx_none", "Clean Minimal", "Zero distraction pure canvas", RewardCategory.FX, 0, 0xFF94A3B8, "none"),
@@ -297,17 +323,17 @@ object GameCatalog {
         RewardItem("fx_glacier_prisms", "Glacier Prism Aura", "Freya Exclusive · Orbiting diamond-ice prisms & glacial halo", RewardCategory.FX, 1250, 0xFF38BDF8, "glacier_prisms", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("fx_lantern_flotilla", "Lantern Flotilla", "Aurelia Exclusive · Rising golden sky lanterns & warm twilight embers", RewardCategory.FX, 850, 0xFFF59E0B, "lantern_flotilla", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("fx_sundrop_petals", "Sundrop Blossoms", "Aurelia Exclusive · Drifting golden flower petals & solar halo", RewardCategory.FX, 1180, 0xFFC084FC, "sundrop_petals", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("fx_fairy_godmother", "Bibbidi Sparkle", "Ella Exclusive · Golden fairy-wand ribbons & rising ballroom stardust", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
+        RewardItem("fx_fairy_godmother", "Starlight Ribbon", "Ella Exclusive · Golden star-wand ribbons & rising ballroom stardust", RewardCategory.FX, 800, 0xFFFDE68A, "fairy_godmother", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("fx_midnight_chime", "Midnight XII Chime", "Ella Exclusive · Rotating golden XII clockwork mandala & crystal slippers", RewardCategory.FX, 1150, 0xFF60A5FA, "midnight_chime", exclusiveMascotId = CINDERELLA_MASCOT_ID),
 
-        // Full-App UI Themes (Separate from Mascot Effects!)
+        // Full-App UI Themes (Free Gifts by default for ALL Limited Characters!)
         RewardItem(DEFAULT_THEME_ID, "Standard UI", "Uses your Settings palette & accent color", RewardCategory.THEME, 0, 0xFF94A3B8, "default"),
         RewardItem(FROST_THEME_BOREALIS_ID, "Borealis Night UI", "Freya Gift · Full-app northern lights theme, aurora veil & crystal snowfall", RewardCategory.THEME, 0, 0xFF67E8F9, "frost_blizzard", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · North Mountain Ice Palace spires, crystalline ice staircase, frost-stamp mandalas & frosted glass cards", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
-        RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Midnight Ball UI", "Ella Exclusive · Royal palace chandeliers, XII clockwork dials, gilded card filigree & gliding pumpkin coach", RewardCategory.THEME, 1200, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Crystal Slipper UI", "Ella Exclusive · Grand palace staircase prisms, crystal slipper watermarks & rising fairy starlight", RewardCategory.THEME, 1400, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("fx_sky_lanterns", "Lantern Night UI", "Aurelia Exclusive · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 950, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID),
-        RewardItem("fx_sundrop_bloom", "Sundrop Bloom UI", "Aurelia Exclusive · Full-app sunlit ivory & violet theme with drifting blossoms", RewardCategory.THEME, 1450, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem(FROST_THEME_GLACIER_ID, "Liquid Ice Glass", "Freya Gift · Aurora Citadel ice spires, crystalline ice staircase, frost-stamp mandalas & frosted glass cards", RewardCategory.THEME, 0, 0xFF38BDF8, "glacier_palace", exclusiveMascotId = FROST_QUEEN_MASCOT_ID, isGift = true),
+        RewardItem(CINDERELLA_THEME_MIDNIGHT_BALL_ID, "Midnight Ball UI", "Ella Gift · Royal palace chandeliers, XII clockwork dials, gilded card filigree & gliding pumpkin coach", RewardCategory.THEME, 0, 0xFFFDE68A, "midnight_ball", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
+        RewardItem(CINDERELLA_THEME_GLASS_SLIPPER_ID, "Crystal Slipper UI", "Ella Gift · Grand palace staircase prisms, crystal slipper watermarks & rising fairy starlight", RewardCategory.THEME, 0, 0xFF60A5FA, "glass_slipper", exclusiveMascotId = CINDERELLA_MASCOT_ID, isGift = true),
+        RewardItem(AURELIA_THEME_LANTERN_NIGHT_ID, "Lantern Night UI", "Aurelia Gift · Full-app twilight amethyst theme & floating sky lanterns", RewardCategory.THEME, 0, 0xFFF59E0B, "sky_lanterns", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
+        RewardItem(AURELIA_THEME_SUNDROP_BLOOM_ID, "Sundrop Bloom UI", "Aurelia Gift · Full-app sunlit ivory & violet theme with drifting blossoms", RewardCategory.THEME, 0, 0xFFC084FC, "sundrop_bloom", exclusiveMascotId = AURELIA_MASCOT_ID, isGift = true),
 
         // Coats / Color Styles
         RewardItem("color_default", "Signature Coat", "Each mascot's original studio colors", RewardCategory.COLOR, 0, 0xFF2ED48F, "default"),
@@ -320,7 +346,7 @@ object GameCatalog {
         RewardItem("color_midnight_glacier", "Sapphire Solstice", "Freya Exclusive · Deep royal obsidian ice velvet & silver-cyan lattice", RewardCategory.COLOR, 1350, 0xFF0284C7, "midnight_glacier", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("color_midnight_waltz", "Midnight Velvet", "Ella Exclusive · Deep royal sapphire velvet gown with spun champagne-gold filigree", RewardCategory.COLOR, 950, 0xFF2563EB, "midnight_waltz", exclusiveMascotId = CINDERELLA_MASCOT_ID),
         RewardItem("color_pink_blossom_gown", "Ballroom Rose Silk", "Ella Exclusive · Fairytale pastel blush-rose silk gown with pearl sash", RewardCategory.COLOR, 750, 0xFFF472B6, "pink_blossom_gown", exclusiveMascotId = CINDERELLA_MASCOT_ID),
-        RewardItem("color_sundrop_silk", "Corona Sun-Gown", "Aurelia Exclusive · Royal magenta corset with spun champagne-gold silk", RewardCategory.COLOR, 780, 0xFFF59E0B, "sundrop_silk", exclusiveMascotId = AURELIA_MASCOT_ID),
+        RewardItem("color_sundrop_silk", "Solstice Sun-Gown", "Aurelia Exclusive · Royal berry-rose bodice with spun champagne-gold silk", RewardCategory.COLOR, 780, 0xFFF59E0B, "sundrop_silk", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("color_twilight_lagoon", "Lantern Velvet", "Aurelia Exclusive · Midnight twilight indigo velvet & glowing lilac trim", RewardCategory.COLOR, 1100, 0xFF6D28D9, "twilight_lagoon", exclusiveMascotId = AURELIA_MASCOT_ID),
 
         // Profile Titles
@@ -329,7 +355,7 @@ object GameCatalog {
         RewardItem("title_squares", "Square Savant", "Master of squares up to 50²", RewardCategory.TITLE, 480, 0xFF6366F1, "squares"),
         RewardItem("title_bot_slayer", "Arena Champion", "Conqueror of the Bot Arena", RewardCategory.TITLE, 850, 0xFFF43F5E, "bot"),
         RewardItem("title_grandmaster", "Grandmaster Mind", "Peak mental calculation legend", RewardCategory.TITLE, 1600, 0xFFF59E0B, "crown"),
-        RewardItem("title_frost_sovereign", "Frost Sovereign", "Freya Exclusive · Queen of the North Mountain Glacier", RewardCategory.TITLE, 900, 0xFF38BDF8, "frost_sovereign", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
+        RewardItem("title_frost_sovereign", "Frost Sovereign", "Freya Exclusive · Sovereign of the Aurora Glacier", RewardCategory.TITLE, 900, 0xFF38BDF8, "frost_sovereign", exclusiveMascotId = FROST_QUEEN_MASCOT_ID),
         RewardItem("title_sundrop_luminary", "Sundrop Luminary", "Aurelia Exclusive · Keeper of the Golden Sky Lanterns", RewardCategory.TITLE, 900, 0xFFF59E0B, "sundrop_luminary", exclusiveMascotId = AURELIA_MASCOT_ID),
         RewardItem("title_midnight_royalty", "Midnight Royalty", "Ella Exclusive · Star of the Royal Crystal Ballroom", RewardCategory.TITLE, 900, 0xFF60A5FA, "midnight_royalty", exclusiveMascotId = CINDERELLA_MASCOT_ID)
     )
@@ -388,9 +414,34 @@ object GameCatalog {
         return (durationDays.toLong() - elapsedDays).coerceIn(0L, durationDays.toLong()).toInt()
     }
 
+    fun currentCalendarDateTime(): Triple<Int, Int, Int> {
+        overrideCalendarForTesting?.let { return it }
+        val cal = java.util.Calendar.getInstance()
+        return Triple(
+            cal.get(java.util.Calendar.MONTH) + 1,
+            cal.get(java.util.Calendar.DAY_OF_MONTH),
+            cal.get(java.util.Calendar.HOUR_OF_DAY)
+        )
+    }
+
+    fun currentCalendarMonthDay(): Pair<Int, Int> {
+        val (month, day, _) = currentCalendarDateTime()
+        return month to day
+    }
+
+    fun isAureliaBannerOpenNow(
+        month: Int = currentCalendarDateTime().first,
+        dayOfMonth: Int = currentCalendarDateTime().second,
+        hourOfDay: Int = currentCalendarDateTime().third
+    ): Boolean {
+        if (!isAureliaEventActive) return false
+        if (!AURELIA_ENFORCE_SCHEDULE_DATES) return true
+        return isDateWithinAureliaWindow(month, dayOfMonth, hourOfDay)
+    }
+
     /**
      * Limited-time mascots remain permanently available if unlocked, and remain purchasable
-     * while days remain in their 30-day window. After 30 days, unowned limited mascots leave the shop.
+     * while their limited event window is open. After the window ends, unowned limited mascots leave the shop.
      */
     fun isMascotVisibleInShop(
         mascot: MascotDefinition,
@@ -398,7 +449,11 @@ object GameCatalog {
         firstSeenEpochDay: Long,
         todayEpochDay: Long
     ): Boolean {
-        if (!isAureliaEventActive && mascot.id == AURELIA_MASCOT_ID) return false
+        if (mascot.id == AURELIA_MASCOT_ID) {
+            if (!isAureliaEventActive) return false
+            if (isOwned) return true
+            return isAureliaBannerOpenNow()
+        }
         if (!isCinderellaEventActive && mascot.id == CINDERELLA_MASCOT_ID) return false
         if (!mascot.isLimitedTime) return true
         if (isOwned) return true
@@ -406,7 +461,7 @@ object GameCatalog {
     }
 
     /**
-     * Exclusive gear for a limited-time mascot disappears with that mascot after 30 days
+     * Exclusive gear for a limited-time mascot disappears with that mascot after its window
      * if unowned, but remains permanently available for owners.
      */
     fun isRewardVisibleInShop(
@@ -425,6 +480,45 @@ object GameCatalog {
     }
 
     /**
+     * Calendar schedule helper for Aurelia's Dec 15 (8:00 AM) – Jan 15 banner window.
+     * [month] is 1-based (1 = Jan, 12 = Dec), [hourOfDay] is 0..23 local time.
+     */
+    fun isDateWithinAureliaWindow(
+        month: Int,
+        dayOfMonth: Int,
+        hourOfDay: Int = AURELIA_EVENT_START_HOUR
+    ): Boolean {
+        val afterStart = when {
+            month == AURELIA_EVENT_START_MONTH && dayOfMonth > AURELIA_EVENT_START_DAY -> true
+            month == AURELIA_EVENT_START_MONTH && dayOfMonth == AURELIA_EVENT_START_DAY ->
+                hourOfDay >= AURELIA_EVENT_START_HOUR
+            else -> false
+        }
+        val beforeEnd = month == AURELIA_EVENT_END_MONTH && dayOfMonth <= AURELIA_EVENT_END_DAY
+        return afterStart || beforeEnd
+    }
+
+    /**
+     * Days remaining in Aurelia's scheduled Dec 15 (8:00 AM) – Jan 15 window for a given calendar date/time.
+     * Returns [AURELIA_EVENT_DURATION_DAYS] while preview mode is active ([AURELIA_ENFORCE_SCHEDULE_DATES] == false).
+     */
+    fun aureliaBannerDaysRemaining(
+        month: Int,
+        dayOfMonth: Int,
+        hourOfDay: Int = AURELIA_EVENT_START_HOUR
+    ): Int {
+        if (!AURELIA_ENFORCE_SCHEDULE_DATES) return AURELIA_EVENT_DURATION_DAYS
+        if (!isDateWithinAureliaWindow(month, dayOfMonth, hourOfDay)) return 0
+        return when {
+            month == AURELIA_EVENT_START_MONTH && dayOfMonth >= AURELIA_EVENT_START_DAY ->
+                (31 - dayOfMonth) + AURELIA_EVENT_END_DAY + 1
+            month == AURELIA_EVENT_END_MONTH && dayOfMonth <= AURELIA_EVENT_END_DAY ->
+                (AURELIA_EVENT_END_DAY - dayOfMonth) + 1
+            else -> 0
+        }.coerceIn(0, AURELIA_EVENT_DURATION_DAYS + 1)
+    }
+
+    /**
      * Launch promotional popup banner for the 30-day limited-time Freya mascot:
      * - Shown on app open at most [FROST_PROMO_MAX_POPUPS] (3) times after updating.
      * - Immediately hidden once Freya is owned.
@@ -439,6 +533,25 @@ object GameCatalog {
         if (isOwned) return false
         if (shownCount >= FROST_PROMO_MAX_POPUPS) return false
         return limitedEventDaysRemaining(firstSeenEpochDay, todayEpochDay) > 0
+    }
+
+    /**
+     * Launch promotional popup banner for Aurelia (Limited #2, Dec 15 8:00 AM – Jan 15):
+     * - Shows at most [AURELIA_PROMO_MAX_POPUPS] (3) times on app open once Dec 15 8:00 AM arrives,
+     *   hides immediately once Aurelia is owned, and stops after Jan 15.
+     */
+    fun shouldShowAureliaPromoPopup(
+        isOwned: Boolean,
+        shownCount: Int,
+        month: Int,
+        dayOfMonth: Int,
+        hourOfDay: Int = AURELIA_EVENT_START_HOUR
+    ): Boolean {
+        if (!isAureliaEventActive) return false
+        if (!AURELIA_ENFORCE_SCHEDULE_DATES) return true
+        if (isOwned) return false
+        if (shownCount >= AURELIA_PROMO_MAX_POPUPS) return false
+        return isDateWithinAureliaWindow(month, dayOfMonth, hourOfDay)
     }
 
     /**

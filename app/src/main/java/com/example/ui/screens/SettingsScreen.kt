@@ -2,7 +2,9 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
@@ -90,19 +93,22 @@ import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.audio.SoundEffectEngine
 import com.example.audio.SoundPackPreset
+import com.example.data.backup.PotatoMathBackupCodec
 import com.example.data.local.UserProfileEntity
 import com.example.data.model.GameCatalog
 import com.example.notifications.DailyReminderScheduler
-import com.example.ui.components.ThemeAtmosphereBackdrop
+import com.example.ui.components.BackupRestoreSheetContent
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.MascotAvatar2D
 import com.example.ui.components.PipMood
+import com.example.ui.components.ThemeAtmosphereBackdrop
 import com.example.ui.theme.AccentColorPreset
 import com.example.ui.theme.AppThemeAtmosphere
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
 import com.example.ui.theme.SurfaceThemePreset
+import com.example.viewmodel.BackupUiState
 import kotlin.math.roundToInt
 
 private enum class SettingsSheet {
@@ -110,6 +116,7 @@ private enum class SettingsSheet {
     ACCENT_COLOR,
     SOUND_AND_VOICES,
     DAILY_GOAL,
+    BACKUP_RESTORE,
     REDEEM_CODE
 }
 
@@ -117,6 +124,13 @@ private enum class SettingsSheet {
 @Composable
 fun SettingsScreen(
     profile: UserProfileEntity,
+    backupState: BackupUiState = BackupUiState(),
+    onOpenBackupSheet: () -> Unit = {},
+    onExportBackupToUri: (Uri) -> Unit = {},
+    onShareBackupFile: ((Intent) -> Unit) -> Unit = {},
+    onInspectBackupFromUri: (Uri) -> Unit = {},
+    onConfirmRestoreBackup: (onRestored: () -> Unit) -> Unit = {},
+    onCancelPendingImport: () -> Unit = {},
     onSelectSurfaceTheme: (String) -> Unit,
     onSelectAccentColor: (String) -> Unit,
     onToggleAutoSubmit: (Boolean) -> Unit,
@@ -151,6 +165,22 @@ fun SettingsScreen(
     var reminderNotice by remember { mutableStateOf<String?>(null) }
     var sfxVolDraft by remember(profile.sfxVolume) { mutableStateOf(profile.sfxVolume) }
     var previewIndex by remember { mutableIntStateOf(0) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            onExportBackupToUri(uri)
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onInspectBackupFromUri(uri)
+        }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -231,14 +261,10 @@ fun SettingsScreen(
                 )
             }
 
-            // Borderless Editorial List (Zero boxes, zero pills, crisp readable typography)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 32.dp)
             ) {
-                // ------------------------------------------------------------
-                // 1. APPEARANCE & AUDIO
-                // ------------------------------------------------------------
                 item {
                     SettingsSectionHeading("APPEARANCE & AUDIO")
                 }
@@ -301,9 +327,6 @@ fun SettingsScreen(
                     )
                 }
 
-                // ------------------------------------------------------------
-                // 2. PRACTICE
-                // ------------------------------------------------------------
                 item {
                     Spacer(Modifier.height(18.dp))
                     SettingsSectionHeading("PRACTICE")
@@ -403,12 +426,24 @@ fun SettingsScreen(
                     )
                 }
 
-                // ------------------------------------------------------------
-                // 3. APP
-                // ------------------------------------------------------------
                 item {
                     Spacer(Modifier.height(18.dp))
                     SettingsSectionHeading("APP")
+                }
+
+                item {
+                    SettingsValueRow(
+                        icon = Icons.Rounded.Backup,
+                        title = "Backup & Restore",
+                        value = "Export / Import",
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onOpenBackupSheet()
+                            activeSheet = SettingsSheet.BACKUP_RESTORE
+                        },
+                        testTag = "setting_backup_restore"
+                    )
+                    HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
                 }
 
                 item {
@@ -466,9 +501,6 @@ fun SettingsScreen(
                     )
                 }
 
-                // ------------------------------------------------------------
-                // QUIET CREATOR SIGN-OFF
-                // ------------------------------------------------------------
                 item {
                     Text(
                         text = buildAnnotatedString {
@@ -505,7 +537,12 @@ fun SettingsScreen(
         if (activeSheet != null) {
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ModalBottomSheet(
-                onDismissRequest = { activeSheet = null },
+                onDismissRequest = {
+                    if (activeSheet == SettingsSheet.BACKUP_RESTORE) {
+                        onCancelPendingImport()
+                    }
+                    activeSheet = null
+                },
                 sheetState = sheetState,
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface
@@ -938,6 +975,29 @@ fun SettingsScreen(
                         }
                     }
 
+                    SettingsSheet.BACKUP_RESTORE -> {
+                        BackupRestoreSheetContent(
+                            backupState = backupState,
+                            onSaveBackupFile = {
+                                exportBackupLauncher.launch(PotatoMathBackupCodec.suggestedFileName())
+                            },
+                            onShareBackupFile = {
+                                onShareBackupFile { shareIntent ->
+                                    runCatching { context.startActivity(shareIntent) }
+                                }
+                            },
+                            onPickImportFile = {
+                                importBackupLauncher.launch(arrayOf("*/*"))
+                            },
+                            onConfirmRestore = {
+                                onConfirmRestoreBackup {
+                                    activeSheet = null
+                                }
+                            },
+                            onCancelPendingImport = onCancelPendingImport
+                        )
+                    }
+
                     SettingsSheet.REDEEM_CODE -> {
                         val submitCode = {
                             val trimmed = codeDraft.trim()
@@ -1187,13 +1247,13 @@ private val editorialPrivacySections = listOf(
         number = "04",
         mascotId = "mascot_astro",
         title = "Complete Data Ownership",
-        body = "Because your progress lives solely on your device, you remain in full control. Clearing app storage in Android Settings or uninstalling Potato Math permanently erases every record."
+        body = "Because your progress lives solely on your device, you remain in full control. Optional Backup & Restore saves a local .json file wherever you choose, and clearing app storage or uninstalling Potato Math permanently erases every local record."
     ),
     EditorialPrivacySection(
         number = "05",
         mascotId = "mascot_mochi",
-        title = "Independent Release & Use",
-        body = "Potato Math is crafted and shared as an independent, distraction-free learning tool for students and testers. It is provided as-is without formal warranties—please enjoy and use it at your own discretion."
+        title = "Open Source & License",
+        body = "Potato Math is free and open-source software licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only), crafted as a distraction-free learning tool without warranties."
     )
 )
 
@@ -1243,12 +1303,10 @@ private fun MascotPrivacyFullScreenPage(
                 }
             }
 
-            // Open, Borderless Editorial Typography Layout (Zero Boxes)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 52.dp)
             ) {
-                // Editorial Title & Lead Paragraph
                 item {
                     Column(
                         modifier = Modifier
@@ -1285,7 +1343,6 @@ private fun MascotPrivacyFullScreenPage(
                     }
                 }
 
-                // 5 Borderless Editorial Sections with Unboxed Static Mascot Spot-Illustrations
                 items(editorialPrivacySections.size) { index ->
                     val section = editorialPrivacySections[index]
                     Column(
@@ -1304,7 +1361,6 @@ private fun MascotPrivacyFullScreenPage(
                             verticalAlignment = Alignment.Top,
                             horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            // Unboxed, static mascot spot-illustration floating directly on the page
                             MascotAvatar2D(
                                 mascotId = section.mascotId,
                                 mood = PipMood.IDLE,
@@ -1350,7 +1406,6 @@ private fun MascotPrivacyFullScreenPage(
                     }
                 }
 
-                // Quiet Editorial Sign-Off (No boxes, no loud buttons)
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth()

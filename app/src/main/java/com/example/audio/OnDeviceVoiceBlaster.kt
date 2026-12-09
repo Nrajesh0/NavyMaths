@@ -523,8 +523,7 @@ class OnDeviceVoiceBlaster(
             null
         }.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
 
-        // CRITICAL for Android 12–16 Google SODA on-device speech:
-        // onPartialResults often puts live streaming words in UNSTABLE_TEXT while RESULTS_RECOGNITION is [""]!
+        // On Android 12–16 on-device SODA speech, partial tokens often arrive in UNSTABLE_TEXT while RESULTS_RECOGNITION is [""].
         val unstableList = if (!isFinal) {
             try {
                 bundle.getStringArrayList(EXTRA_UNSTABLE_TEXT)

@@ -4,10 +4,11 @@ package com.example.data.model
  * 20-Chapter, 170-Stage (510★) Beginner -> Pro Competitive Speed-Math Campaign.
  *
  * Progression & Balance Design:
- * 1. Chapter-Wide Flexibility: Every stage inside an unlocked chapter is playable in any order.
+ * 1. Sliding 2-Ahead Window: Each unlocked chapter opens its first 2 stages; clearing any stage
+ *    unlocks up to 2 stages ahead of your furthest clear in that chapter (so you can skip past
+ *    a stubborn stage without opening the entire chapter at once).
  * 2. Star-Gated Chapters: Earn a target number of stars in the current chapter (6★ for 4-stage
- *    Chapters 1–2; 12★ for 9-stage Chapters 3–19) to unlock the next chapter — letting players
- *    pick their strongest path or skip a stubborn stage and revisit it later.
+ *    Chapters 1–2; 12★ for 9-stage Chapters 3–19) to unlock the next chapter.
  * 3. Smooth Difficulty Curve: Small, confidence-building numbers in Stage 1–4 scaling cleanly
  *    through 5 Arcs up to Expert Exam Pace.
  * 4. Adaptive 3-Try Assist: Every quest EXCEPT pure memorization stages (Tables, Squares, Cubes)
@@ -16,7 +17,7 @@ package com.example.data.model
  * Update-safety guarantees:
  * - Chapters 1 & 2 keep their exact 4-stage IDs (q_1_1..q_2_4) and chests (chest_c1..chest_c2).
  * - Legacy IDs q_3_1..q_3_4, q_4_1..q_4_4, chest_c3, chest_c4 (8★) are preserved.
- * - Any chapter where a player already earned stars stays unlocked forever (zero regression).
+ * - Any chapter or stage where a player already earned stars stays unlocked forever (zero regression).
  */
 data class QuestCampaignRank(
     val title: String,
@@ -26,6 +27,9 @@ data class QuestCampaignRank(
 )
 
 object QuestCampaignCatalog {
+
+    /** Number of quests unlocked ahead of the player's furthest cleared stage in each unlocked chapter. */
+    const val UNLOCK_AHEAD_COUNT = 2
 
     private const val ARC_1 = "Arc I · Core Reflexes"
     private const val ARC_2 = "Arc II · Memory & Tables"
@@ -81,6 +85,36 @@ object QuestCampaignCatalog {
         return unlocked
     }
 
+    /**
+     * Computes the exact set of unlocked quest node IDs using the 2-ahead sliding window:
+     * - A freshly unlocked chapter opens ONLY its first 2 stages (indices 0 and 1).
+     * - Clearing a stage at index `k` within an unlocked chapter unlocks up through `k + 2`
+     *   (never opening the whole chapter at once).
+     * - Any stage already cleared (`stars > 0`) always remains unlocked.
+     */
+    fun computeUnlockedNodeIds(starsByNodeId: Map<String, Int>): Set<String> {
+        val unlockedChapters = computeUnlockedChapters(starsByNodeId)
+        val unlockedIds = HashSet<String>(unlockedChapters.size * 6)
+        val nodesByChapter = nodes.groupBy { it.chapter }
+        for (ch in unlockedChapters) {
+            val chNodes = nodesByChapter[ch] ?: continue
+            var highestClearedIdx = -1
+            for (i in chNodes.indices) {
+                if ((starsByNodeId[chNodes[i].id] ?: 0) > 0) {
+                    highestClearedIdx = i
+                }
+            }
+            val maxUnlockedIdx = (
+                if (highestClearedIdx < 0) UNLOCK_AHEAD_COUNT - 1
+                else highestClearedIdx + UNLOCK_AHEAD_COUNT
+            ).coerceAtMost(chNodes.lastIndex)
+            for (i in 0..maxUnlockedIdx) {
+                unlockedIds.add(chNodes[i].id)
+            }
+        }
+        return unlockedIds
+    }
+
     fun starsEarnedInChapter(chapter: Int, starsByNodeId: Map<String, Int>): Int =
         nodes.asSequence()
             .filter { it.chapter == chapter }
@@ -90,7 +124,35 @@ object QuestCampaignCatalog {
         chapter in computeUnlockedChapters(starsByNodeId)
 
     fun isNodeUnlocked(node: QuestNode, starsByNodeId: Map<String, Int>): Boolean =
-        isChapterUnlocked(node.chapter, starsByNodeId)
+        node.id in computeUnlockedNodeIds(starsByNodeId)
+
+    /**
+     * Returns a concise, actionable unlock hint when [node] is locked, or `null` if already unlocked.
+     */
+    fun lockedReasonForNode(node: QuestNode, starsByNodeId: Map<String, Int>): String? {
+        val unlockedChapters = computeUnlockedChapters(starsByNodeId)
+        if (node.chapter !in unlockedChapters) {
+            val req = starsRequiredForChapter(node.chapter)
+            if (req <= 0) return null
+            val prevChapter = node.chapter - 1
+            return if (prevChapter in unlockedChapters) {
+                val earned = starsEarnedInChapter(prevChapter, starsByNodeId)
+                "Earn $req★ in Ch $prevChapter ($earned/$req★)"
+            } else {
+                "Earn $req★ in Ch $prevChapter to unlock Ch ${node.chapter}"
+            }
+        }
+        val unlockedIds = computeUnlockedNodeIds(starsByNodeId)
+        if (node.id in unlockedIds) return null
+        val chNodes = nodes.filter { it.chapter == node.chapter }
+        val idxInCh = chNodes.indexOfFirst { it.id == node.id }
+        val prereq = chNodes.getOrNull(idxInCh - UNLOCK_AHEAD_COUNT)
+        return if (prereq != null) {
+            "Clear Stage ${prereq.stageNumber} (${prereq.title}) to unlock"
+        } else {
+            "Clear earlier stages in Ch ${node.chapter} to unlock"
+        }
+    }
 
     /**
      * Pure memory-recall stages (Tables, Squares, and Cubes/Roots) keep fixed hardness so users
@@ -196,9 +258,7 @@ object QuestCampaignCatalog {
     }
 
     val nodes: List<QuestNode> = buildList {
-        // ==================================================================
-        // ARC I · CORE REFLEXES (Chapters 1–4 · Small Easy -> Medium)
-        // ==================================================================
+        // Arc I: Core Reflexes (Chapters 1–4)
 
         // Chapter 1: Spark Valley (4 Stages · Preserved IDs · Cozy small-number start)
         addAll(
@@ -340,9 +400,7 @@ object QuestCampaignCatalog {
             )
         )
 
-        // ==================================================================
-        // ARC II · MEMORY & TABLES (Chapters 5–8 · Easy/Med -> Medium)
-        // ==================================================================
+        // Arc II: Memory & Tables (Chapters 5–8)
 
         // Chapter 5: Amber Canyon (9 Stages · Single-Table 16, 17, 18, 19 with Breathers & Full 9–20 Mix)
         addAll(
@@ -416,9 +474,7 @@ object QuestCampaignCatalog {
             )
         )
 
-        // ==================================================================
-        // ARC III · SPEED & ACCURACY (Chapters 9–12 · Medium -> Hard)
-        // ==================================================================
+        // Arc III: Speed & Accuracy (Chapters 9–12)
 
         // Chapter 9: Volt Harbor (9 Stages · 2-Step Chains Speed)
         addAll(
@@ -492,9 +548,7 @@ object QuestCampaignCatalog {
             )
         )
 
-        // ==================================================================
-        // ARC IV · EXAM PACE (Chapters 13–16 · Hard -> Expert)
-        // ==================================================================
+        // Arc IV: Exam Pace (Chapters 13–16)
 
         // Chapter 13: Nimbus Spire (9 Stages · 2×2 Multiply, Big ÷ & Exam %)
         addAll(
@@ -568,9 +622,7 @@ object QuestCampaignCatalog {
             )
         )
 
-        // ==================================================================
-        // ARC V · PRO GAUNTLET (Chapters 17–20 · Pure Expert Speed & Stamina)
-        // ==================================================================
+        // Arc V: Pro Gauntlet (Chapters 17–20)
 
         // Chapter 17: Eclipse Keep (9 Stages · Expert Stamina & Hyper-Fever)
         addAll(

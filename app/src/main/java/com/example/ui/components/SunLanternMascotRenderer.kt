@@ -19,20 +19,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * AURELIA ("mascot_aurelia"): Sun-Lantern Princess
- *
- * Authentic storybook Rapunzel artwork & figure-8 lantern-waltz motion:
- * - Graceful storybook princess proportions inspired directly by classic Rapunzel:
- *   full-length A-line royal lavender corset gown with pastel lilac-rose center split panel,
- *   golden vine-and-blossom scroll filigree, crisscross golden bodice lacing, and vertical-striped puff sleeves.
- * - Iconic giant flower-woven golden braid sweeping over her right shoulder and cascading all the way down
- *   the front of her gown in overlapping heart-woven plait lobes studded with wildflowers, tied with a
- *   sculpted lavender satin bow, and curling into a golden teardrop brush tip near her hem.
- * - Both hands tenderly cupping and lifting a large, warm, translucent glowing Sky Lantern in front of her
- *   heart, casting real warm golden light onto her chin, cheeks, corset, and braid.
- * - Expressive heart-shaped face with bridge-of-nose freckles, sculpted golden wave crown with a wildflower
- *   cluster, and large soulful emerald-green eyes that stay luminous and open even during Victory/Cheer celebrations!
- * - Distinct Figure-8 Lantern Waltz & counter-tilted head motion with multi-segment traveling-wave braid physics.
+ * Aurelia ("mascot_aurelia") sun-lantern mascot renderer and figure-8 waltz motion:
+ * - A-line lavender corset gown with lilac-rose split panel, gold scroll trim, and puff sleeves
+ * - Flower-woven golden braid cascading over the shoulder to a satin bow at the hem
+ * - Dual-hand held glowing sky lantern casting warm light onto her bodice and face
  */
 private val sunScratchPathA = Path()
 private val sunScratchPathB = Path()
@@ -63,7 +53,7 @@ private val sunBraidPtsY = FloatArray(13)
 private val SUN_HAIR_COLORS = listOf(Color(0xFFFFF9C4), Color(0xFFFACC15), Color(0xFFF59E0B))
 private val SUN_SKIN_HAND_COLORS = listOf(Color(0xFFFFFBEB), Color(0xFFFFF1E6), Color(0xFFF0C2AA))
 private val SUN_SKIN_FACE_COLORS = listOf(Color(0xFFFFF1E6), Color(0xFFFFF1E6), Color(0xFFFCE0CE), Color(0xFFF0C2AA))
-private val SUN_IRIS_COLORS = listOf(Color(0xFF15803D), Color(0xFF22C55E), Color(0xFF86EFAC))
+private val SUN_IRIS_COLORS = listOf(Color(0xFFB45309), Color(0xFFF59E0B), Color(0xFFFDE68A))
 private val SUN_LANTERN_HALO_UNIT_BRUSH = Brush.radialGradient(
     colors = listOf(
         Color(0xFFFFF7AD).copy(alpha = 0.58f),
@@ -109,7 +99,7 @@ internal fun DrawScope.drawSunLanternMascot(
         sin(burstProgress * PI).toFloat().coerceIn(0f, 1f)
     } else 0f
 
-    // Authentic storybook Rapunzel palette (responsive to Studio Coat swaps!)
+    // Aurelia gown and hair palette (responds to Studio Coat swaps)
     val gownPrimary = coat.body
     val gownDeep = coat.shade
     val lilacInset = if (coat.belly == Color(0xFFF3E8FF)) Color(0xFFE9D5FF) else coat.belly
@@ -145,9 +135,7 @@ internal fun DrawScope.drawSunLanternMascot(
     val squashX = (1f + (breath - 0.5f) * 0.012f) * scaleX
     val squashY = (1f - (breath - 0.5f) * 0.012f) * scaleY
 
-    // =========================================================================
-    // 0. TWILIGHT WATER-RIPPLE REFLECTION & TRANSLUCENT SUN-CREST BACKDROP
-    // =========================================================================
+    // Ground water-ripple reflection and sun-crest backdrop
     val shScale = (1f - jumpVal * 0.18f).coerceIn(0.55f, 1f)
     val groundY = h * 0.915f
     drawOval(
@@ -233,9 +221,7 @@ internal fun DrawScope.drawSunLanternMascot(
 
         val flowerPalette = SUN_FLOWER_PALETTE
 
-        // =========================================================================
-        // 1. LUSH SUNLIT GOLDEN MANE & FLOWING BACK-HAIR WAVES FRAMING HER GOWN
-        // =========================================================================
+        // Back hair crown and silhouette behind the gown
         drawCircle(
             brush = Brush.radialGradient(
                 colors = SUN_HAIR_COLORS,
@@ -252,7 +238,7 @@ internal fun DrawScope.drawSunLanternMascot(
             style = Stroke(width = contourW * 0.85f)
         )
 
-        // Cascading golden Rapunzel waterfall waves flowing behind both shoulders & down along her skirt
+        // Flowing golden hair waves behind both shoulders and down along the skirt
         val pirouetteFan = if (trickMod == 4) trickPulse * w * 0.068f else 0f
         val hairWaveA = sin(fxPhase * 1.35f) * w * (0.022f + poseEnergy * 0.025f)
         val hairWaveB = cos(fxPhase * 1.65f + 0.8f) * w * (0.018f + poseEnergy * 0.020f)
@@ -325,9 +311,7 @@ internal fun DrawScope.drawSunLanternMascot(
             )
         }
 
-        // =========================================================================
-        // 2. DAINTY PURPLE PRINCESS SLIPPERS PEEKING UNDERNEATH HER GOWN HEM
-        // =========================================================================
+        // Slippers peeking underneath the gown hem
         val shoeY = hemY + h * 0.020f
         for (dir in SUN_DIRS) {
             val sx = cx + dir * w * 0.036f
@@ -349,9 +333,7 @@ internal fun DrawScope.drawSunLanternMascot(
             drawCircle(sunGold, w * 0.008f, Offset(sx, shoeY + h * 0.003f))
         }
 
-        // =========================================================================
-        // 3. GRACEFUL A-LINE ROYAL LAVENDER CORSET GOWN WITH SPLIT PETTICOAT & GOLD FILIGREE
-        // =========================================================================
+        // A-line lavender corset gown with split petticoat and gold trim
         val skirtSway = -shiftX * w * 0.14f + sin(fxPhase * 1.3f) * w * (0.012f + poseEnergy * 0.012f)
         val pirouetteSkirtBoost = if (trickMod == 4) trickPulse * 0.055f else 0f
         val skirtW = w * (0.275f + poseEnergy * 0.014f + pirouetteSkirtBoost) * squashX
@@ -513,9 +495,7 @@ internal fun DrawScope.drawSunLanternMascot(
             style = Stroke(width = contourW, join = StrokeJoin.Round)
         )
 
-        // =========================================================================
-        // 4. ROYAL CORSET BODICE (Square Lace Neckline, Golden Crisscross Lacing & V-Waist)
-        // =========================================================================
+        // Neck and laced corset bodice
         drawLine(
             color = skinShade,
             start = Offset(cx, neckBaseY - h * 0.042f),
@@ -590,9 +570,7 @@ internal fun DrawScope.drawSunLanternMascot(
             style = Stroke(width = (w * 0.013f).coerceAtLeast(1.0f), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
-        // =========================================================================
-        // 5. SIGNATURE VERTICAL-STRIPED PUFF SLEEVES & TRANSLUCENT LILAC FOREARM SLEEVES
-        // =========================================================================
+        // Striped puff sleeves and translucent lilac forearm sleeves
         for (dir in SUN_DIRS) {
             val puffCx = cx + dir * (shoulderHalfW + w * 0.018f)
             val puffCy = shoulderY + h * 0.034f
@@ -634,9 +612,7 @@ internal fun DrawScope.drawSunLanternMascot(
             )
         }
 
-        // =========================================================================
-        // 5B. LIVING EMERALD CHAMELEON BUDDY PERCHED ON HER RIGHT PUFF SLEEVE
-        // =========================================================================
+        // Shoulder companion perched on her right puff sleeve
         run {
             val chamHop = if (trickMod == 3) trickPulse * h * 0.036f else 0f
             val chamBounce = sin(fxPhase * 2.2f) * h * 0.005f - jumpVal * h * 0.015f - poseEnergy * h * 0.008f - chamHop
@@ -658,7 +634,7 @@ internal fun DrawScope.drawSunLanternMascot(
             val chamUnit = w * 0.036f
             val tailCurlPhase = sin(fxPhase * 2.4f) * 7f + (if (trickMod == 3) trickPulse * 14f else 0f)
             rotate(degrees = -8f + tailCurlPhase, pivot = chamPivot) {
-                // Coiled chameleon tail
+                // Coiled tail
                 drawArc(
                     color = chamDeepCol,
                     startAngle = -35f,
@@ -676,7 +652,7 @@ internal fun DrawScope.drawSunLanternMascot(
                         center = Offset(chamPivot.x - chamUnit * (0.18f - sp * 0.22f), chamPivot.y - chamUnit * 0.44f * chamBreath)
                     )
                 }
-                // Curved breathing chameleon body
+                // Curved breathing body
                 drawOval(
                     color = chamBodyCol,
                     topLeft = Offset(chamPivot.x - chamUnit * 0.55f, chamPivot.y - chamUnit * 0.42f * chamBreath),
@@ -687,11 +663,11 @@ internal fun DrawScope.drawSunLanternMascot(
                     topLeft = Offset(chamPivot.x - chamUnit * 0.35f, chamPivot.y - chamUnit * 0.12f),
                     size = Size(chamUnit * 0.72f, chamUnit * 0.38f * chamBreath)
                 )
-                // Head & crest facing inward toward Rapunzel
+                // Head & crest facing inward
                 val headOffset = Offset(chamPivot.x - chamUnit * 0.52f, chamPivot.y - chamUnit * 0.16f)
                 drawCircle(chamBodyCol, chamUnit * 0.42f, headOffset)
                 drawCircle(chamDeepCol, chamUnit * 0.16f, Offset(headOffset.x + chamUnit * 0.14f, headOffset.y - chamUnit * 0.36f))
-                // Playful pink curled tongue flick on Trick 3!
+                // Playful pink curled tongue flick on Trick 3
                 if (trickMod == 3 && trickPulse > 0.18f) {
                     val tLen = chamUnit * 0.95f * trickPulse
                     val tongueEnd = Offset(headOffset.x - chamUnit * 0.35f - tLen, headOffset.y + chamUnit * 0.06f)
@@ -704,7 +680,7 @@ internal fun DrawScope.drawSunLanternMascot(
                     )
                     drawCircle(Color(0xFFF472B6), chamUnit * 0.14f, tongueEnd)
                 }
-                // Big curious turret eye (blinks gently with Rapunzel + catches golden lantern glint!)
+                // Turret eye (blinks gently and catches golden lantern glint)
                 drawCircle(Color.White, chamUnit * 0.22f, Offset(headOffset.x - chamUnit * 0.10f, headOffset.y - chamUnit * 0.06f))
                 if (isBlinking) {
                     drawLine(
@@ -722,9 +698,7 @@ internal fun DrawScope.drawSunLanternMascot(
             }
         }
 
-        // =========================================================================
-        // 6. TWO HANDS TENDERLY CUPPING HER GLOWING TRANSLUCENT SKY LANTERN AT HER HEART!
-        // =========================================================================
+        // Hands cupping the glowing sky lantern
         val extraLanternLift = when (trickMod) {
             0 -> trickPulse * h * 0.048f
             7 -> trickPulse * h * 0.028f
@@ -838,11 +812,7 @@ internal fun DrawScope.drawSunLanternMascot(
             )
         }
 
-        // =========================================================================
-        // 7. ICONIC FLOOR-SWEEPING GIANT FLOWER-WOVEN GOLDEN BRAID!
-        //    Drapes boldly OVER her left shoulder, cascades down her side, and
-        //    coils gracefully right across the front of her skirt hem!
-        // =========================================================================
+        // Flower-woven golden braid draping over the left shoulder and coiling across the hem
         val sundropActive = isHappy || isFever || isTrickExcited || poseEnergy > 0.08f
         val braidLasso = if (trickMod == 5) sin(burstProgress * 2.0 * PI).toFloat() * trickPulse else 0f
         val braidStart = Offset(cx - headR * 0.74f, headCenterY + headR * 0.44f)
@@ -1011,10 +981,7 @@ internal fun DrawScope.drawSunLanternMascot(
             drawCircle(gownPrimary, w * 0.011f, bowCenter)
         }
 
-        // =========================================================================
-        // 8. SWEET STORYBOOK SUN-PRINCESS PORTRAIT (Soft Rounded Porcelain Face,
-        //    Gentle Brows, Luminous Spring-Emerald Eyes & Plush Golden Bangs)
-        // =========================================================================
+        // Face, eyes, eyebrows, and mouth
         val headTiltDeg = -sin(fxPhase * 0.9f + 0.5f) * 3.0f + extraPose * 3.5f
         rotate(degrees = headTiltDeg, pivot = Offset(cx, neckBaseY - h * 0.02f)) {
             // Delicate ears peeking gently behind her golden hair
@@ -1270,9 +1237,7 @@ internal fun DrawScope.drawSunLanternMascot(
                 }
             }
 
-            // =========================================================================
-            // 9. LUSH, PLUMP ROUNDED GOLDEN PRINCESS BANGS & WILDFLOWER HAIR CLUSTER!
-            // =========================================================================
+            // Golden front bangs and wildflower hair cluster
             // Soft flowing golden side-framing locks curling gently alongside her cheeks
             for (dir in SUN_DIRS) {
                 val curlPath = sunScratchPathC.apply {
@@ -1352,7 +1317,7 @@ internal fun DrawScope.drawSunLanternMascot(
                 style = Stroke(width = contourW * 0.85f, join = StrokeJoin.Round)
             )
 
-            // Signature cluster of pastel wildflowers tucked into the upper-left side of her golden waves
+            // Cluster of wildflowers tucked into the upper-left side of her golden waves
             drawMiniWildflower(
                 center = Offset(cx - headR * 0.72f, headCenterY - headR * 0.36f),
                 radius = w * 0.021f,
@@ -1378,9 +1343,7 @@ internal fun DrawScope.drawSunLanternMascot(
         }
     }
 
-    // =========================================================================
-    // 10. FOREGROUND RISING SKY LANTERNS & DRIFTING SUNDROP SPARKLES
-    // =========================================================================
+    // Foreground rising sky lanterns and sparkles
     val fgLanternProg = ((fxPhase / twoPi) + 0.46f) % 1f
     val fgLanternFade = sin(fgLanternProg * PI).toFloat().coerceIn(0f, 1f)
     drawFloatingSkyLantern(
@@ -1739,8 +1702,7 @@ internal fun DrawScope.drawWildflowerGarlandCrown(
 }
 
 /**
- * Aurelia Exclusive Hat ("hat_pascal_pal"): Crownling Pal — tiny curious emerald chameleon
- * wearing a miniature gold royal crown perched atop her head.
+ * Aurelia hat ("hat_pascal_pal"): tiny crowned songbird perched atop her hair.
  */
 internal fun DrawScope.drawCrownlingChameleonHat(
     cx: Float,
@@ -1751,45 +1713,57 @@ internal fun DrawScope.drawCrownlingChameleonHat(
 ) {
     val u = (w * 0.042f).coerceAtLeast(bodyW * 0.11f)
     val base = Offset(cx + bodyW * 0.06f, headTop - h * 0.012f)
-    val deep = Color(0xFF065F46)
-    val bodyCol = Color(0xFF10B981)
-    val bellyCol = Color(0xFFA7F3D0)
+    val deep = Color(0xFF9A3412)
+    val bodyCol = Color(0xFFF59E0B)
+    val wingCol = Color(0xFFEA580C)
+    val bellyCol = Color(0xFFFEF3C7)
+    val beakCol = Color(0xFFF43F5E)
 
-    // Coiled tail
-    drawArc(
-        color = deep,
-        startAngle = -30f,
-        sweepAngle = 250f,
-        useCenter = false,
-        topLeft = Offset(base.x + u * 0.35f, base.y - u * 0.24f),
-        size = Size(u * 0.80f, u * 0.80f),
-        style = Stroke(width = (u * 0.24f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
-    )
-    // Plump oval body & belly
-    drawOval(bodyCol, Offset(base.x - u * 0.62f, base.y - u * 0.42f), Size(u * 1.24f, u * 0.78f))
-    drawOval(bellyCol.copy(alpha = 0.82f), Offset(base.x - u * 0.42f, base.y - u * 0.10f), Size(u * 0.78f, u * 0.36f))
-    // Cute head & turret eye
-    val headCenter = Offset(base.x - u * 0.54f, base.y - u * 0.18f)
-    drawCircle(bodyCol, u * 0.44f, headCenter)
-    drawCircle(Color.White, u * 0.23f, Offset(headCenter.x - u * 0.10f, headCenter.y - u * 0.06f))
-    drawCircle(deep, u * 0.12f, Offset(headCenter.x - u * 0.13f, headCenter.y - u * 0.06f))
-    drawCircle(Color.White, u * 0.05f, Offset(headCenter.x - u * 0.16f, headCenter.y - u * 0.10f))
-
-    // Miniature 3-point golden royal crown perched on top of the chameleon!
-    val crY = headCenter.y - u * 0.40f
-    val crownPath = sunScratchPathB.apply {
+    // Perky fan tail feathers
+    val tailPath = sunScratchPathA.apply {
         rewind()
-        moveTo(headCenter.x - u * 0.28f, crY)
-        lineTo(headCenter.x - u * 0.32f, crY - u * 0.30f)
-        lineTo(headCenter.x - u * 0.12f, crY - u * 0.12f)
-        lineTo(headCenter.x, crY - u * 0.38f)
-        lineTo(headCenter.x + u * 0.12f, crY - u * 0.12f)
-        lineTo(headCenter.x + u * 0.32f, crY - u * 0.30f)
-        lineTo(headCenter.x + u * 0.28f, crY)
+        moveTo(base.x + u * 0.42f, base.y - u * 0.02f)
+        lineTo(base.x + u * 1.10f, base.y - u * 0.44f)
+        lineTo(base.x + u * 1.02f, base.y + u * 0.08f)
+        lineTo(base.x + u * 0.44f, base.y + u * 0.14f)
         close()
     }
-    drawPath(crownPath, Color(0xFFFBBF24))
-    drawPath(crownPath, Color(0xFFB45309), style = Stroke((u * 0.07f).coerceAtLeast(0.75f)))
+    drawPath(tailPath, wingCol)
+
+    // Plump songbird body, soft cream breast & tucked folded wing
+    drawOval(bodyCol, Offset(base.x - u * 0.56f, base.y - u * 0.40f), Size(u * 1.14f, u * 0.78f))
+    drawOval(bellyCol.copy(alpha = 0.88f), Offset(base.x - u * 0.44f, base.y - u * 0.06f), Size(u * 0.68f, u * 0.36f))
+    drawOval(wingCol.copy(alpha = 0.90f), Offset(base.x - u * 0.10f, base.y - u * 0.24f), Size(u * 0.62f, u * 0.36f))
+
+    // Cute songbird head, bright eye & tiny coral beak
+    val headCenter = Offset(base.x - u * 0.48f, base.y - u * 0.26f)
+    drawCircle(bodyCol, u * 0.40f, headCenter)
+    val beakPath = sunScratchPathA.apply {
+        rewind()
+        moveTo(headCenter.x - u * 0.34f, headCenter.y - u * 0.08f)
+        lineTo(headCenter.x - u * 0.66f, headCenter.y + u * 0.04f)
+        lineTo(headCenter.x - u * 0.34f, headCenter.y + u * 0.14f)
+        close()
+    }
+    drawPath(beakPath, beakCol)
+    drawCircle(Color(0xFF1F2937), u * 0.13f, Offset(headCenter.x - u * 0.12f, headCenter.y - u * 0.05f))
+    drawCircle(Color.White, u * 0.05f, Offset(headCenter.x - u * 0.15f, headCenter.y - u * 0.09f))
+
+    // Miniature 3-point golden royal crown perched on top of the sunfinch!
+    val crY = headCenter.y - u * 0.36f
+    val crownPath = sunScratchPathB.apply {
+        rewind()
+        moveTo(headCenter.x - u * 0.26f, crY)
+        lineTo(headCenter.x - u * 0.30f, crY - u * 0.28f)
+        lineTo(headCenter.x - u * 0.11f, crY - u * 0.11f)
+        lineTo(headCenter.x, crY - u * 0.36f)
+        lineTo(headCenter.x + u * 0.11f, crY - u * 0.11f)
+        lineTo(headCenter.x + u * 0.30f, crY - u * 0.28f)
+        lineTo(headCenter.x + u * 0.26f, crY)
+        close()
+    }
+    drawPath(crownPath, Color(0xFFFDE047))
+    drawPath(crownPath, deep, style = Stroke((u * 0.07f).coerceAtLeast(0.75f)))
 }
 
 /**

@@ -31,7 +31,7 @@ internal class MascotMotionRig {
     val scaleXAnim = Animatable(1f)     // horizontal squash/stretch
     val scaleYAnim = Animatable(1f)     // vertical squash/stretch
     val extraPoseAnim = Animatable(0f)  // 0..1 mascot-specific secondary pose (yuzu toss, ear-copter, wing spread, etc.)
-    val burstProgress = Animatable(1f)  // 0..1 bespoke trick particle burst (1f = inactive)
+    val burstProgress = Animatable(1f)  // 0..1 trick particle burst (1f = inactive)
 
     suspend fun snapToNeutral() {
         jumpAnim.snapTo(0f)
@@ -60,8 +60,8 @@ internal class MascotMotionRig {
 }
 
 /**
- * Plays a bespoke, species-matched signature tap animation (4 unique tricks per mascot = 24 total).
- * Always cleanly returns to neutral pose and resets [onMoodChange] to null so eyes return to normal!
+ * Plays a species-matched tap animation for the selected mascot, then returns cleanly
+ * to the neutral pose and resets [onMoodChange] to null so eyes return to normal.
  */
 internal suspend fun playMascotSignatureTrick(
     mascotId: String,
@@ -73,9 +73,7 @@ internal suspend fun playMascotSignatureTrick(
     rig.burstProgress.snapTo(0f)
 
     when (mascotId) {
-        // =========================================================================
-        // 1. PIP (Spark Fox) — Electric, zippy, snappy dashes & agile flips
-        // =========================================================================
+        // 1. Pip (Spark Fox): electric dashes & agile flips
         "mascot_pip" -> when (trickIndex % 4) {
             0 -> {
                 // Volt Zig-Zag Dash: crouch -> fast electric dash left-right -> snap back
@@ -191,9 +189,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 2. MOCHI (Cloud Bunny) — Marshmallow squish, ear-copter hover & cloud drift
-        // =========================================================================
+        // 2. Mochi (Cloud Bunny): squishy bounce, ear-copter hover & cloud drift
         "mascot_mochi" -> when (trickIndex % 4) {
             0 -> {
                 // Ear-Copter Levitation: rapidly flaps long ears to float up, sways gently, drifts down!
@@ -223,7 +219,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             1 -> {
-                // Ultra-Squishy Marshmallow Boing (classic jelly squash-and-stretch)
+                // Squishy Marshmallow Boing (jelly squash-and-stretch)
                 onMoodChange(PipMood.CHEER)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(640, easing = LinearEasing)) }
@@ -286,12 +282,10 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 3. KIBO (Scholar Owl) — Poised owl head-cock, wide wing-flap hover & insight spin
-        // =========================================================================
+        // 3. Kibo (Scholar Owl): head-cock, wing-flap hover & spin
         "mascot_kibo" -> when (trickIndex % 4) {
             0 -> {
-                // Curious Owl Head-Cock (signature real owl -24° hold -> +24° hold -> crisp center, eyes WIDE OPEN!)
+                // Curious Owl Head-Cock (-24° hold -> +24° hold -> center, eyes open)
                 onMoodChange(null)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(760, easing = LinearEasing)) }
@@ -381,9 +375,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 4. AERO (Arc-Suit Hero) — Supersonic jet-boot banking, repulsor takeoff & Mach barrel-roll
-        // =========================================================================
+        // 4. Aero (Nova-Suit Hero): jet-boot banking, thruster takeoff & barrel-roll
         "mascot_pebble" -> when (trickIndex % 4) {
             0 -> {
                 // Supersonic Hover-Bank: sleek high-G banking swoop with deployed back stabilizers & cyan HUD!
@@ -488,9 +480,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 5. BYTE (8-Bit Arcade Pixel Bot) — Crisp quantized steps, glitch warp & 90° spins
-        // =========================================================================
+        // 5. Byte (8-Bit Arcade Bot): quantized steps, glitch warp & 90-deg spins
         "mascot_bloop" -> when (trickIndex % 4) {
             0 -> {
                 // 8-Bit Warp Glitch: crisp discrete pixel-snaps left/right + equalizer visor!
@@ -575,9 +565,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 6. LUMI (Starlight Axolotl) — Fluid aquatic figure-8, bioluminescent bloom & barrel roll
-        // =========================================================================
+        // 6. Lumi (Starlight Axolotl): aquatic figure-8, pulse bloom & barrel roll
         "mascot_astro" -> when (trickIndex % 4) {
             0 -> {
                 // Aquatic Figure-8 Swim Glide (fluid sweeping horizontal + vertical wave with joyful smile!)
@@ -666,9 +654,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 7. FREYA (Frost Sovereign) — 8 Flagship Limited-Edition Tap Animations!
-        // =========================================================================
+        // 7. Freya (Frost Queen): 8 tap animations
         "mascot_frost_queen" -> when (trickIndex % 8) {
             0 -> {
                 // 1. Glacial Spiral Twirl: graceful ascending 360° ice-skater pirouette with cape billow!
@@ -917,9 +903,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 8. AURELIA (Sun-Lantern Princess) — 8 Rapunzel touch choreographies
-        // =========================================================================
+        // 8. Aurelia (Sun-Lantern Princess): 8 tap choreographies
         "mascot_aurelia" -> when (trickIndex % 8) {
             0 -> {
                 // 1. Sky-Lantern Release: gentle curtsy dip -> graceful lift opening palms toward the night sky
@@ -1003,7 +987,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             3 -> {
-                // 4. Chameleon Double-Hop & Petal Toss: crisp cheerful double hop while Pascal flips & flicks tongue!
+                // 4. Companion Double-Hop & Petal Toss: double hop while the shoulder companion flips & flicks tongue
                 onMoodChange(PipMood.CHEER)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(860, easing = LinearEasing)) }
@@ -1132,9 +1116,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 9. SOLENNE (Stained-Glass Cathedral Rose) — Poised Art Nouveau & stained-glass prism choreography
-        // =========================================================================
+        // 9. Solenne (Stained-Glass Lantern): stained-glass prism choreography
         "mascot_solenne" -> when (trickIndex % 8) {
             0, 4 -> {
                 // 1. Cathedral Rose Window Flare: majestic slow skyward arch lifting the stained-glass lantern
@@ -1224,9 +1206,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 10. LYRA (Chibi Tower-Painter & Chameleon) — Bouncy anime chibi hops, paintbrush sweeps & chameleon leaps
-        // =========================================================================
+        // 10. Chibi Lantern Painter: bouncy hops, paintbrush sweeps & spin leaps
         "mascot_lyra" -> when (trickIndex % 8) {
             0, 4 -> {
                 // 1. Chibi Double Braid-Bounce & Sun-Crest Brush Swipe: energetic squash -> double hop + wide brush sweep!
@@ -1283,7 +1263,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             2, 6 -> {
-                // 3. Chameleon High-Five Spin: bouncy 360° chibi cartwheel-spin with twin braids flaring!
+                // 3. Spin Leap: bouncy 360° cartwheel-spin with twin braids flaring
                 onMoodChange(PipMood.CHEER)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(740, easing = LinearEasing)) }
@@ -1302,7 +1282,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             else -> {
-                // 4. Masterpiece Ta-Da Pose: elastic chibi crouch -> sky-high star jump!
+                // 4. Star-Jump Ta-Da Pose: crouch -> sky-high star jump
                 onMoodChange(PipMood.VICTORY)
                 coroutineScope {
                     launch { rig.scaleXAnim.animateTo(1.26f, tween(120)) }
@@ -1331,12 +1311,10 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 11. SERAPHINA (Sundrop Gondola Enchantress) — Zero-gravity hair levitation & gondola wave motion
-        // =========================================================================
+        // 11. Gondola Enchantress: floating hair levitation & gondola wave motion
         "mascot_seraphina" -> when (trickIndex % 8) {
             0, 4 -> {
-                // 1. Sundrop Incantation Levitation: zero-gravity hair corona rises while gondola floats on a golden wave
+                // 1. Sundrop Incantation Levitation: floating hair corona rises while gondola rocks on a golden wave
                 onMoodChange(PipMood.FEVER)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(940, easing = LinearEasing)) }
@@ -1432,9 +1410,7 @@ internal suspend fun playMascotSignatureTrick(
             }
         }
 
-        // =========================================================================
-        // 12. CINDERELLA (Midnight Princess) — 8 Signature Ballroom Dances & Magic Reveals!
-        // =========================================================================
+        // 12. Ella (Midnight Princess): 8 ballroom dances & starlight reveals
         "mascot_cinderella" -> when (trickIndex % 8) {
             0 -> {
                 // 1. Royal Waltz 360° Pirouette: poised plié curtsy prep -> buoyant soaring 360° gown spin -> soft landing
@@ -1508,7 +1484,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             2 -> {
-                // 3. Bibbidi-Bobbidi Starlight Leap: plié crouch prep -> high balletic leap (1.42f) -> gentle sway
+                // 3. Starlight Leap: plie crouch prep -> high balletic leap (1.42f) -> gentle sway
                 onMoodChange(PipMood.FEVER)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(900, easing = LinearEasing)) }
@@ -1546,7 +1522,7 @@ internal suspend fun playMascotSignatureTrick(
                 }
             }
             3 -> {
-                // 4. 11:59 Midnight XII Suspension: serene zero-gravity levitation + clock pendulum poise
+                // 4. 11:59 Midnight XII Suspension: serene levitation + clock pendulum poise
                 onMoodChange(PipMood.VICTORY)
                 coroutineScope {
                     launch { rig.burstProgress.animateTo(1f, tween(960, easing = LinearEasing)) }

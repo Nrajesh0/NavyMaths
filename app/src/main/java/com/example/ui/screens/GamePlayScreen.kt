@@ -260,7 +260,7 @@ fun GamePlayScreen(
         if (palette.atmosphere != AppThemeAtmosphere.NONE) {
             ThemeAtmosphereBackdrop(atmosphere = palette.atmosphere)
         }
-        // Subtle 2026 radial ambient focus backdrop
+        // Radial ambient focus backdrop
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -562,7 +562,7 @@ fun GamePlayScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // 4. Ultra-Clean Tactile Numpad
+            // Numpad
             CleanSpeedNumpad(
                 onDigit = viewModel::onDigitPressed,
                 onBackspace = viewModel::onBackspace,
@@ -1053,6 +1053,9 @@ private fun SessionSummaryView(
     val unlockedChapters = remember(effectiveStarsById) {
         QuestCampaignCatalog.computeUnlockedChapters(effectiveStarsById)
     }
+    val unlockedNodeIds = remember(effectiveStarsById) {
+        QuestCampaignCatalog.computeUnlockedNodeIds(effectiveStarsById)
+    }
     val currentChapter = baseQuestNode?.chapter ?: 1
     val currentChapterStars = remember(currentChapter, effectiveStarsById) {
         QuestCampaignCatalog.starsEarnedInChapter(currentChapter, effectiveStarsById)
@@ -1066,18 +1069,19 @@ private fun SessionSummaryView(
         summary.questCleared,
         baseQuestNode,
         sequentialNextQuest,
-        unlockedChapters,
+        unlockedNodeIds,
         effectiveStarsById
     ) {
         if (summary.mode != GameMode.QUEST || !summary.questCleared || baseQuestNode == null) {
             null
-        } else if (sequentialNextQuest != null && sequentialNextQuest.chapter in unlockedChapters) {
+        } else if (sequentialNextQuest != null && sequentialNextQuest.id in unlockedNodeIds) {
             sequentialNextQuest
         } else {
-            // Next chapter is still star-gated: route player to an unplayed stage in this chapter
+            // Next chapter is still star-gated: route player to an unlocked unplayed stage in this chapter
             GameCatalog.questNodes.firstOrNull { candidate ->
                 candidate.chapter == baseQuestNode.chapter &&
                     candidate.id != baseQuestNode.id &&
+                    candidate.id in unlockedNodeIds &&
                     (effectiveStarsById[candidate.id] ?: 0) == 0
             }
         }
@@ -1146,7 +1150,7 @@ private fun SessionSummaryView(
         summary.mode == GameMode.QUEST && !summary.questCleared && summary.questAssistNextRun ->
             "Adaptive Assist Ready · Next try uses easier numbers & targets"
         justUnlockedNextChapter ->
-            "Chapter ${currentChapter + 1} Unlocked! All stages open"
+            "Chapter ${currentChapter + 1} Unlocked! First 2 stages open"
         summary.mode == GameMode.QUEST && summary.questCleared && nextChapterReq > 0 && !nextChapterUnlocked -> {
             val needed = (nextChapterReq - currentChapterStars).coerceAtLeast(0)
             "Ch $currentChapter: $currentChapterStars/$nextChapterReq★ · Need $needed more ★ for Ch ${currentChapter + 1}"
@@ -1162,7 +1166,7 @@ private fun SessionSummaryView(
         else -> null
     }
 
-    // Telemetry strip: for Quests, directly color-code Pass/Miss goals with zero redundant second card!
+    // Summary metrics (color-coded pass/miss goals for quests)
     val metrics = if (summary.mode == GameMode.QUEST && questNode != null) {
         val countMet = summary.correctCount >= questNode.targetCorrect
         val accMet = summary.accuracyPercent >= questNode.targetAccuracy

@@ -67,11 +67,8 @@ import kotlin.math.sin
 
 /**
  * Full-screen celebratory reveal overlay.
- * - Each of the 6 mascots unlocks with its own bespoke signature reveal choreography
- *   (Pip Volt Dash, Mochi Sakura Bloom, Kibo Nocturne Blueprint, Aero Arc-Core HUD,
- *   Byte 8-Bit CRT Boot, Lumi Bioluminescent Lagoon Wave).
- * - Non-mascot unlocks (cosmetics, chests, coin drops, titles) use a clean, restrained
- *   Studio Showcase Spotlight instead of repetitive sunburst rays.
+ * - Each mascot unlocks with its own backdrop reveal animation.
+ * - Non-mascot unlocks (cosmetics, chests, coin drops, titles) use a subtle spotlight.
  */
 @Composable
 fun UnlockCelebrationOverlay(
@@ -138,7 +135,7 @@ fun UnlockCelebrationOverlay(
                     popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
                 }
                 current.isMascot && current.mascotId == "mascot_cinderella" -> {
-                    // Cinderella royal midnight waltz entrance
+                    // Ella midnight waltz entrance
                     popScale.snapTo(0.28f)
                     popScale.animateTo(1.13f, spring(dampingRatio = 0.48f, stiffness = Spring.StiffnessMediumLow))
                     popScale.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow))
@@ -209,7 +206,7 @@ fun UnlockCelebrationOverlay(
                 .testTag("unlock_celebration_overlay"),
             contentAlignment = Alignment.Center
         ) {
-            // 1. Bespoke Background Choreography (unique mascot reveals OR clean Studio Spotlight)
+            // 1. Backdrop animation (mascot-specific reveal or showcase spotlight)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
                 val cy = size.height * 0.41f
@@ -355,7 +352,7 @@ fun UnlockCelebrationOverlay(
 private val studioRevealScratchPath = Path()
 
 /**
- * Clean, sleek vertical museum spotlight + soft expanding glass diamond reticle for non-mascot items.
+ * Vertical spotlight cone and expanding diamond reticle for non-mascot items.
  */
 private fun DrawScope.drawStudioShowcaseReveal(
     cx: Float,
@@ -581,7 +578,7 @@ private fun DrawScope.drawKiboBlueprintReveal(
     }
 }
 
-/** 4. Aero: Arc-Core HUD — rotating cyan holographic targeting rings, pulsing Arc-Core glow & plasma sparks */
+/** 4. Aero: Nova-Core HUD — rotating cyan targeting rings, pulsing core glow & plasma sparks */
 private fun DrawScope.drawAeroArcSuitReveal(
     cx: Float,
     cy: Float,
@@ -591,7 +588,7 @@ private fun DrawScope.drawAeroArcSuitReveal(
     loopAngle: Float,
     pulse: Float
 ) {
-    // Deep crimson & glowing cyan Arc-Core radial bloom
+    // Cobalt & glowing cyan core radial bloom
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
@@ -684,7 +681,7 @@ private fun DrawScope.drawAeroArcSuitReveal(
     }
 }
 
-/** 5. Byte: 8-Bit CRT Scanline & Pixel Matrix Boot — zero curves, crisp pixels + scan beam */
+/** 5. Byte: 8-Bit CRT scanline & pixel matrix boot — crisp pixels + scan beam */
 private fun DrawScope.drawByteCrtMatrixReveal(
     cx: Float,
     cy: Float,
@@ -1042,7 +1039,7 @@ private fun DrawScope.drawSunLanternFestivalReveal(
     }
 }
 
-/** 9. Cinderella: Midnight Ballroom Reveal — Golden XII clock mandala, sweeping Bibbidi starlight ribbon & crystal slippers */
+/** 9. Ella: Midnight Ballroom Reveal — Golden XII clock mandala, sweeping starlight ribbon & crystal slippers */
 private fun DrawScope.drawCinderellaBallroomReveal(
     cx: Float,
     cy: Float,
@@ -1068,7 +1065,7 @@ private fun DrawScope.drawCinderellaBallroomReveal(
         center = Offset(cx, cy)
     )
 
-    // Twin layered Bibbidi-Bobbidi golden starlight & sapphire tulle ribbons
+    // Twin layered gold starlight and sapphire tulle ribbons
     val ribbonShift = sin(phase * 1.4f) * 28.dp.toPx()
     val fairyRibbon = studioRevealScratchPath.apply {
         reset()
@@ -1115,7 +1112,7 @@ private fun DrawScope.drawCinderellaBallroomReveal(
         style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
     )
 
-    // Golden Midnight XII Clock Mandala behind Cinderella
+    // Golden midnight XII clock mandala behind Ella
     drawMidnightClockMandala(
         center = Offset(cx, cy),
         radius = 152.dp.toPx() * pulse,

@@ -138,11 +138,7 @@ fun MathDropModePill(
 }
 
 /**
- * Zero-recomposition-per-frame animated Voice Blaster dock matched to the compact 270dp deck height.
- *
- * All high-frequency animations (RMS level, wave phases, sonar rings, pulse dot, blast shockwave)
- * are deferred exclusively into `Canvas` draw and `graphicsLayer` scopes so gameplay runs at a
- * locked 60fps with zero Compose recomposition overhead.
+ * Voice Blaster dock animated in DrawScope and graphicsLayer to avoid per-frame recomposition.
  */
 @Composable
 fun MathDropVoiceBlasterDock(

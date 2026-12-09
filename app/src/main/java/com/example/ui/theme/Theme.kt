@@ -15,8 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.GameCatalog
 
 /**
- * Collectible Full-App UI Atmospheres unlocked in Studio -> Themes.
- * When active, transforms surface palettes, accents, borders, hero stages, and subtle animated backdrops app-wide.
+ * Collectible app-wide UI atmospheres unlocked in Studio -> Themes.
  */
 enum class AppThemeAtmosphere(val label: String) {
     NONE("Standard"),
@@ -43,8 +42,7 @@ enum class AppThemeAtmosphere(val label: String) {
 }
 
 /**
- * Curated 2026 Light & Dark spatial surface themes.
- * All existing preset IDs are preserved verbatim for seamless user settings migration.
+ * Light and dark surface theme presets. IDs are kept stable for persisted user settings.
  */
 enum class SurfaceThemePreset(
     val id: String,
@@ -63,7 +61,7 @@ enum class SurfaceThemePreset(
     val heroSurfaceElevated: Color,
     val dockSurface: Color
 ) {
-    // --- Light Spatial Palettes ---
+    // Light palettes
     LIGHT_PAPER(
         id = "light_paper",
         label = "Mineral Porcelain",
@@ -116,7 +114,7 @@ enum class SurfaceThemePreset(
         dockSurface = Color(0xFF111F18)
     ),
 
-    // --- Dark Spatial Palettes ---
+    // Dark palettes
     DARK_NAVY(
         id = "dark_navy",
         label = "Midnight Navy",
@@ -195,7 +193,7 @@ enum class SurfaceThemePreset(
 }
 
 /**
- * Curated 2026 Luminous Accent Presets (crisp electric chroma with WCAG-safe contrast).
+ * Accent color presets for light and dark surfaces.
  */
 enum class AccentColorPreset(
     val id: String,
@@ -343,7 +341,7 @@ data class NumSparkPalette(
     val indigoDeep: Color,
     val indigoSoft: Color,
 
-    // 2026 Spatial Hero & Floating Dock Tokens
+    // Hero card & bottom dock tokens
     val heroSurface: Color,
     val heroSurfaceElevated: Color,
     val heroInk: Color,
@@ -360,7 +358,7 @@ data class NumSparkPalette(
     val atmosphere: AppThemeAtmosphere = AppThemeAtmosphere.NONE,
     val cardAccentBorder: Color? = null,
 
-    // Apple-Inspired Modern Liquid Ice Glass Optical Tokens (FREYA_GLACIER_PALACE only)
+    // Translucent glass surface tokens (glacier/crystal themes)
     val isSpatialGlass: Boolean = false,
     val glassCardSurface: Color = Color.Unspecified,
     val glassSubtleSurface: Color = Color.Unspecified,

@@ -11,27 +11,20 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Clean, anti-aliased acoustic & synth DSP engine dedicated to the 5 UI/game sound packs.
- *
- * Key audio engineering guarantees:
- * - Zero aliasing on pulse/square/saw waves via 2-sample PolyBLEP anti-aliasing.
- * - Warm phone-speaker voicing via per-bus 2-pole low-pass filtering (rolls off harsh 4-10 kHz spikes).
- * - True damped 4-channel Householder FDN room reverb (smooth diffusion, no metallic 3-tap comb buzz).
- * - Mandatory tail padding + raised-cosine end-of-buffer fade-out + DC-blocker (zero truncation clicks/pops).
- * - Transparent mastering with calibrated target peak levels and soft-knee limiting (no `tanh` fuzz).
+ * PolyBLEP oscillator and biquad/FDN DSP helpers for the UI/game sound packs.
  */
 internal object PackAudioDsp {
     const val SAMPLE_RATE = 44100
 
     enum class VoiceType {
-        CELESTA_WARM,   // Duolingo-inspired warm felt-mallet celesta / marimba-bell
-        MARIMBA_WOOD,   // Organic wooden kalimba / marimba (pure wood partials, zero clang)
+        CELESTA_WARM,   // Warm felt-mallet celesta / marimba-bell
+        MARIMBA_WOOD,   // Rosewood marimba / kalimba partials
         CHIP_PULSE_25,  // Band-limited PolyBLEP 25% pulse wave
-        CHIP_SQUARE_50, // Band-limited PolyBLEP 50% square + clean 4-bit triangle sub
-        CHIP_TRIANGLE,  // Smooth retro triangle bass/blip
-        CYBER_ANALOG,   // Dual-detuned band-limited analog saw/tri blend with filter sweep
-        RHODES_VELVET,  // Warm felt electric piano with soft 2nd harmonic
-        PURE_SINE       // Clean sub-bass drop / pure sine chime
+        CHIP_SQUARE_50, // Band-limited PolyBLEP 50% square + triangle sub
+        CHIP_TRIANGLE,  // Retro triangle bass/blip
+        CYBER_ANALOG,   // Dual-detuned band-limited saw/tri blend
+        RHODES_VELVET,  // Electric piano with soft 2nd harmonic
+        PURE_SINE       // Clean sub-bass / pure sine chime
     }
 
     data class ToneEvent(
@@ -156,12 +149,12 @@ internal object PackAudioDsp {
 
                     VoiceType.CHIP_TRIANGLE -> {
                         val raw = oscTri(phase01)
-                        // Subtle 4-bit NES quantization for character without aliasing harshness
+                        // 4-bit stepped quantization without harsh aliasing
                         (round(raw * 12.0) / 12.0) * 0.88
                     }
 
                     VoiceType.CYBER_ANALOG -> {
-                        // Sleek detuned analog poly-synth (±4.5 cents) with organic triangle core
+                        // Detuned analog poly-synth (±4.5 cents) with triangle core
                         detuneA01 = (detuneA01 + dt * 1.0026) % 1.0
                         detuneB01 = (detuneB01 + dt * 0.9974) % 1.0
                         val core = sin(phaseRad) * 0.45
@@ -172,7 +165,6 @@ internal object PackAudioDsp {
                     }
 
                     VoiceType.RHODES_VELVET -> {
-                        // Warm Neo-Soul Rhodes: pure sine + gentle 2nd + soft bell tine transient
                         val h2 = exp(-6.5 * progress) * 0.18 * sin(phaseRad * 2.0)
                         val tine = exp(-22.0 * progress) * 0.08 * sin(phaseRad * 3.0)
                         sin(phaseRad) * 0.84 + h2 + tine
@@ -226,9 +218,7 @@ internal object PackAudioDsp {
         }
     }
 
-    /**
-     * Crisp, creamy mechanical keyboard tactile switch "thock" (18ms PBT housing + subtle 1.6ms stem snap).
-     */
+    /** Tactile keycap switch thock (18ms housing resonance + subtle stem snap). */
     fun mixMechanicalKeyThock(
         buf: DoubleArray,
         startMs: Int,
@@ -277,9 +267,7 @@ internal object PackAudioDsp {
         }
     }
 
-    /**
-     * Crisp filtered percussive woodblock / glass UI micro-tap (zero harsh highs).
-     */
+    /** Filtered percussive woodblock / glass micro-tap. */
     fun mixWoodTick(
         buf: DoubleArray,
         startMs: Int,
@@ -340,9 +328,7 @@ internal object PackAudioDsp {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Anti-Aliased Band-Limited Oscillators
-    // -------------------------------------------------------------------------
+    // Band-limited oscillators
 
     private fun polyBlep(t: Double, dt: Double): Double {
         return when {
@@ -374,9 +360,7 @@ internal object PackAudioDsp {
         return 1.0 - 4.0 * abs(round(phase01 - 0.25) - (phase01 - 0.25))
     }
 
-    // -------------------------------------------------------------------------
-    // Damped 4-Channel Householder FDN Room Reverb & Clean Mastering Filters
-    // -------------------------------------------------------------------------
+    // 4-channel Householder FDN reverb & mastering filters
 
     private fun applyDampedRoomReverb(buf: DoubleArray, wet: Double) {
         // Prime-length short room delays (~13ms, 19ms, 27ms, 35ms)
@@ -488,7 +472,7 @@ internal object PackAudioDsp {
         for (i in buf.indices) {
             val s = buf[i] * scale
             val ax = abs(s)
-            // Transparent soft-knee limiter strictly above 0.84 (zero distortion below 0.84)
+            // Soft-knee limiter above 0.84
             val limited = if (ax <= 0.84) {
                 s
             } else {

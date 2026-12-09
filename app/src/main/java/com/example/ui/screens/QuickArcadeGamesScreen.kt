@@ -83,6 +83,7 @@ import com.example.data.model.OperationType
 import com.example.data.model.SessionSummaryResult
 import com.example.data.repository.OperationAttemptRecord
 import com.example.domain.MathQuestionGenerator
+import com.example.ui.components.ArcadeHighScoreCelebrationOverlay
 import com.example.ui.components.AutoPauseOnBackground
 import com.example.ui.components.ChunkyButton
 import com.example.ui.components.CleanCard
@@ -104,9 +105,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-// =================================================================================
-// GAME 3: TRUE / FALSE BLITZ (Pause/Resume, High Score, SFX, Shake, Mascot Live!)
-// =================================================================================
+// True / False Blitz
 
 private data class TrueFalseCard(
     val id: Int,
@@ -141,6 +140,7 @@ fun TrueFalseBlitzScreen(
     val rng = remember { Random.Default }
 
     var restartKey by remember { mutableIntStateOf(0) }
+    val startingHighScore = remember(restartKey) { highScore }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var cardId by remember(restartKey) { mutableIntStateOf(1) }
     val recentOps = remember(restartKey) { mutableListOf<OperationType>() }
@@ -313,8 +313,9 @@ fun TrueFalseBlitzScreen(
         ArcadeSummaryView(
             title = "True / False Blitz",
             summary = summary,
-            highScore = maxOf(highScore, score),
-            isNewRecord = score > highScore && score > 0,
+            highScore = maxOf(startingHighScore, score),
+            previousHighScore = startingHighScore,
+            isNewRecord = score > startingHighScore && score > 0,
             mascotId = mascotId, hatId = hatId, colorId = colorId, fxId = fxId,
             onPlayAgain = { restartKey++ },
             onExit = onExit,
@@ -372,7 +373,7 @@ fun TrueFalseBlitzScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HighScorePill(score = score, highScore = highScore)
+                    HighScorePill(score = score, highScore = startingHighScore)
                     Surface(shape = RoundedCornerShape(12.dp), color = palette.skySoft) {
                         Text(
                             text = "$score",
@@ -559,9 +560,7 @@ fun TrueFalseBlitzScreen(
     }
 }
 
-// =================================================================================
-// GAME 4: TARGET MATRIX (Pause/Resume, High Score, SFX, Glowing 3×3 Grid!)
-// =================================================================================
+// Target Matrix
 
 private data class MatrixPuzzle(
     val id: Int,
@@ -594,6 +593,7 @@ fun TargetMatrixScreen(
     val rng = remember { Random.Default }
 
     var restartKey by remember { mutableIntStateOf(0) }
+    val startingHighScore = remember(restartKey) { highScore }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var puzzleId by remember(restartKey) { mutableIntStateOf(1) }
     val seenMatrixKeys = remember(restartKey) { mutableSetOf<String>() }
@@ -717,8 +717,9 @@ fun TargetMatrixScreen(
         ArcadeSummaryView(
             title = "Target Matrix",
             summary = summary,
-            highScore = maxOf(highScore, score),
-            isNewRecord = score > highScore && score > 0,
+            highScore = maxOf(startingHighScore, score),
+            previousHighScore = startingHighScore,
+            isNewRecord = score > startingHighScore && score > 0,
             mascotId = mascotId, hatId = hatId, colorId = colorId, fxId = fxId,
             onPlayAgain = { restartKey++ },
             onExit = onExit,
@@ -772,7 +773,7 @@ fun TargetMatrixScreen(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HighScorePill(score = score, highScore = highScore)
+                    HighScorePill(score = score, highScore = startingHighScore)
                     Surface(shape = RoundedCornerShape(12.dp), color = palette.amberSoft) {
                         Text(
                             text = "$score",
@@ -974,9 +975,7 @@ fun TargetMatrixScreen(
     }
 }
 
-// =================================================================================
-// GAME 5: OPERATOR RUSH (Pause/Resume, High Score, SFX, Fast 2×2 Controls!)
-// =================================================================================
+// Operator Rush
 
 private data class OperatorPuzzle(
     val id: Int,
@@ -1010,6 +1009,7 @@ fun OperatorRushScreen(
     val rng = remember { Random.Default }
 
     var restartKey by remember { mutableIntStateOf(0) }
+    val startingHighScore = remember(restartKey) { highScore }
     val attempts = remember(restartKey) { mutableListOf<OperationAttemptRecord>() }
     var puzzleId by remember(restartKey) { mutableIntStateOf(1) }
     val seenOpPuzzles = remember(restartKey) { mutableSetOf<String>() }
@@ -1154,8 +1154,9 @@ fun OperatorRushScreen(
         ArcadeSummaryView(
             title = "Operator Rush",
             summary = summary,
-            highScore = maxOf(highScore, score),
-            isNewRecord = score > highScore && score > 0,
+            highScore = maxOf(startingHighScore, score),
+            previousHighScore = startingHighScore,
+            isNewRecord = score > startingHighScore && score > 0,
             mascotId = mascotId, hatId = hatId, colorId = colorId, fxId = fxId,
             onPlayAgain = { restartKey++ },
             onExit = onExit,
@@ -1215,7 +1216,7 @@ fun OperatorRushScreen(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HighScorePill(score = score, highScore = highScore)
+                    HighScorePill(score = score, highScore = startingHighScore)
                     Surface(shape = RoundedCornerShape(12.dp), color = palette.coralSoft) {
                         Text(
                             text = "$score",
@@ -1400,15 +1401,14 @@ fun OperatorRushScreen(
     }
 }
 
-// =================================================================================
-// SHARED ARCADE SUMMARY VIEW (Confetti + Active Mascot + New Record Celebration!)
-// =================================================================================
+// Shared arcade summary view
 
 @Composable
 fun ArcadeSummaryView(
     title: String,
     summary: SessionSummaryResult?,
     highScore: Int = 0,
+    previousHighScore: Int = 0,
     isNewRecord: Boolean = false,
     mascotId: String,
     hatId: String,
@@ -1420,78 +1420,102 @@ fun ArcadeSummaryView(
 ) {
     val palette = LocalNumSparkPalette.current
     val context = LocalContext.current
-    val score = summary?.score ?: 0
+    val score = summary?.score ?: highScore
     val best = maxOf(score, highScore)
-    val headline = when {
-        isNewRecord -> "New High Score!"
-        score == 0 -> "Warm-Up Round"
-        (summary?.accuracyPercent ?: 0) >= 90 -> "Sharp Run!"
-        else -> "$title Complete"
-    }
-    val heroGlow = when {
-        isNewRecord -> palette.amber
-        score > 0 -> palette.emerald
-        else -> palette.coral
-    }
-    val rewards = buildList {
-        val xp = summary?.xpEarned ?: 0
-        val coins = summary?.coinsEarned ?: 0
-        if (xp > 0) add(ResultRewardPill("+$xp", Icons.Rounded.Bolt, palette.sky))
-        if (coins > 0) add(ResultRewardPill("+$coins", Icons.Rounded.MonetizationOn, palette.amber))
-    }
+    var showRecordCelebration by remember(title, isNewRecord) { mutableStateOf(isNewRecord) }
 
-    UnifiedResultSummaryScaffold(
-        kicker = "ARCADE · $title",
-        headline = headline,
-        heroGlow = heroGlow,
-        heroValue = "$score",
-        heroValueLabel = "SCORE",
-        bannerText = if (isNewRecord) "NEW RECORD · BEAT PREVIOUS BEST" else null,
-        bannerColor = palette.amber,
-        rewards = rewards,
-        leadingBadge = {
-            MascotAvatar2D(
+    AnimatedContent(
+        targetState = showRecordCelebration && isNewRecord,
+        transitionSpec = {
+            (fadeIn(tween(260)) + scaleIn(tween(280), initialScale = 0.96f))
+                .togetherWith(fadeOut(tween(200)))
+        },
+        label = "arcade_record_celebration_switch",
+        modifier = modifier.fillMaxSize()
+    ) { celebrating ->
+        if (celebrating) {
+            ArcadeHighScoreCelebrationOverlay(
+                gameTitle = title,
+                newScore = score,
+                previousHighScore = previousHighScore,
                 mascotId = mascotId,
-                mood = if (score > 0) PipMood.VICTORY else PipMood.IDLE,
                 hatId = hatId,
                 colorId = colorId,
                 fxId = fxId,
-                size = 54.dp
+                onContinue = { showRecordCelebration = false }
             )
-        },
-        metrics = listOf(
-            ResultMetric("BEST", "$best"),
-            ResultMetric("ACC", "${summary?.accuracyPercent ?: 0}%"),
-            ResultMetric("SOLVED", "${summary?.correctCount ?: 0}"),
-            ResultMetric("STREAK", "${summary?.maxCombo ?: 0}×")
-        ),
-        primaryActionLabel = "Play Again",
-        primaryActionIcon = Icons.Rounded.Refresh,
-        primaryActionColor = palette.emerald,
-        primaryActionContentColor = palette.onAccent,
-        primaryActionTag = "arcade_play_again",
-        onPrimaryAction = onPlayAgain,
-        secondaryActionLabel = "Hub",
-        secondaryActionTag = "arcade_done_button",
-        onSecondaryAction = onExit,
-        onShare = summary?.let { s ->
-            {
-                ShareResultHelper.shareScoreCard(
-                    context = context,
-                    modeLabel = title,
-                    score = s.score,
-                    accuracyPercent = s.accuracyPercent,
-                    solvedCount = s.correctCount,
-                    qpm = s.qpm,
-                    maxCombo = s.maxCombo,
-                    medalLabel = if (isNewRecord) "NEW RECORD!" else null
-                )
+        } else {
+            val headline = when {
+                isNewRecord -> "New High Score!"
+                score == 0 -> "Warm-Up Round"
+                (summary?.accuracyPercent ?: 0) >= 90 -> "Sharp Run!"
+                else -> "$title Complete"
             }
-        },
-        shareTag = "arcade_share_button",
-        showConfetti = score > 0,
-        confettiKey = score + 1,
-        modifier = modifier
-    )
+            val heroGlow = when {
+                isNewRecord -> palette.amber
+                score > 0 -> palette.emerald
+                else -> palette.coral
+            }
+            val rewards = buildList {
+                val xp = summary?.xpEarned ?: 0
+                val coins = summary?.coinsEarned ?: 0
+                if (xp > 0) add(ResultRewardPill("+$xp", Icons.Rounded.Bolt, palette.sky))
+                if (coins > 0) add(ResultRewardPill("+$coins", Icons.Rounded.MonetizationOn, palette.amber))
+            }
+
+            UnifiedResultSummaryScaffold(
+                kicker = "ARCADE · $title",
+                headline = headline,
+                heroGlow = heroGlow,
+                heroValue = "$score",
+                heroValueLabel = "SCORE",
+                bannerText = if (isNewRecord) "NEW RECORD · BEAT PREVIOUS BEST" else null,
+                bannerColor = palette.amber,
+                rewards = rewards,
+                leadingBadge = {
+                    MascotAvatar2D(
+                        mascotId = mascotId,
+                        mood = if (score > 0) PipMood.VICTORY else PipMood.IDLE,
+                        hatId = hatId,
+                        colorId = colorId,
+                        fxId = fxId,
+                        size = 54.dp
+                    )
+                },
+                metrics = listOf(
+                    ResultMetric("BEST", "$best"),
+                    ResultMetric("ACC", "${summary?.accuracyPercent ?: 0}%"),
+                    ResultMetric("SOLVED", "${summary?.correctCount ?: 0}"),
+                    ResultMetric("STREAK", "${summary?.maxCombo ?: 0}×")
+                ),
+                primaryActionLabel = "Play Again",
+                primaryActionIcon = Icons.Rounded.Refresh,
+                primaryActionColor = palette.emerald,
+                primaryActionContentColor = palette.onAccent,
+                primaryActionTag = "arcade_play_again",
+                onPrimaryAction = onPlayAgain,
+                secondaryActionLabel = "Hub",
+                secondaryActionTag = "arcade_done_button",
+                onSecondaryAction = onExit,
+                onShare = summary?.let { s ->
+                    {
+                        ShareResultHelper.shareScoreCard(
+                            context = context,
+                            modeLabel = title,
+                            score = s.score,
+                            accuracyPercent = s.accuracyPercent,
+                            solvedCount = s.correctCount,
+                            qpm = s.qpm,
+                            maxCombo = s.maxCombo,
+                            medalLabel = if (isNewRecord) "NEW RECORD!" else null
+                        )
+                    }
+                },
+                shareTag = "arcade_share_button",
+                showConfetti = score > 0,
+                confettiKey = score + 1
+            )
+        }
+    }
 }
 

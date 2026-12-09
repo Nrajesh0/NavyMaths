@@ -248,7 +248,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 0. 2026 EDITORIAL HEADER
+            // Header
             item {
                 AppTabHeader(
                     title = "Hi, ${profile.displayName}",
@@ -268,7 +268,7 @@ fun HomeScreen(
                 )
             }
 
-            // 1. SIGNATURE 2026 OBSIDIAN HERO STAGE (Live Mascot + Speed Sprint Deck unified)
+            // Hero companion and speed sprint card
             item {
                 ObsidianHeroCard(
                     glowColor = rawMascotAccent,
@@ -692,14 +692,12 @@ fun HomeScreen(
                 }
             }
 
-            // 1A-2. LIMITED EDITION RAPUNZEL FREE TRIAL BANNER (Shown while active & not yet tried)
+            // 1A-2. LIMITED EDITION AURELIA BANNER (Shown Dec 15 8 AM – Jan 15 while not yet owned)
             val aureliaOwned = unlockedRewardIds.contains(GameCatalog.AURELIA_MASCOT_ID)
-            val aureliaDaysLeft = GameCatalog.limitedEventDaysRemaining(
-                firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
-                todayEpochDay = todayEpochDay
-            )
-            if (GameCatalog.isAureliaEventActive && !aureliaOwned && aureliaDaysLeft > 0) {
-                item(key = "home_limited_trial_aurelia") {
+            val (aureliaMonth, aureliaDay, aureliaHour) = GameCatalog.currentCalendarDateTime()
+            val aureliaDaysLeft = GameCatalog.aureliaBannerDaysRemaining(aureliaMonth, aureliaDay, aureliaHour)
+            if (GameCatalog.isAureliaBannerOpenNow(aureliaMonth, aureliaDay, aureliaHour) && !aureliaOwned) {
+                item(key = "home_limited_aurelia") {
                     Surface(
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -716,7 +714,7 @@ fun HomeScreen(
                         shadowElevation = 4.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("home_limited_trial_aurelia_banner")
+                            .testTag("home_limited_aurelia_banner")
                     ) {
                         Row(
                             modifier = Modifier
@@ -756,9 +754,9 @@ fun HomeScreen(
                                 MascotAvatar2D(
                                     mascotId = GameCatalog.AURELIA_MASCOT_ID,
                                     mood = PipMood.IDLE,
-                                    hatId = "hat_none",
+                                    hatId = "hat_sun_diadem",
                                     colorId = "color_default",
-                                    fxId = "fx_sky_lanterns",
+                                    fxId = GameCatalog.AURELIA_THEME_LANTERN_NIGHT_ID,
                                     size = 52.dp,
                                     animated = true
                                 )
@@ -779,7 +777,11 @@ fun HomeScreen(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "LIMITED TRIAL · FREE FOR ${aureliaDaysLeft}D",
+                                        text = if (GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES) {
+                                            "LIMITED EVENT · ${aureliaDaysLeft}D LEFT"
+                                        } else {
+                                            "LIMITED EVENT · ${GameCatalog.AURELIA_EVENT_DATE_LABEL}"
+                                        },
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
@@ -800,7 +802,7 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Free Trial · 8 lantern dances & chameleon buddy",
+                                    text = "5,500 Coins · +25% Rewards + 2 Free UI Themes",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFFE9D5FF).copy(alpha = 0.90f),
                                     maxLines = 1,
@@ -846,7 +848,7 @@ fun HomeScreen(
                 }
             }
 
-            // 2. ASYMMETRIC 2026 BENTO DECK (Training Modes)
+            // Training mode grid
             item {
                 val todayMedal = if (profile.dailyChallengeDay == todayEpochDay) profile.dailyChallengeMedal else ""
                 val todayBest = if (profile.dailyChallengeDay == todayEpochDay) profile.dailyChallengeBestScore else 0
@@ -862,14 +864,14 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader(title = "Training Deck")
 
-                    // Asymmetric Bento Row: 1 Tall Hero Tile (Exam Dojo) + 2 Stacked Compact Tiles
+                    // Top row: Exam Dojo tall card paired with Memory Vault & Mistakes
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Left Tall Accent-Tinted Bento: EXAM DOJO
+                        // Exam Dojo
                         CleanCard(
                             onClick = {
                                 SoundEffectEngine.playTap()
@@ -995,7 +997,7 @@ fun HomeScreen(
                         }
                     }
 
-                    // Middle 2-Column Bento Row: Endless + Gauntlet
+                    // Middle row: Endless and Gauntlet
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1034,7 +1036,7 @@ fun HomeScreen(
                         )
                     }
 
-                    // Bottom Dual Utility Bento Strip: Custom Lab + Smart Weak-Spot Fix
+                    // Bottom row: Custom Lab and Weak-Spot Fix
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)

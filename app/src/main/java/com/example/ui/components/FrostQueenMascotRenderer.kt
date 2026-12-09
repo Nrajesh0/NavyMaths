@@ -18,15 +18,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * FREYA ("mascot_frost_queen"): Limited-Time Frost Sovereign
- *
- * Bespoke high-craft animated Canvas mascot engine featuring:
- * - Ethereal levitation & dual-harmonic translucent iridescent ice cape drapery
- * - Sculpted platinum-silver side-swept woven braid with traveling-wave physics & nested ice jewels
- * - Faceted crystalline royal gown with diamond lattice bodice & sheer frosted sleeves
- * - Expressive stylized portrait with luminous layered glacier eyes, winged lashes & natural blinks
- * - Active ice-magic conjuring palm cradling a live rotating 6-point fractal snowflake & swirling frost ribbon
- * - Reactive moods (IDLE, CHEER, VICTORY, FEVER, FOCUSED, OOPS) & dramatic spell-bloom on tap tricks
+ * Freya ("mascot_frost_queen") frost mascot Canvas renderer:
+ * - Ethereal hover and translucent iridescent ice cape drapery
+ * - Platinum-silver side-swept woven braid with nested ice jewels
+ * - Faceted crystalline gown with diamond bodice and sheer frosted sleeves
+ * - Conjuring palm cradling a rotating 6-point fractal snowflake and frost ribbon
  */
 private val frostScratchPathA = Path()
 private val frostScratchPathB = Path()
@@ -233,7 +229,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             (if (isFever) 0.25f else 0f)
         ).coerceIn(0f, 1.35f)
 
-    // Signature glacier palette that harmonizes with Studio Coat swaps
+    // Glacier palette harmonized with Studio Coat swaps
     val gownPrimary = coat.body
     val gownDeep = coat.shade
     val frostLight = coat.belly
@@ -259,9 +255,7 @@ internal fun DrawScope.drawFrostQueenMascot(
     val squashX = (1f + (breath - 0.5f) * 0.016f - jumpVal * 0.025f) * scaleX
     val squashY = (1f - (breath - 0.5f) * 0.016f + jumpVal * 0.032f) * scaleY
 
-    // =========================================================================
-    // 0. GROUND FROST-MANDALA GLOW & LUMINOUS AURORA AURA
-    // =========================================================================
+    // Ground frost-mandala glow and aurora aura
     val shScale = (1f - jumpVal * 0.22f - (-floatY / h).coerceAtLeast(0f) * 0.9f).coerceIn(0.48f, 1f)
     val groundY = h * 0.905f
     if (cache != null && extraPose <= 0.001f) {
@@ -349,9 +343,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         val waistY = shoulderY + h * 0.135f * squashY
         val hemY = h * 0.855f + dy * 0.65f
 
-        // =========================================================================
-        // 1. FLOWING DUAL-LAYER TRANSLUCENT IRIDESCENT ICE CAPE (Harmonic Billow)
-        // =========================================================================
+        // Flowing dual-layer translucent ice cape
         val capeWaveA = sin(fxPhase * 1.4f) * w * (0.040f + extraPose * 0.045f)
         val capeWaveB = cos(fxPhase * 1.8f + 0.9f) * w * (0.032f + extraPose * 0.038f)
         val capeSpread = w * (0.37f + extraPose * 0.075f + (if (isHappy) 0.03f else 0f))
@@ -408,9 +400,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             drawStarSpark(Offset(ex, ey), w * 0.022f * tw, Color.White.copy(alpha = 0.85f * tw))
         }
 
-        // =========================================================================
-        // 2. SCULPTED BACK HAIR & ICONIC PLATINUM SIDE-SWEPT WOVEN BRAID
-        // =========================================================================
+        // Back hair crown and side-swept braid foundation
         // Soft voluminous platinum back-crown silhouette
         if (cache != null) {
             translate(left = cx, top = headCenterY) {
@@ -438,9 +428,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             style = Stroke(width = contourW)
         )
 
-        // =========================================================================
-        // 3. FACETED CRYSTALLINE ROYAL GOWN & SHEER FROSTED SLEEVES
-        // =========================================================================
+        // Faceted crystalline gown and sheer frosted sleeves
         val skirtW = w * 0.265f * squashX
         val gownPath = frostScratchPathA.apply {
             rewind()
@@ -563,9 +551,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             cap = StrokeCap.Round
         )
 
-        // =========================================================================
-        // 4. GRACEFUL ARMS + ACTIVE ICE-MAGIC CONJURING HAND & FLOATING SNOWFLAKE!
-        // =========================================================================
+        // Arms, conjuring hand, and floating fractal snowflake orb
         val castLift = if (isHappy || isTrickExcited) 1f else extraPose
         // Left arm (her right): poised gently outward, sweeps high when casting/cheering!
         val leftShoulder = Offset(cx - w * 0.110f * squashX, shoulderY + h * 0.024f)
@@ -722,9 +708,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             style = Stroke(width = (w * (0.020f + extraPose * 0.014f)).coerceAtLeast(1.4f), cap = StrokeCap.Round)
         )
 
-        // =========================================================================
-        // 5. PLATINUM-SILVER WOVEN SIDE BRAID DRAPING OVER HER LEFT SHOULDER
-        // =========================================================================
+        // Platinum-silver woven side braid draping over her left shoulder
         val braidStartX = cx - headR * 0.72f
         val braidStartY = headCenterY + headR * 0.54f
         var prevBx = braidStartX
@@ -789,10 +773,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         drawCircle(gownPrimary, w * 0.015f, Offset(prevBx, prevBy + w * 0.012f))
         drawCircle(Color.White, w * 0.007f, Offset(prevBx, prevBy + w * 0.012f))
 
-        // =========================================================================
-        // 6. ENCHANTING SNOW-QUEEN PORTRAIT (Porcelain Face, Luminous Glacier Eyes,
-        //    Winged Lashes & Sculpted Platinum Bangs)
-        // =========================================================================
+        // Face, glacier eyes, winged lashes, and bangs
         if (cache != null) {
             translate(left = cx, top = headCenterY) {
                 val facePath = frostScratchPathA.apply {
@@ -1116,9 +1097,7 @@ internal fun DrawScope.drawFrostQueenMascot(
             )
         }
 
-        // =========================================================================
-        // 7. EQUIPPABLE HATS (including Freya's Exclusive "Glacier Diadem"!)
-        // =========================================================================
+        // Equippable hats (including Freya's Glacier Diadem)
         if (effectiveHat == "hat_none") {
             // Subtle innate diamond snowflake hair-crest sparkle
             drawFractalSnowflake(
@@ -1134,9 +1113,7 @@ internal fun DrawScope.drawFrostQueenMascot(
         }
     }
 
-    // =========================================================================
-    // 8. FOREGROUND RISING DIAMOND FROST MOTES & DRIFTING MICRO SNOWFLAKES
-    // =========================================================================
+    // Foreground rising frost motes and drifting micro snowflakes
     val twoPi = (2.0 * PI).toFloat()
     for (i in 0 until 4) {
         val norm = ((fxPhase / twoPi) + i * 0.25f) % 1f
@@ -1550,9 +1527,8 @@ internal fun DrawScope.drawGlacierPalaceFxFront(
 }
 
 /**
- * Freya Story Signature #1: Shaded 6-Fold Royal Frozen Crystal Crest.
- * Uses filled translucent diamond-cut crystal petals, delicate symmetrical fern-frost branches,
- * and a luminous jewel center instead of cluttered wireframe polygons.
+ * Freya crest motif: shaded 6-fold frozen crystal emblem with filled diamond petals,
+ * symmetrical frost branches, and jewel center.
  */
 internal fun DrawScope.drawRoyalSnowflakeCrest(
     center: Offset,
@@ -1659,8 +1635,7 @@ internal fun DrawScope.drawRoyalSnowflakeCrest(
 }
 
 /**
- * Freya Story Signature #2: Shaded Translucent 3D Glacier Crystal Spire Cluster.
- * Renders two-tone light/shadow faceted crystal pillars without harsh wireframe outlines.
+ * Freya spire motif: shaded translucent 3D glacier crystal spire cluster.
  */
 internal fun DrawScope.drawSculptedIceSpireCluster(
     baseCenter: Offset,

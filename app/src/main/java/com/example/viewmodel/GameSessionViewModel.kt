@@ -33,7 +33,7 @@ enum class FeedbackFlash { NONE, CORRECT, RETRY, WRONG }
 
 data class GameSessionUiState(
     val mode: GameMode = GameMode.SPEED_DRILL,
-    val difficulty: Difficulty = Difficulty.MEDIUM,
+    val difficulty: Difficulty = Difficulty.EASY,
     val operationFilter: OperationType = OperationType.MIXED,
     val totalDurationSeconds: Int = 120,
     val remainingSeconds: Int = 120,
@@ -648,9 +648,7 @@ class GameSessionViewModel(
         }
     }
 
-    /**
-     * Signature live bot pacing engine — each of the 6 bots feels distinct in a duel!
-     */
+    /** Live bot pacing loop tuned per [BotOpponent.playStyle]. */
     private fun startBotSimulation(bot: BotOpponent) {
         botJob?.cancel()
         botJob = viewModelScope.launch {

@@ -1,5 +1,10 @@
 package com.example.data.repository
 
+import com.example.data.backup.BackupMetadata
+import com.example.data.backup.BackupParseResult
+import com.example.data.backup.BackupSnapshot
+import com.example.data.backup.BackupSummary
+import com.example.data.backup.PotatoMathBackupCodec
 import com.example.data.local.ClaimedChestEntity
 import com.example.data.local.DailyActivityCount
 import com.example.data.local.DailyMissionEntity
@@ -188,6 +193,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             val firstSeenFrost = if (existing.frostEventFirstSeenEpochDay <= 0L) today else existing.frostEventFirstSeenEpochDay
 
             val ownsFreya = dao.isRewardUnlocked(GameCatalog.FROST_QUEEN_MASCOT_ID)
+            val ownsAurelia = dao.isRewardUnlocked(GameCatalog.AURELIA_MASCOT_ID)
+            val ownsElla = dao.isRewardUnlocked(GameCatalog.CINDERELLA_MASCOT_ID)
             val boughtSkinsBefore = dao.isRewardUnlocked(GameCatalog.FROST_THEME_BOREALIS_ID) ||
                 dao.isRewardUnlocked(GameCatalog.FROST_THEME_GLACIER_ID) ||
                 cleanTheme in GameCatalog.frostGiftThemeIds
@@ -195,6 +202,16 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             val shouldGiftFrostThemes = ownsFreya || boughtSkinsBefore
             if (shouldGiftFrostThemes) {
                 GameCatalog.frostGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
+            }
+            if (ownsAurelia) {
+                GameCatalog.aureliaGiftThemeIds.forEach { giftId ->
+                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
+                }
+            }
+            if (ownsElla) {
+                GameCatalog.cinderellaGiftThemeIds.forEach { giftId ->
                     dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
                 }
             }
@@ -272,6 +289,34 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         dao.upsertProfile(
             profile.copy(frostPromoPopupShownCount = profile.frostPromoPopupShownCount + 1)
         )
+        return true
+    }
+
+    /**
+     * Checks whether the limited-time Aurelia pop-up banner should appear on this app open.
+     * In preview mode ([GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES] == false), shows on launch
+     * without permanently exhausting the counter. Once dates are enforced (Dec 15 – Jan 15),
+     * shows at most 3 times and hides once Aurelia is owned.
+     */
+    suspend fun consumeAureliaPromoPopupIfEligible(): Boolean {
+        ensureInitialized()
+        val profile = dao.getProfileOnce() ?: return false
+        if (!profile.onboardingCompleted) return false
+        val isOwned = dao.isRewardUnlocked(GameCatalog.AURELIA_MASCOT_ID)
+        val (month, day, hour) = GameCatalog.currentCalendarDateTime()
+        val eligible = GameCatalog.shouldShowAureliaPromoPopup(
+            isOwned = isOwned,
+            shownCount = profile.aureliaPromoPopupShownCount,
+            month = month,
+            dayOfMonth = day,
+            hourOfDay = hour
+        )
+        if (!eligible) return false
+        if (GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES) {
+            dao.upsertProfile(
+                profile.copy(aureliaPromoPopupShownCount = profile.aureliaPromoPopupShownCount + 1)
+            )
+        }
         return true
     }
 
@@ -426,13 +471,11 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 xpEarned = (xpEarned * 1.20).roundToInt()
                 coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
-            GameCatalog.FROST_QUEEN_MASCOT_ID, GameCatalog.CINDERELLA_MASCOT_ID -> {
+            GameCatalog.FROST_QUEEN_MASCOT_ID,
+            GameCatalog.CINDERELLA_MASCOT_ID,
+            GameCatalog.AURELIA_MASCOT_ID -> {
                 xpEarned = (xpEarned * 1.25).roundToInt()
                 coinsEarned = (coinsEarned * 1.25).roundToInt()
-            }
-            GameCatalog.AURELIA_MASCOT_ID -> {
-                xpEarned = (xpEarned * 1.20).roundToInt()
-                coinsEarned = (coinsEarned * 1.20).roundToInt()
             }
         }
 
@@ -787,22 +830,25 @@ class NumSparkRepository(private val dao: NumSparkDao) {
         if (!GameCatalog.isCinderellaEventActive && mascot.id == GameCatalog.CINDERELLA_MASCOT_ID) return false
         val profile = dao.getProfileOnce() ?: UserProfileEntity()
         val isOwnedInDb = alreadyUnlocked || dao.isRewardUnlocked(mascot.id)
+        val giftThemeIds = GameCatalog.giftThemeIdsForMascot(mascot.id)
+        val isFreya = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
         if (!isOwnedInDb) {
             if (mascot.isLimitedTime) {
-                val daysLeft = GameCatalog.limitedEventDaysRemaining(
-                    firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
-                    todayEpochDay = currentEpochDay(),
-                    durationDays = mascot.limitedDurationDays
-                )
-                if (daysLeft <= 0) return false
+                val windowOpen = if (mascot.id == GameCatalog.AURELIA_MASCOT_ID) {
+                    GameCatalog.isAureliaBannerOpenNow()
+                } else {
+                    GameCatalog.limitedEventDaysRemaining(
+                        firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
+                        todayEpochDay = currentEpochDay(),
+                        durationDays = mascot.limitedDurationDays
+                    ) > 0
+                }
+                if (!windowOpen) return false
             }
             if (mascot.costCoins > 0 && profile.sparkCoins < mascot.costCoins) return false
             val inserted = dao.insertUnlockedReward(UnlockedRewardEntity(mascot.id))
-            val isFreya = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
-            if (isFreya) {
-                GameCatalog.frostGiftThemeIds.forEach { giftId ->
-                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
-                }
+            giftThemeIds.forEach { giftId ->
+                dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
             }
             if (inserted == -1L) {
                 dao.upsertProfile(
@@ -823,11 +869,8 @@ class NumSparkRepository(private val dao: NumSparkDao) {
             )
             return true
         } else {
-            val isFreya = mascot.id == GameCatalog.FROST_QUEEN_MASCOT_ID
-            if (isFreya) {
-                GameCatalog.frostGiftThemeIds.forEach { giftId ->
-                    dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
-                }
+            giftThemeIds.forEach { giftId ->
+                dao.insertUnlockedReward(UnlockedRewardEntity(giftId))
             }
             dao.upsertProfile(
                 profile.copy(
@@ -1339,5 +1382,135 @@ class NumSparkRepository(private val dao: NumSparkDao) {
                 dailyWorkoutStepsMask = curMask or workoutStepBit
             )
         )
+    }
+
+    // Backup import / export
+
+    suspend fun exportBackupSnapshot(): BackupSnapshot {
+        ensureInitialized()
+        val profile = dao.getProfileOnce() ?: UserProfileEntity()
+        return BackupSnapshot(
+            metadata = BackupMetadata(exportedAtMillis = System.currentTimeMillis()),
+            profile = profile,
+            sessions = dao.getAllSessionsOnce(),
+            questProgress = dao.getAllQuestProgressOnce(),
+            unlockedRewards = dao.getAllUnlockedRewardsOnce(),
+            claimedChests = dao.getAllClaimedChestsOnce(),
+            dailyMissions = dao.getAllMissionsOnce(),
+            operationStats = dao.getAllOperationStatsOnce(),
+            memoryFacts = dao.getAllMemoryFactsOnce(),
+            mistakes = dao.getAllMistakesOnce()
+        )
+    }
+
+    suspend fun getCurrentBackupSummary(): BackupSummary =
+        exportBackupSnapshot().toSummary()
+
+    suspend fun exportBackupJson(): Pair<String, BackupSummary> {
+        val snapshot = exportBackupSnapshot()
+        return PotatoMathBackupCodec.encode(snapshot) to snapshot.toSummary()
+    }
+
+    fun parseAndValidateBackup(rawJson: String): BackupParseResult =
+        PotatoMathBackupCodec.decodeAndValidate(rawJson)
+
+    data class RestoredBackupResult(
+        val summary: BackupSummary,
+        val profile: UserProfileEntity
+    )
+
+    /**
+     * Atomically replaces all local progress tables with the validated [snapshot].
+     * Ensures default starter unlocks, limited-character free UI themes, valid equipped IDs,
+     * clean stat invariants, and hidden-event flags remain consistent after restore.
+     */
+    suspend fun restoreBackupSnapshot(snapshot: BackupSnapshot): RestoredBackupResult {
+        val now = System.currentTimeMillis()
+        val today = currentEpochDay()
+        val rewardMap = LinkedHashMap<String, UnlockedRewardEntity>()
+        snapshot.unlockedRewards.forEach { rewardMap[it.rewardId] = it }
+
+        // Always guarantee baseline starter items exist
+        listOf(
+            "mascot_pip",
+            "title_spark",
+            "hat_none",
+            "color_default",
+            "color_sky",
+            "fx_none",
+            GameCatalog.DEFAULT_THEME_ID
+        ).forEach { id ->
+            rewardMap.putIfAbsent(id, UnlockedRewardEntity(id, now))
+        }
+
+        // Guarantee free gift UI themes for any owned limited character
+        listOf(
+            GameCatalog.FROST_QUEEN_MASCOT_ID,
+            GameCatalog.AURELIA_MASCOT_ID,
+            GameCatalog.CINDERELLA_MASCOT_ID
+        ).forEach { limitedMascotId ->
+            if (rewardMap.containsKey(limitedMascotId)) {
+                GameCatalog.giftThemeIdsForMascot(limitedMascotId).forEach { giftId ->
+                    rewardMap.putIfAbsent(giftId, UnlockedRewardEntity(giftId, now))
+                }
+            }
+        }
+
+        val validMascotIds = GameCatalog.mascots.map { it.id }.toSet()
+        val validRewardIds = GameCatalog.rewards.map { it.id }.toSet() + setOf(
+            "hat_none",
+            "color_default",
+            "fx_none",
+            GameCatalog.DEFAULT_THEME_ID
+        )
+
+        val p = snapshot.profile
+        val migratedThemeId = when {
+            p.equippedThemeId in GameCatalog.fullAppThemeRewardIds -> p.equippedThemeId
+            p.equippedThemeId == GameCatalog.DEFAULT_THEME_ID && p.equippedFxId in GameCatalog.fullAppThemeRewardIds -> p.equippedFxId
+            else -> GameCatalog.DEFAULT_THEME_ID
+        }
+        val sanitizedProfile = p.copy(
+            id = 1,
+            bestStreak = maxOf(p.bestStreak, p.currentStreak),
+            totalCorrect = p.totalCorrect.coerceAtMost(p.totalSolved),
+            frostEventFirstSeenEpochDay = if (p.frostEventFirstSeenEpochDay > 0L) p.frostEventFirstSeenEpochDay else today,
+            equippedMascotId = if (p.equippedMascotId in validMascotIds) p.equippedMascotId else "mascot_pip",
+            equippedHatId = if (p.equippedHatId in validRewardIds) p.equippedHatId else "hat_none",
+            equippedColorId = if (p.equippedColorId in validRewardIds) p.equippedColorId else "color_sky",
+            equippedFxId = if (p.equippedFxId in validRewardIds && p.equippedFxId !in GameCatalog.fullAppThemeRewardIds) {
+                p.equippedFxId
+            } else {
+                "fx_none"
+            },
+            equippedThemeId = migratedThemeId,
+            equippedTitleId = if (p.equippedTitleId in validRewardIds) p.equippedTitleId else "title_spark"
+        )
+
+        val restoredRewards = rewardMap.values.toList()
+        dao.replaceAllDataAtomically(
+            profile = sanitizedProfile,
+            sessions = snapshot.sessions,
+            questProgress = snapshot.questProgress,
+            unlockedRewards = restoredRewards,
+            claimedChests = snapshot.claimedChests,
+            dailyMissions = snapshot.dailyMissions,
+            operationStats = snapshot.operationStats,
+            memoryFacts = snapshot.memoryFacts,
+            mistakes = snapshot.mistakes
+        )
+
+        // Sync runtime hidden-event flags immediately from restored markers
+        GameCatalog.aureliaUnhiddenByCode = rewardMap.containsKey(GameCatalog.UNHIDE_LIMITED_2_MARKER)
+        GameCatalog.cinderellaUnhiddenByCode = rewardMap.containsKey(GameCatalog.UNHIDE_LIMITED_3_MARKER)
+
+        // Ensure today's active missions exist if backup was exported on an earlier day
+        ensureMissions()
+
+        val summary = snapshot.copy(
+            profile = sanitizedProfile,
+            unlockedRewards = restoredRewards
+        ).toSummary()
+        return RestoredBackupResult(summary = summary, profile = sanitizedProfile)
     }
 }

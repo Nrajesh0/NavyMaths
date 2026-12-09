@@ -1,0 +1,1 @@
+Offline mental math trainer with quests, mini-games, analytics & companions.

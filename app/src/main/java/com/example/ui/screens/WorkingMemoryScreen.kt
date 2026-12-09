@@ -99,7 +99,7 @@ fun WorkingMemoryScreen(
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(WorkingMemoryTab.FLASH_ANZAN) }
 
-    // --- Flash Anzan State ---
+    // Flash Anzan state
     var paceMs by remember { mutableIntStateOf(950) }
     var countNumbers by remember { mutableIntStateOf(6) }
     var twoDigitMode by remember { mutableStateOf(false) }
@@ -111,7 +111,7 @@ fun WorkingMemoryScreen(
     var flashStreak by remember { mutableIntStateOf(0) }
     var flashLastCorrect by remember { mutableStateOf(false) }
 
-    // --- Audio TTS State ---
+    // Audio TTS state
     var ttsReady by remember { mutableStateOf(false) }
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
     var audioActive by remember { mutableStateOf(false) }
@@ -583,7 +583,7 @@ fun WorkingMemoryScreen(
                     }
                 }
             } else {
-                // --- EYES-FREE AUDIO DRILL (Android TextToSpeech) ---
+                // Eyes-free audio drill (TextToSpeech)
                 if (!audioActive) {
                     ObsidianHeroCard(
                         glowColor = palette.emerald,

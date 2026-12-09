@@ -95,15 +95,14 @@ private fun formatRollingHeroValue(raw: String, progress: Float): String {
 }
 
 /**
- * Unified, celebratory 2026 Obsidian & Spatial Bento end-screen layout used across every mode
- * (Quests, Sprints, Exam Blitz, 3-Min Warm-Up, Memory Vault, Mistake Redemption, Arcade, Duels).
+ * Unified end-screen layout shared across every mode (Quests, Sprints, Exam Blitz,
+ * Warm-Up, Memory Vault, Mistake Redemption, Arcade, Duels).
  *
- * Uses strictly one-shot spring/tween entrance choreography (zero infinite loops) for
- * flagship celebratory polish with zero idle battery drain:
- * - Hero card springs in + one-shot diagonal sheen sweep on victory
- * - Score rolls smoothly from 0 -> target
- * - Earned stars burst in sequentially (1 -> 2 -> 3) with golden halo rings
- * - Reward pills & elevated telemetry cells stagger cleanly into place
+ * Uses one-shot spring/tween entrance animations with no idle infinite loops:
+ * - Hero card springs in with a one-shot sheen sweep on victory
+ * - Score rolls from 0 to target
+ * - Earned stars animate in sequentially
+ * - Reward pills and metric cells stagger into place
  */
 @Composable
 fun UnifiedResultSummaryScaffold(

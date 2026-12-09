@@ -224,7 +224,7 @@ data class RewardItem(
     val costCoins: Int,
     val accentHex: Long,
     val iconKey: String,
-    val exclusiveMascotId: String? = null, // Non-null means exclusive signature gear for that mascot!
+    val exclusiveMascotId: String? = null, // Non-null restricts this item to a specific mascot
     val isGift: Boolean = false
 )
 

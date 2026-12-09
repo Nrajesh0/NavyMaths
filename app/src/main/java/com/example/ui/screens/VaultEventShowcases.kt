@@ -359,16 +359,26 @@ internal fun LimitedFrostShowcaseCard(
 }
 
 @Composable
-internal fun TrialSunLanternShowcaseCard(
+internal fun LimitedSunLanternShowcaseCard(
     mascot: MascotDefinition,
     unlocked: Boolean,
     equipped: Boolean,
     daysLeft: Int,
+    sparkCoins: Int,
     hapticsEnabled: Boolean,
-    onTryOrEquip: () -> Unit
+    onOpenBannerPreview: () -> Unit,
+    onBuyOrEquip: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     var previewTrickNonce by remember { mutableIntStateOf(0) }
+    val canAfford = sparkCoins >= mascot.costCoins
+    val formattedCost = remember(mascot.costCoins) { "%,d".format(mascot.costCoins) }
+
+    val badgeLabel = when {
+        unlocked -> "LIMITED · OWNED FOREVER"
+        com.example.data.model.GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES -> "LIMITED · ${daysLeft}D LEFT"
+        else -> "LIMITED · ${com.example.data.model.GameCatalog.AURELIA_EVENT_DATE_LABEL}"
+    }
 
     Surface(
         shape = RoundedCornerShape(26.dp),
@@ -381,7 +391,7 @@ internal fun TrialSunLanternShowcaseCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("trial_showcase_${mascot.id}")
+            .testTag("limited_showcase_${mascot.id}")
     ) {
         Box(
             modifier = Modifier
@@ -416,33 +426,37 @@ internal fun TrialSunLanternShowcaseCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = if (mascot.isLimitedTime && daysLeft > 0) {
-                                    "LIMITED TRIAL · ${daysLeft}D LEFT"
-                                } else {
-                                    mascot.trialTagline.ifBlank { "FREE TRIAL" }
-                                },
+                                text = badgeLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp
                                 ),
-                                color = Color(0xFFFFFBEB)
+                                color = Color(0xFFFFFBEB),
+                                maxLines = 1
                             )
                         }
                     }
 
                     Surface(
+                        onClick = {
+                            SoundEffectEngine.playTap()
+                            onOpenBannerPreview()
+                        },
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFFA855F7).copy(alpha = 0.24f)
+                        color = Color(0xFFA855F7).copy(alpha = 0.30f),
+                        border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.45f)),
+                        modifier = Modifier.testTag("preview_banner_${mascot.id}")
                     ) {
                         Text(
-                            text = mascot.perkLabel,
+                            text = "View Banner",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = Color(0xFFE9D5FF),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            color = Color(0xFFFFFBEB),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            maxLines = 1
                         )
                     }
                 }
@@ -479,13 +493,13 @@ internal fun TrialSunLanternShowcaseCard(
                                     }
                                     SoundEffectEngine.playMascotJoy(previewTrickNonce, mascot.id)
                                 }
-                                .testTag("trial_preview_tap_${mascot.id}"),
+                                .testTag("limited_preview_tap_${mascot.id}"),
                             contentAlignment = Alignment.Center
                         ) {
                             MascotAvatar2D(
                                 mascotId = mascot.id,
                                 mood = PipMood.IDLE,
-                                hatId = "hat_none",
+                                hatId = "hat_sun_diadem",
                                 colorId = "color_default",
                                 fxId = "fx_sky_lanterns",
                                 size = 108.dp,
@@ -514,16 +528,21 @@ internal fun TrialSunLanternShowcaseCard(
                             maxLines = 1
                         )
                         Text(
-                            text = mascot.speciesLabel,
+                            text = "${mascot.speciesLabel} · ${mascot.perkLabel}",
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.4.sp
+                                letterSpacing = 0.3.sp
                             ),
                             color = Color(0xFFFCD34D),
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Classic 3D storybook princess with a front-swept flower-woven golden braid, laced royal lavender corset gown & two hands cupping a glowing sky lantern!",
+                            text = if (unlocked) {
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + lantern crowns & gowns."
+                            } else {
+                                "Limited banner · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFF3E8FF).copy(alpha = 0.90f),
                             maxLines = 3,
@@ -555,7 +574,7 @@ internal fun TrialSunLanternShowcaseCard(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "Active Trial Buddy",
+                                            text = "Active Companion",
                                             color = Color.White,
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                         )
@@ -568,18 +587,18 @@ internal fun TrialSunLanternShowcaseCard(
                                     containerColor = Color(0xFFFBBF24),
                                     contentColor = Color(0xFF2E1065),
                                     height = 40.dp,
-                                    onClick = onTryOrEquip,
+                                    onClick = onBuyOrEquip,
                                     testTag = "equip_${mascot.id}",
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             else -> {
                                 ChunkyButton(
-                                    text = "Try Free · 0c",
-                                    containerColor = Color(0xFFFBBF24),
-                                    contentColor = Color(0xFF2E1065),
+                                    text = "Unlock · ${formattedCost}c",
+                                    containerColor = if (canAfford) Color(0xFFFBBF24) else Color(0xFF341B59),
+                                    contentColor = if (canAfford) Color(0xFF2E1065) else Color(0xFFFDE68A),
                                     height = 40.dp,
-                                    onClick = onTryOrEquip,
+                                    onClick = onBuyOrEquip,
                                     testTag = "buy_${mascot.id}",
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -794,7 +813,11 @@ internal fun CinderellaShowcaseCard(
                             maxLines = 1
                         )
                         Text(
-                            text = "Crystal glass slippers, spinning fairy star wand, 8 waltz animations & exclusive Midnight Ball + Crystal Slipper UI themes!",
+                            text = if (unlocked) {
+                                "Yours forever · 2 Free Full-App UI Themes gifted in Studio → Themes + crystal tiaras & gowns."
+                            } else {
+                                "Limited event · Keep forever + 2 Free Full-App UI Themes gifted on unlock!"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFDBEAFE).copy(alpha = 0.90f),
                             maxLines = 3,

@@ -96,16 +96,16 @@ private val DefaultThemeStoryPhaseState: State<Float> = mutableFloatStateOf(0.25
 
 /**
  * Shared 0..1 ambient story animation phase provided by [AtmosphericScreenCanvas].
- * Read strictly inside draw lambdas ([onDrawBehind]) so zero recompositions occur while
- * backdrops, hero cards, bento cards, and headers animate in synchronized 60fps story motion.
+ * Read strictly inside draw lambdas ([onDrawBehind]) so no recompositions occur while
+ * backdrops, hero cards, cards, and headers animate in sync.
  */
 internal val LocalThemeStoryPhase = staticCompositionLocalOf<State<Float>> {
     DefaultThemeStoryPhaseState
 }
 
 /**
- * 2026 Ambient Spatial Canvas wrapper: projects a whisper-soft radial aura behind the top
- * of each tab so borderless bento tiles feel luminous and grounded rather than flat.
+ * Screen canvas wrapper projecting a soft radial aura behind the top of each tab
+ * so surface cards feel grounded.
  */
 @Composable
 fun AtmosphericScreenCanvas(
@@ -222,7 +222,7 @@ fun ThemeAtmosphereBackdrop(
                 val h = size.height
                 val twoPi = (2.0 * PI).toFloat()
 
-                // --- Restored Freya Borealis Night UI Brushes ---
+                // Borealis night backdrop brushes
                 val borealisTopLeftCenter = Offset(w * 0.16f, h * 0.14f)
                 val borealisTopLeftRadius = (w * 0.72f).coerceAtLeast(1f)
                 val borealisTopLeftBrush = Brush.radialGradient(
@@ -248,7 +248,7 @@ fun ThemeAtmosphereBackdrop(
                 )
                 val borealisAuroraStroke = Stroke(width = h * 0.11f, cap = StrokeCap.Round)
 
-                // --- Modern 2026 Elsa Liquid Ice Glass Depth Lenses & North Mountain Story Brushes ---
+                // Frost glass depth lenses and glacier brushes
                 val lightGlassLensRadiusA = (w * 0.76f).coerceAtLeast(1f)
                 val lightGlassLensBrushA = Brush.radialGradient(
                     colors = listOf(
@@ -290,7 +290,7 @@ fun ThemeAtmosphereBackdrop(
                 )
                 val glacierFrostRibbonStroke = Stroke(width = h * 0.095f, cap = StrokeCap.Round)
 
-                // --- Cinderella Midnight Ball & Crystal Slipper Brushes ---
+                // Midnight ball backdrop brushes
                 val cindyBallBotLeftCenter = Offset(w * 0.18f, h * 0.85f)
                 val cindyBallBotLeftRadius = (w * 0.76f).coerceAtLeast(1f)
                 val cindyBallBotLeftBrush = Brush.radialGradient(
@@ -608,7 +608,7 @@ fun ThemeAtmosphereBackdrop(
                             backdropPrismScratchPath.close()
                             drawPath(path = backdropPrismScratchPath, brush = cindyChandelierBeamBrush)
 
-                            // Sweeping Bibbidi-Bobbidi golden & sapphire ballroom ribbon
+                            // Sweeping golden and sapphire ballroom ribbon
                             val ribbonSway = sin(angle) * w * 0.06f
                             backdropCindyRibbonScratchPath.rewind()
                             backdropCindyRibbonScratchPath.moveTo(-w * 0.06f, h * 0.30f)
@@ -699,7 +699,7 @@ fun ThemeAtmosphereBackdrop(
                                 drawCircle(brush = cindyGlassGoldBrush, radius = lightGlassLensRadiusC, center = Offset.Zero)
                             }
 
-                            // 1. Swirling "Bibbidi-Bobbidi" Fairy Transformation Ribbon linking the 11:59 Clock Tower to the Lost Slipper
+                            // 1. Swirling ribbon linking the 11:59 clock face to the crystal slipper
                             val ribbonWave = sin(angle) * w * 0.05f
                             backdropCindyRibbonScratchPath.rewind()
                             backdropCindyRibbonScratchPath.moveTo(w * 0.92f, h * 0.12f)
@@ -936,8 +936,7 @@ fun ThemeAtmosphereBackdrop(
 }
 
 /**
- * 2026 Expressive Tab Header: tracked micro-kicker above tight-tracked Bricolage Grotesque display
- * title, paired with clean floating capsule actions.
+ * Tab header with tracked micro-kicker above Bricolage display title and trailing actions.
  */
 @Composable
 fun AppTabHeader(
@@ -1075,7 +1074,7 @@ fun AppTabHeader(
 }
 
 /**
- * Clean 2026 editorial section heading with optional inline right action.
+ * Section heading with optional inline right action.
  */
 @Composable
 fun SectionHeader(
@@ -1114,7 +1113,7 @@ fun SectionHeader(
 }
 
 /**
- * Clean tactile action row for grouped bento lists.
+ * Tactile action row for grouped settings and profile lists.
  */
 @Composable
 fun GroupedActionRow(
@@ -1213,9 +1212,8 @@ private fun rememberSpatialGlassBorder(
 }
 
 /**
- * 2026 Borderless Tonal Bento Tile: relies on crisp surface contrast & generous 26dp squircle
- * geometry instead of noisy 1dp boxes on light themes, and transforms into translucent
- * Apple-inspired Liquid Glass panes with directional specular rims & top sheen on Freya's themes.
+ * Surface card container with 26dp squircle geometry and directional specular rims
+ * on translucent glass themes.
  */
 @Composable
 fun CleanCard(
@@ -1344,7 +1342,7 @@ fun CleanCard(
                                     size.width >= minWideCardPx &&
                                     size.height >= minTallCardPx
                                 ) {
-                                    // Cached shaded 6-fold Frozen crystal watermark tucked cleanly in the top-right of wide bento cards only
+                                    // Cached 6-fold frost crystal watermark on wide cards only
                                     val crestR = (size.minDimension * 0.16f).coerceIn(14.dp.toPx(), 24.dp.toPx())
                                     drawRoyalSnowflakeCrest(
                                         center = Offset(size.width - crestR * 1.15f, crestR * 1.15f),
@@ -1398,7 +1396,7 @@ fun CleanCard(
                                         color = Color(0xFFD97706).copy(alpha = 0.34f)
                                     )
 
-                                    // Bottom-right Palace Staircase terrace steps + Couture Stiletto Pump on Royal Cushion
+                                    // Bottom-right staircase terrace steps and crystal pump on cushion
                                     val stepY = slipperCenter.y + slipperSize * 0.44f
                                     cardFiligreeScratchPath.rewind()
                                     cardFiligreeScratchPath.moveTo(slipperCenter.x - slipperSize * 1.15f, stepY)
@@ -1439,9 +1437,8 @@ fun CleanCard(
 }
 
 /**
- * Signature 2026 Inverted Obsidian Spatial Hero Container: deep obsidian ink surface with an
- * internal luminous radial glow, ultra-fine top glass specular stroke, and live synchronized
- * story panorama animations on Freya's & Ella's themes.
+ * Dark ink hero container with internal radial glow, fine top specular stroke,
+ * and theme art overlays on Freya's and Ella's themes.
  */
 @Composable
 fun ObsidianHeroCard(
@@ -1653,7 +1650,7 @@ fun ObsidianHeroCard(
                                 )
                             }
                             if (isCindyBallHero || isCindySlipperHero) {
-                                // 1. Undulating Bibbidi-Bobbidi Golden & Sapphire Stardust Ribbon across the hero card
+                                // 1. Undulating gold and sapphire stardust ribbon across the hero card
                                 if (heroRibbonBrush != null) {
                                     val wave = sin(angle) * (size.height * 0.06f)
                                     cardFiligreeScratchPath.rewind()
@@ -1724,7 +1721,7 @@ fun ObsidianHeroCard(
                                     alpha = 0.34f
                                 )
                             } else if (isCindySlipperHero) {
-                                // Bottom-Right: Levitating Couture Stiletto Pump on Royal Cushion + Fluttering Crystal Butterfly
+                                // Bottom-right crystal pump on cushion and butterfly
                                 val floatOffset = sin(angle * 2f) * bob3Px
                                 val activeSlipperPos = Offset(heroSlipperCenter.x, heroSlipperCenter.y + floatOffset)
                                 drawCrystalGlassSlipper(
@@ -1766,8 +1763,7 @@ fun ObsidianHeroCard(
 }
 
 /**
- * 2026 Tactile Spring Pill Button: sleek capsule geometry with elastic press-scale and subtle
- * top specular sheen (replaces outdated cartoon 3D drop-lip buttons everywhere).
+ * Capsule pill button with spring press-scale feedback.
  */
 @Composable
 fun ChunkyButton(
@@ -1867,7 +1863,7 @@ fun ChunkyButton(
 }
 
 /**
- * 2026 Full-Capsule Segmented Pill Switcher.
+ * Capsule segmented pill switcher.
  */
 @Composable
 fun <T> SegmentedControl(
@@ -2208,8 +2204,8 @@ fun ConfettiBurstOverlay(
 val LocalCalculatorNumpadLayout = staticCompositionLocalOf { false }
 
 /**
- * 2026 Precision Tactile Numpad: sleek squircle keys with snappy elastic scale feedback.
- * Automatically respects Phone (1-2-3 top) vs Calculator (7-8-9 top) preference via [LocalCalculatorNumpadLayout].
+ * Tactile numpad with squircle keys and press-scale feedback.
+ * Respects Phone (1-2-3 top) vs Calculator (7-8-9 top) preference via [LocalCalculatorNumpadLayout].
  */
 @Composable
 fun CleanSpeedNumpad(

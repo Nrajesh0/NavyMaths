@@ -676,10 +676,7 @@ class MathQuestionGenerator(initialRandom: Random = Random.Default) {
         return x.coerceAtLeast(1)
     }
 
-    /**
-     * Generates clean mental Percentage problems with mathematically guaranteed exact integer answers
-     * across a rich variety of percentages and bases.
-     */
+    /** Generates percentage problems with exact integer answers. */
     private fun generatePercent(
         id: Int,
         difficulty: Difficulty,

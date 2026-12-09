@@ -22,20 +22,18 @@ import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * 5 Radically Distinct Popular-Game Sound Effect Packs that transform every tap, answer chime,
- * combo ladder, fever surge, countdown tick, block blast, coin reward, and victory fanfare
- * across the entire app using bespoke physical synthesis engines & iconic game motifs.
+ * Selectable UI and gameplay sound packs.
  */
 enum class SoundPackPreset(
     val id: String,
     val label: String,
     val subtitle: String
 ) {
-    CRYSTAL("crystal", "Duolingo", "Crisp celesta bells & major-3rd chimes"),
-    ARCADE("arcade", "Mario 8-Bit", "Retro NES coins, 1-Up & Zelda secrets"),
+    CRYSTAL("crystal", "Celesta Bells", "Crisp celesta bells & major-3rd chimes"),
+    ARCADE("arcade", "Retro 8-Bit", "Classic chiptune coins, power-ups & arcade chimes"),
     WOOD("wood", "Kalimba", "Bouncy thumb-piano & tactile bubble pops"),
     CYBER("cyber", "Sci-Fi HUD", "Plasma synths, sub-drops & target locks"),
-    MINIMAL("minimal", "Zen ASMR", "Mechanical key thocks & warm Rhodes");
+    MINIMAL("minimal", "Zen ASMR", "Mechanical key thocks & warm electric piano");
 
     companion object {
         fun fromId(id: String?): SoundPackPreset =
@@ -44,15 +42,8 @@ enum class SoundPackPreset(
 }
 
 /**
- * 100% Offline Studio-Grade Procedural Game Audio & Formant Mascot Voice Engine.
- *
- * Non-mascot pack sounds across all 5 [SoundPackPreset] themes are synthesized by
- * [PackSoundPresets] and [PackAudioDsp] using band-limited oscillators, warm biquad
- * speaker-safe filtering, FDN room reverb, and soft-knee mastering.
- *
- * Mascot Signature Voices use a 2-Formant Vocal Tract Resonator (F1/F2 bandpass filtering) layered
- * with species foley (purr trills, bubble pops, ocarina flutter, droid bleeps, turbine spool-up)
- * and harmonic backing chords.
+ * Offline procedural audio and formant mascot voice synthesizer backed by SoundPool
+ * with an AudioTrack streaming fallback.
  */
 object SoundEffectEngine {
     private const val SAMPLE_RATE = 44100
@@ -114,14 +105,14 @@ object SoundEffectEngine {
         id == "mascot_frost_queen" || id == "mascot_cinderella" || id == "mascot_aurelia"
 
     private enum class SynthInstrument {
-        CELESTA_BELL,    // Duolingo: crisp mallet transient + celesta fundamental + glockenspiel shimmer
-        NES_PULSE_25,    // Mario 8-Bit: authentic raw 25% duty cycle pulse wave
-        NES_SQUARE_50,   // Mario 8-Bit: authentic raw 50% square wave + triangle sub
-        KALIMBA_TINE,    // Kalimba: thumb-piano metallic tine + warm mahogany box resonator
-        PLASMA_SYNTH,    // Sci-Fi HUD: dual-detuned chorus saw + FM metallic harmonic + sub punch
-        RHODES_CHORD,    // Zen ASMR: warm Neo-Soul Fender Rhodes electric piano with gentle tremolo
-        OCARINA_WOOD,    // Kibo owl / woodwind ocarina
-        LIQUID_HARP      // Lumi axolotl bioluminescent water harp
+        CELESTA_BELL,    // Mallet transient + celesta fundamental + bell shimmer
+        NES_PULSE_25,    // 25% duty cycle pulse wave
+        NES_SQUARE_50,   // 50% square wave + triangle sub
+        KALIMBA_TINE,    // Thumb-piano metallic tine + warm resonator
+        PLASMA_SYNTH,    // Dual-detuned FM saw + sub punch
+        RHODES_CHORD,    // Warm electric piano with gentle tremolo
+        OCARINA_WOOD,    // Woodwind flute/owl voice
+        LIQUID_HARP      // Soft FM water harp
     }
 
     private data class NoteEvent(
@@ -369,9 +360,7 @@ object SoundEffectEngine {
         }
     }
 
-    // =========================================================================
-    // PUBLIC SOUND TRIGGER API
-    // =========================================================================
+    // Public sound triggers
 
     fun playTap() {
         if (!enabled) return
@@ -492,9 +481,7 @@ object SoundEffectEngine {
         playPackClip(pack, "resume", priority = 2) { PackSoundPresets.synthResume(pack) }
     }
 
-    /**
-     * Plays a rich, formant-vocalized character signature expression unique to [mascotId].
-     */
+    /** Plays a formant-synthesized vocal clip for [mascotId]. */
     fun playMascotJoy(variant: Int = 0, mascotId: String? = null) {
         if (!enabled || !mascotVoicesEnabled) return
         val effectiveInput = when {
@@ -539,9 +526,7 @@ object SoundEffectEngine {
         playPackClip(pack, "unlock_fanfare", priority = 6) { PackSoundPresets.synthUnlockFanfare(pack) }
     }
 
-    /**
-     * Plays an unmistakable signature showcase clip for [packId] when selecting or testing packs.
-     */
+    /** Plays a preview clip for [packId] when selecting packs in Settings. */
     fun playPackPreview(packId: String) {
         if (!enabled) return
         val pack = SoundPackPreset.fromId(packId)
@@ -647,17 +632,8 @@ object SoundEffectEngine {
         }
     }
 
-    // Note: All non-mascot sound pack clips are synthesized cleanly by PackSoundPresets & PackAudioDsp.
+    // Mascot voices and unlock fanfares
 
-
-    // =========================================================================
-    // MASCOT SIGNATURE VOICES & UNLOCK FANFARES (2-FORMANT VOCAL TRACT + FOLEY)
-    // =========================================================================
-
-    /**
-     * Synthesizes a vibrant, multi-layered mascot vocalization using 2-Formant Vocal Tract
-     * filtering (F1/F2 resonant vowels) + species foley + signature harmonic accompaniment!
-     */
     private fun synthMascotVoice(mascotId: String, variant: Int): ShortArray {
         val v = Math.floorMod(variant, 3)
         return when (mascotId) {
@@ -685,7 +661,7 @@ object SoundEffectEngine {
                     )
                 }
                 mixFormantVoiceInto(buf, syllables)
-                // Layer Pip's signature crackling emerald/gold spark bells underneath
+                // Layer crackling emerald/gold spark bells underneath
                 mixEventsInto(
                     buf,
                     listOf(
@@ -775,8 +751,7 @@ object SoundEffectEngine {
             }
 
             "mascot_astro" -> {
-                // LUMI (Starlight Axolotl): Iconic 3-stage underwater bubble pop "Blub-blub-POP! ~ Kyaa!"
-                // + glittering bioluminescent water-harp ripple!
+                // Lumi (Starlight Axolotl): 3-stage underwater bubble pop + water-harp ripple
                 val buf = DoubleArray((SAMPLE_RATE * 580) / 1000)
                 // 3-stage accelerating liquid bubble pops!
                 mixBubblePop(buf, startMs = 0, durationMs = 44, startHz = 240.0, endHz = 780.0, gain = 0.78)
@@ -812,8 +787,7 @@ object SoundEffectEngine {
             }
 
             "mascot_bloop" -> {
-                // BYTE (8-Bit Pixel Bot): Charismatic R2-D2 / GameBoy droid vocalization!
-                // Rapid sample-and-hold 25%-pulse bleeps + expressive droid whistle bend + 8-bit 1-Up coin chord!
+                // Byte (8-bit bot): rapid pulse bleeps, whistle bend, and chiptune finish
                 val buf = DoubleArray((SAMPLE_RATE * 540) / 1000)
                 val bleepSeq = when (v) {
                     0 -> doubleArrayOf(880.0, 1760.0, 1174.66, 2093.0, 1318.51, 2637.02)
@@ -834,7 +808,7 @@ object SoundEffectEngine {
                         )
                     )
                 }
-                // Expressive R2-D2 happy droid whistle bend + Mario Coin interval finish!
+                // Happy droid whistle bend + coin interval finish
                 events.add(NoteEvent(680.0, 200, 115, SynthInstrument.NES_PULSE_25, gain = 0.84, slideToHz = 1480.0, attackMs = 1.0))
                 events.add(NoteEvent(987.77, 325, 55, SynthInstrument.NES_PULSE_25, gain = 0.86, attackMs = 0.8))
                 events.add(NoteEvent(1318.51, 380, 145, SynthInstrument.NES_PULSE_25, gain = 0.90, attackMs = 0.8))
@@ -844,8 +818,7 @@ object SoundEffectEngine {
             }
 
             "mascot_pebble" -> {
-                // AERO (Arc-Suit Hero): Deep jet-turbine spool-up (140 Hz -> 1380 Hz) + dual repulsor capacitor
-                // charge + crisp Iron-Man HUD target-lock double chirp + heroic plasma power chord!
+                // Nova-Suit Ace: turbine spool-up, HUD target lock chirps, and synth power chord
                 val buf = DoubleArray((SAMPLE_RATE * 620) / 1000)
                 val pitchMul = when (v) {
                     0 -> 1.0
@@ -861,14 +834,14 @@ object SoundEffectEngine {
                         // 2. Crisp HUD visor target-lock double chirp ("CHIRP-CHIRP!")
                         NoteEvent(1980.0 * pitchMul, 175, 28, SynthInstrument.PLASMA_SYNTH, gain = 0.64, slideToHz = 2640.0 * pitchMul, attackMs = 0.8),
                         NoteEvent(2320.0 * pitchMul, 212, 32, SynthInstrument.PLASMA_SYNTH, gain = 0.70, slideToHz = 3120.0 * pitchMul, attackMs = 0.8),
-                        // 3. Repulsor palm blast sub-drop + heroic crimson-and-gold Arc-Reactor power chord!
+                        // Thruster blast sub-drop + power chord
                         NoteEvent(175.0, 250, 210, SynthInstrument.RHODES_CHORD, gain = 0.82, slideToHz = 44.0, attackMs = 1.2),
                         NoteEvent(440.0 * pitchMul, 252, 320, SynthInstrument.PLASMA_SYNTH, gain = 0.74, attackMs = 2.5),
                         NoteEvent(659.25 * pitchMul, 275, 300, SynthInstrument.PLASMA_SYNTH, gain = 0.80, attackMs = 2.5),
                         NoteEvent(880.0 * pitchMul, 300, 285, SynthInstrument.PLASMA_SYNTH, gain = 0.86, attackMs = 2.5)
                     )
                 )
-                // Add heroic robotic vocoder cheer vowel on top of the arc-chord
+                // Vocoder cheer layer over the chord
                 mixFormantVoiceInto(
                     buf,
                     listOf(
@@ -892,9 +865,7 @@ object SoundEffectEngine {
             }
 
             "mascot_frost_queen" -> {
-                // FREYA (Frost Sovereign): 4 bespoke Arctic Foley & Ice-Magic soundscapes combining
-                // sweeping northern wind gusts, physical-modeled ice-crystal crackles, powdery snowfall
-                // shimmer, and luminous celesta/icicle-harp chords!
+                // Freya: 4 arctic wind, ice crackle, snowfall, and celesta variants
                 val buf = DoubleArray((SAMPLE_RATE * 720) / 1000)
                 val frostVariant = Math.floorMod(variant, 4)
                 val events = mutableListOf<NoteEvent>()
@@ -1008,7 +979,7 @@ object SoundEffectEngine {
                         }
                     }
                     1 -> {
-                        // 2. Bibbidi-Bobbidi Sparkle Sweep: shimmering fairy dust + buoyant golden wand bells
+                        // Starlight sparkle sweep
                         mixSnowFlurryDustInto(buf, startMs = 0, durationMs = 560, gain = 0.28, seed = 4102L)
                         val bibbidi = doubleArrayOf(587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00, 2349.32)
                         bibbidi.forEachIndexed { idx, hz ->
@@ -1043,15 +1014,14 @@ object SoundEffectEngine {
             }
 
             "mascot_aurelia" -> {
-                // AURELIA (Sun-Lantern Princess): 4 luminous Rapunzel-inspired soundscapes —
-                // Sundrop vocal hum, golden harp glissandos, chameleon chirps & twilight lantern chimes!
+                // Aurelia: 4 sun-lantern soundscapes (vocal hum, harp glissando, finch chirps, twilight bells)
                 val buf = DoubleArray((SAMPLE_RATE * 780) / 1000)
                 val sunVariant = Math.floorMod(variant, 4)
                 val events = mutableListOf<NoteEvent>()
 
                 when (sunVariant) {
                     0 -> {
-                        // 1. Sundrop Healing Hum ("Ah~ah~") + Ascending Golden Harp Glissando & Lantern Bells
+                        // Sundrop hum + ascending harp glissando
                         mixFormantVoiceInto(
                             buf,
                             listOf(
@@ -1070,7 +1040,7 @@ object SoundEffectEngine {
                         }
                     }
                     1 -> {
-                        // 2. Flower, Gleam & Glow: radiant D-Lydian Sundrop celesta cascade + luminous vocal shimmer
+                        // D-Lydian sundrop celesta cascade + vocal shimmer
                         mixFormantVoiceInto(
                             buf,
                             listOf(
@@ -1085,7 +1055,7 @@ object SoundEffectEngine {
                         }
                     }
                     2 -> {
-                        // 3. Pascal Chameleon Chirp + Royal Waltz Twirl: cheeky double chirp + lilting 3/4 harp & kalimba
+                        // Sunfinch double chirp + 3/4 harp & kalimba waltz
                         mixBubblePop(buf, startMs = 10, durationMs = 36, startHz = 480.0, endHz = 1260.0, gain = 0.56)
                         mixBubblePop(buf, startMs = 95, durationMs = 38, startHz = 560.0, endHz = 1480.0, gain = 0.60)
                         val waltz = doubleArrayOf(659.25, 783.99, 987.77, 1318.51, 1174.66, 1567.98)
@@ -1245,10 +1215,6 @@ object SoundEffectEngine {
         }
     }
 
-    /**
-     * Bespoke 950ms Mascot Unlock Showcase Fanfare combining each mascot's musical theme
-     * with their signature vocal cheer at the climax! (Preserved untouched.)
-     */
     private fun synthMascotUnlockFanfare(mascotId: String): ShortArray {
         val voicePcm = synthMascotVoice(mascotId, 0)
         val fanfarePcm = when (mascotId) {
@@ -1273,7 +1239,6 @@ object SoundEffectEngine {
                 finalizePcm(buf)
             }
             "mascot_cinderella" -> {
-                // Midnight Ballroom & Crystal Slipper Grand Unlock Fanfare
                 val buf = DoubleArray((SAMPLE_RATE * 1000) / 1000)
                 mixSnowFlurryDustInto(buf, startMs = 0, durationMs = 620, gain = 0.26, seed = 4201L)
                 mixIceCrackleFreezeInto(buf, startMs = 110, count = 10, spreadMs = 360, baseFreqHz = 2300.0, gain = 0.30, seed = 4202L)
@@ -1292,7 +1257,7 @@ object SoundEffectEngine {
                 finalizePcm(buf)
             }
             "mascot_aurelia" -> {
-                // Corona Sundrop & Lantern Reveal Fanfare
+                // Lantern Festival Reveal Fanfare
                 val buf = DoubleArray((SAMPLE_RATE * 1020) / 1000)
                 mixArcticWindSweepInto(
                     buf = buf,
@@ -1335,8 +1300,8 @@ object SoundEffectEngine {
     private fun synthLegacyMascotBacking(pack: SoundPackPreset): ShortArray {
         return when (pack) {
             SoundPackPreset.ARCADE -> {
-                val zeldaNotes = doubleArrayOf(783.99, 739.99, 622.25, 440.00, 415.30, 659.25, 830.61, 1046.50)
-                val events = zeldaNotes.mapIndexed { i, hz ->
+                val arcadeSecretNotes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1174.66, 987.77, 1318.51, 1567.98)
+                val events = arcadeSecretNotes.mapIndexed { i, hz ->
                     NoteEvent(
                         freqHz = hz,
                         startMs = i * 74,
@@ -1389,9 +1354,7 @@ object SoundEffectEngine {
         }
     }
 
-    // =========================================================================
-    // CORE PHYSICAL DSP & FORMANT VOCAL SYNTHESIS PRIMITIVES
-    // =========================================================================
+    // Core DSP and formant synthesis helpers
 
     private fun renderEvents(
         totalMs: Int,
@@ -1445,7 +1408,7 @@ object SoundEffectEngine {
 
                 val wave = when (ev.instrument) {
                     SynthInstrument.CELESTA_BELL -> {
-                        // Duolingo Celesta + Glockenspiel bell overtone (inharmonic 5.8x bell chime that decays fast)
+                        // Celesta fundamental + glockenspiel bell overtone
                         val bellShimmer = exp(-14.0 * progress) * 0.24 * sin(phase * 5.8)
                         val octave = exp(-7.5 * progress) * 0.34 * sin(phase * 2.0)
                         val twelfth = exp(-9.0 * progress) * 0.16 * sin(phase * 3.0)
@@ -1487,7 +1450,7 @@ object SoundEffectEngine {
                     }
 
                     SynthInstrument.RHODES_CHORD -> {
-                        // Warm Neo-Soul Fender Rhodes electric piano with gentle 5.5 Hz stereo-style tremolo
+                        // Electric piano with 5.5 Hz tremolo
                         val tine = exp(-11.0 * progress) * 0.22 * sin(phase * 3.0)
                         val warm2nd = exp(-4.5 * progress) * 0.28 * sin(phase * 2.0)
                         val tremolo = 1.0 - 0.12 * (0.5 + 0.5 * sin(2.0 * PI * 5.5 * tSec))
@@ -1521,11 +1484,7 @@ object SoundEffectEngine {
         }
     }
 
-    /**
-     * Tactile Suction-Cup Bubble Pop / Water-Drop Plop (Candy Crush / Two Dots / Lumi Axolotl style).
-     * Downward pitch sweep (`780 Hz -> 140 Hz` in 26ms) produces a crisp suction-cup pop;
-     * upward pitch whip (`280 Hz -> 940 Hz` in 38ms) produces a juicy water-drop plop!
-     */
+    /** Bubble pop / water-drop plop pitch sweep. */
     private fun mixBubblePop(
         buf: DoubleArray,
         startMs: Int,
@@ -1640,10 +1599,7 @@ object SoundEffectEngine {
         }
     }
 
-    /**
-     * Studio 3-Tap Plate Reverb (31ms, 57ms, and 89ms reflections) that gives Duolingo bells,
-     * Kalimba chords, Sci-Fi synths, and Mascot Voices lush, professional depth.
-     */
+    /** 3-tap plate reverb (31ms, 57ms, 89ms reflections). */
     private fun applyStudioReverb(buf: DoubleArray, wet: Double) {
         val d1 = (SAMPLE_RATE * 0.031).toInt()
         val d2 = (SAMPLE_RATE * 0.057).toInt()

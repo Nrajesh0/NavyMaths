@@ -1,6 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -38,11 +41,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,7 +65,7 @@ import com.example.ui.theme.LocalNumSparkPalette
 import com.example.ui.theme.NunitoFontFamily
 
 /**
- * Crisp 2026 Frosted Pause & Quick-Settings Overlay shared across all NavyMaths games and sprints.
+ * Pause and quick-settings overlay shared across Potato Math games and sprints.
  */
 @Composable
 fun GamePauseOverlay(
@@ -351,11 +356,28 @@ fun HighScorePill(
 ) {
     val palette = LocalNumSparkPalette.current
     val isNewBest = score > 0 && score > highScore
+    val popScale = remember { Animatable(1f) }
+    LaunchedEffect(isNewBest) {
+        if (isNewBest) {
+            popScale.snapTo(1.26f)
+            popScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
     Surface(
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            val s = popScale.value
+            scaleX = s
+            scaleY = s
+        },
         shape = RoundedCornerShape(12.dp),
         color = if (isNewBest) palette.amberSoft else palette.subtleSurface,
-        border = BorderStroke(1.dp, if (isNewBest) palette.amber.copy(alpha = 0.6f) else palette.border)
+        border = BorderStroke(if (isNewBest) 1.5.dp else 1.dp, if (isNewBest) palette.amber else palette.border)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -369,7 +391,7 @@ fun HighScorePill(
                 modifier = Modifier.size(14.dp)
             )
             Text(
-                text = if (isNewBest) "NEW BEST" else "HI ${maxOf(score, highScore)}",
+                text = if (isNewBest) "NEW BEST!" else "HI ${maxOf(score, highScore)}",
                 color = if (isNewBest) palette.amberDeep else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,

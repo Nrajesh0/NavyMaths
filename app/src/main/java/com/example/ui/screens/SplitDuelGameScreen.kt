@@ -159,7 +159,7 @@ fun SplitDuelGameScreen(
     val generator = remember { MathQuestionGenerator() }
 
     var stage by remember { mutableStateOf(SplitDuelStage.SETUP) }
-    var difficulty by remember { mutableStateOf(Difficulty.MEDIUM) }
+    var difficulty by remember { mutableStateOf(Difficulty.EASY) }
     var format by remember { mutableStateOf(SplitDuelFormat.FIRST_10) }
     var p1Name by remember { mutableStateOf("Player 1") }
     var p2Name by remember { mutableStateOf("Player 2") }

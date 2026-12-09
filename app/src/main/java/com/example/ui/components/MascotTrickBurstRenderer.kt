@@ -14,7 +14,7 @@ import kotlin.math.sin
 private val choreographyScratchPath = Path()
 
 /**
- * Art-style-aware, mascot-specific particle bursts accompanying each signature trick.
+ * Mascot-specific particle bursts accompanying each tap animation.
  */
 internal fun DrawScope.drawMascotTrickBurst(
     mascotId: String,

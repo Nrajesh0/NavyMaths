@@ -215,8 +215,8 @@ fun QuestCampaignRankBanner(
 }
 
 /**
- * Floating sticky chapter navigation bar (Duolingo / Brilliant style) shown while scrolling deep
- * into the 20-chapter campaign: quick prev/next chapter buttons + tap center to open the 5-Arc Atlas.
+ * Floating sticky chapter navigation bar shown while scrolling deep into the 20-chapter
+ * campaign: quick prev/next chapter buttons + tap center to open the 5-Arc Atlas.
  */
 @Composable
 fun StickyChapterNavigatorBar(
@@ -475,7 +475,7 @@ fun QuestPathConnector(
 }
 
 /**
- * Calm, editorial chapter header card with clean accent rail, crisp ink hierarchy, and star meter.
+ * Chapter header card with accent rail, typography hierarchy, and star meter.
  */
 @Composable
 fun QuestChapterHeaderBanner(
@@ -638,12 +638,12 @@ fun QuestChapterHeaderBanner(
                         val gateCaption = when {
                             showNextGateBar -> {
                                 val remaining = (meta.nextChapterStarsRequired - meta.earnedStars).coerceAtLeast(0)
-                                "All ${meta.stageCount} stages open · $remaining★ more to unlock Ch ${meta.chapter + 1}"
+                                "${meta.clearedStages}/${meta.stageCount} cleared · $remaining★ more to unlock Ch ${meta.chapter + 1}"
                             }
                             meta.nextChapterStarsRequired > 0 && meta.nextChapterUnlocked ->
-                                "All ${meta.stageCount} stages open · Ch ${meta.chapter + 1} unlocked"
+                                "${meta.clearedStages}/${meta.stageCount} cleared · Ch ${meta.chapter + 1} unlocked"
                             else ->
-                                "All ${meta.stageCount} stages open · Play in any order"
+                                "${meta.clearedStages}/${meta.stageCount} cleared · Unlocks 2 stages ahead"
                         }
                         Text(
                             text = gateCaption,
@@ -1237,7 +1237,7 @@ fun ChapterAtlasModalSheet(
 
             Spacer(Modifier.height(10.dp))
 
-            // 5-Arc Section Filter Chips (Duolingo / Brilliant section switcher)
+            // 5-Arc section filter chips
             val arcFilters = remember {
                 listOf(
                     0 to "All (20)",

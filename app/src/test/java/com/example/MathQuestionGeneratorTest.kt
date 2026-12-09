@@ -11,6 +11,7 @@ import com.example.domain.CustomDrillGenerator
 import com.example.domain.MathQuestionGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -583,7 +584,7 @@ class MathQuestionGeneratorTest {
     }
 
     @Test
-    fun `chapter wide stage unlocks and star gated chapter progression support flexible order and legacy saves`() {
+    fun `two ahead quest unlocks and star gated chapter progression support skip one and legacy saves`() {
         val catalog = com.example.data.model.QuestCampaignCatalog
         val nodes = GameCatalog.questNodes
         val ch1Nodes = nodes.filter { it.chapter == 1 }
@@ -598,43 +599,70 @@ class MathQuestionGeneratorTest {
         assertEquals(12, catalog.starsToUnlockNextChapter(19))
         assertEquals(0, catalog.starsToUnlockNextChapter(20))
 
-        // Fresh player: ALL 4 stages in Ch 1 are open immediately, Ch 2 is locked
+        // Fresh player: ONLY the first 2 stages of Ch 1 are open (NOT all 4!), Ch 2 is locked
         val freshStars = emptyMap<String, Int>()
         assertEquals(setOf(1), catalog.computeUnlockedChapters(freshStars))
-        assertTrue(ch1Nodes.all { catalog.isNodeUnlocked(it, freshStars) })
+        assertTrue(catalog.isNodeUnlocked(ch1Nodes[0], freshStars))
+        assertTrue(catalog.isNodeUnlocked(ch1Nodes[1], freshStars))
+        assertFalse(catalog.isNodeUnlocked(ch1Nodes[2], freshStars))
+        assertFalse(catalog.isNodeUnlocked(ch1Nodes[3], freshStars))
         assertTrue(ch2Nodes.none { catalog.isNodeUnlocked(it, freshStars) })
+        assertNotNull(catalog.lockedReasonForNode(ch1Nodes[2], freshStars))
 
-        // Flexible order: 5★ in Ch 1 (skipping stages 2 & 3) still keeps Ch 2 locked
-        val fiveStarsCh1 = mapOf("q_1_1" to 3, "q_1_4" to 2)
+        // Clearing Stage 1 opens Stage 3 (2 ahead of Stage 1), while Stage 4 stays locked
+        val clearedStage1 = mapOf("q_1_1" to 2)
+        assertTrue(catalog.isNodeUnlocked(ch1Nodes[2], clearedStage1))
+        assertFalse(catalog.isNodeUnlocked(ch1Nodes[3], clearedStage1))
+
+        // Clearing Stage 2 (even skipping Stage 1) opens Stages 3 & 4 (2 ahead of Stage 2)
+        val skippedStage1 = mapOf("q_1_2" to 2)
+        assertTrue(catalog.isNodeUnlocked(ch1Nodes[2], skippedStage1))
+        assertTrue(catalog.isNodeUnlocked(ch1Nodes[3], skippedStage1))
+
+        // 5★ in Ch 1 keeps Ch 2 locked
+        val fiveStarsCh1 = mapOf("q_1_1" to 3, "q_1_2" to 2)
         assertEquals(setOf(1), catalog.computeUnlockedChapters(fiveStarsCh1))
         assertFalse(catalog.isChapterUnlocked(2, fiveStarsCh1))
 
-        // Earning 6★ in Ch 1 across any stages unlocks ALL stages of Ch 2
-        val sixStarsCh1 = mapOf("q_1_1" to 3, "q_1_4" to 3)
+        // Earning 6★ in Ch 1 unlocks Ch 2 — opening ONLY the first 2 stages of Ch 2 (not all 4!)
+        val sixStarsCh1 = mapOf("q_1_1" to 3, "q_1_2" to 3)
         assertEquals(setOf(1, 2), catalog.computeUnlockedChapters(sixStarsCh1))
-        assertTrue(ch2Nodes.all { catalog.isNodeUnlocked(it, sixStarsCh1) })
+        assertTrue(catalog.isNodeUnlocked(ch2Nodes[0], sixStarsCh1))
+        assertTrue(catalog.isNodeUnlocked(ch2Nodes[1], sixStarsCh1))
+        assertFalse(catalog.isNodeUnlocked(ch2Nodes[2], sixStarsCh1))
+        assertFalse(catalog.isNodeUnlocked(ch2Nodes[3], sixStarsCh1))
         assertTrue(ch3Nodes.none { catalog.isNodeUnlocked(it, sixStarsCh1) })
 
-        // 9-stage chapter star gate: 11★ in Ch 3 keeps Ch 4 locked, 12★ unlocks all 9 stages of Ch 4
+        // 9-stage chapter star gate: 11★ in Ch 3 keeps Ch 4 locked; 12★ unlocks ONLY first 2 stages of Ch 4
         val ch3Ids = ch3Nodes.map { it.id }
         val elevenStarsCh3 = sixStarsCh1 + mapOf(
-            "q_2_1" to 3, "q_2_4" to 3,
-            ch3Ids[0] to 3, ch3Ids[2] to 3, ch3Ids[5] to 3, ch3Ids[8] to 2
+            "q_2_1" to 3, "q_2_2" to 3,
+            ch3Ids[0] to 3, ch3Ids[1] to 3, ch3Ids[2] to 3, ch3Ids[3] to 2
         )
         assertEquals(setOf(1, 2, 3), catalog.computeUnlockedChapters(elevenStarsCh3))
         assertFalse(catalog.isChapterUnlocked(4, elevenStarsCh3))
+        // In Ch 3, furthest clear is index 3 -> indices 0..5 unlocked, indices 6..8 still locked!
+        assertTrue(catalog.isNodeUnlocked(ch3Nodes[5], elevenStarsCh3))
+        assertFalse(catalog.isNodeUnlocked(ch3Nodes[6], elevenStarsCh3))
 
-        val twelveStarsCh3 = elevenStarsCh3 + (ch3Ids[8] to 3)
+        val twelveStarsCh3 = elevenStarsCh3 + (ch3Ids[3] to 3)
         assertEquals(setOf(1, 2, 3, 4), catalog.computeUnlockedChapters(twelveStarsCh3))
-        assertTrue(ch4Nodes.all { catalog.isNodeUnlocked(it, twelveStarsCh3) })
+        assertTrue(catalog.isNodeUnlocked(ch4Nodes[0], twelveStarsCh3))
+        assertTrue(catalog.isNodeUnlocked(ch4Nodes[1], twelveStarsCh3))
+        assertFalse(catalog.isNodeUnlocked(ch4Nodes[2], twelveStarsCh3))
+        assertFalse(catalog.isNodeUnlocked(ch4Nodes[8], twelveStarsCh3))
 
-        // Update safety: existing player who reached Ch 2 under old 1★ sequential rules stays unlocked
+        // Update safety: existing player who cleared q_2_1 keeps q_2_1 unlocked + next 2 (q_2_2, q_2_3), q_2_4 locked
         val legacySave = mapOf(
             "q_1_1" to 1, "q_1_2" to 1, "q_1_3" to 1, "q_1_4" to 1,
             "q_2_1" to 1
         )
         assertEquals(setOf(1, 2), catalog.computeUnlockedChapters(legacySave))
-        assertTrue(ch2Nodes.all { catalog.isNodeUnlocked(it, legacySave) })
+        assertTrue(ch1Nodes.all { catalog.isNodeUnlocked(it, legacySave) })
+        assertTrue(catalog.isNodeUnlocked(ch2Nodes[0], legacySave))
+        assertTrue(catalog.isNodeUnlocked(ch2Nodes[1], legacySave))
+        assertTrue(catalog.isNodeUnlocked(ch2Nodes[2], legacySave))
+        assertFalse(catalog.isNodeUnlocked(ch2Nodes[3], legacySave))
     }
 
     @Test
@@ -815,85 +843,95 @@ class MathQuestionGeneratorTest {
     }
 
     @Test
-    fun `aurelia stays preserved in catalog while hidden from shop and ui themes when disabled and unhides with getlimited2`() {
+    fun `aurelia is scheduled for Dec 15 8 AM to Jan 15 with paid gear, 2 free gift UI themes, and 3-open cap`() {
         GameCatalog.resetHiddenEventOverridesForTesting()
         try {
-            assertFalse(GameCatalog.SHOW_AURELIA_EVENT)
-            assertFalse(GameCatalog.isAureliaEventActive)
+            assertTrue(GameCatalog.SHOW_AURELIA_EVENT)
+            assertTrue(GameCatalog.isAureliaEventActive)
+            assertTrue(GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES)
+            assertEquals(8, GameCatalog.AURELIA_EVENT_START_HOUR)
+            assertEquals(3, GameCatalog.AURELIA_PROMO_MAX_POPUPS)
             assertEquals("GETLIMITED2", GameCatalog.LIMITED_2_PROMO_CODE)
-            val trialMascots = GameCatalog.mascots.filter { it.isTrial }
-            assertEquals(1, trialMascots.size)
-            val aurelia = trialMascots.first()
-            assertEquals(GameCatalog.AURELIA_MASCOT_ID, aurelia.id)
-            assertEquals(0, aurelia.costCoins)
+
+            val aurelia = GameCatalog.mascots.first { it.id == GameCatalog.AURELIA_MASCOT_ID }
+            assertEquals("Aurelia", aurelia.name)
+            assertEquals(5500, aurelia.costCoins)
+            assertEquals("+25% All Rewards", aurelia.perkLabel)
             assertTrue(aurelia.isLimitedTime)
+            assertFalse(aurelia.isTrial)
 
-            val tiara = GameCatalog.rewards.first { it.id == "hat_sun_diadem" }
-            assertEquals(0, tiara.costCoins)
-            assertEquals(GameCatalog.AURELIA_MASCOT_ID, tiara.exclusiveMascotId)
+            // Hidden before Dec 15 8:00 AM and after Jan 15; live during Dec 15 8:00 AM – Jan 15
+            GameCatalog.overrideCalendarForTesting = Triple(12, 15, 7)
+            assertFalse(GameCatalog.isAureliaBannerOpenNow())
+            assertFalse(GameCatalog.isMascotVisibleInShop(aurelia, isOwned = false, firstSeenEpochDay = 100L, todayEpochDay = 20_000L))
 
-            val aureliaGearIds = listOf(
+            GameCatalog.overrideCalendarForTesting = Triple(12, 15, 8)
+            assertTrue(GameCatalog.isAureliaBannerOpenNow())
+            assertTrue(GameCatalog.isMascotVisibleInShop(aurelia, isOwned = false, firstSeenEpochDay = 100L, todayEpochDay = 20_000L))
+
+            // All Aurelia equip (hats, FX, coats, title) is for sale (> 0 coins) while banner is open
+            val aureliaPaidGearIds = listOf(
+                "hat_sun_diadem",
                 "hat_floral_braid_crown",
                 "hat_pascal_pal",
                 "fx_lantern_flotilla",
                 "fx_sundrop_petals",
                 "color_sundrop_silk",
                 "color_twilight_lagoon",
-                "fx_sky_lanterns",
-                "fx_sundrop_bloom",
                 "title_sundrop_luminary"
             )
-            aureliaGearIds.forEach { id ->
+            aureliaPaidGearIds.forEach { id ->
                 val reward = GameCatalog.rewards.first { it.id == id }
                 assertEquals(GameCatalog.AURELIA_MASCOT_ID, reward.exclusiveMascotId)
-                assertTrue("Expected $id to cost > 0 coins", reward.costCoins > 0)
-                assertFalse(
-                    "Expected Aurelia item $id to be hidden while isAureliaEventActive is false",
-                    GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID, id), 20_000L, 20_000L)
-                )
-            }
-
-            assertFalse(
-                "Expected Aurelia to be hidden from shop while isAureliaEventActive is false",
-                GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
-            )
-            assertEquals(
-                com.example.ui.theme.AppThemeAtmosphere.NONE,
-                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
-            )
-            assertEquals(
-                com.example.ui.theme.AppThemeAtmosphere.NONE,
-                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
-            )
-
-            // Unhiding Limited #2 via GETLIMITED2 flag makes Aurelia, her items, themes, and quips available
-            GameCatalog.aureliaUnhiddenByCode = true
-            assertTrue(GameCatalog.isAureliaEventActive)
-            assertTrue(
-                GameCatalog.isMascotVisibleInShop(aurelia, isOwned = true, firstSeenEpochDay = 20_000L, todayEpochDay = 20_000L)
-            )
-            aureliaGearIds.forEach { id ->
-                val reward = GameCatalog.rewards.first { it.id == id }
+                assertTrue("Expected Aurelia equip $id to be for sale (> 0c)", reward.costCoins > 0)
                 assertTrue(
-                    "Expected Aurelia item $id to be visible after GETLIMITED2",
+                    "Expected Aurelia equip $id to be visible while banner is open",
                     GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.AURELIA_MASCOT_ID), 20_000L, 20_000L)
                 )
             }
+
+            // Both Aurelia Full-App UI themes are FREE gifts by default
+            GameCatalog.aureliaGiftThemeIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertEquals(com.example.data.model.RewardCategory.THEME, reward.category)
+                assertEquals(GameCatalog.AURELIA_MASCOT_ID, reward.exclusiveMascotId)
+                assertEquals(0, reward.costCoins)
+                assertTrue("Expected Aurelia UI theme $id to be marked isGift", reward.isGift)
+            }
+
             assertEquals(
                 com.example.ui.theme.AppThemeAtmosphere.AURELIA_LANTERN_NIGHT,
-                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sky_lanterns")
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.AURELIA_THEME_LANTERN_NIGHT_ID)
             )
             assertEquals(
                 com.example.ui.theme.AppThemeAtmosphere.AURELIA_SUNDROP_BLOOM,
-                com.example.ui.theme.AppThemeAtmosphere.fromThemeId("fx_sundrop_bloom")
+                com.example.ui.theme.AppThemeAtmosphere.fromThemeId(GameCatalog.AURELIA_THEME_SUNDROP_BLOOM_ID)
             )
+
+            // Verify Dec 15 8 AM – Jan 15 calendar boundaries and 3-open popup cap
+            assertFalse(GameCatalog.isDateWithinAureliaWindow(12, 14, 23))
+            assertFalse(GameCatalog.isDateWithinAureliaWindow(12, 15, 7))
+            assertTrue(GameCatalog.isDateWithinAureliaWindow(12, 15, 8))
+            assertTrue(GameCatalog.isDateWithinAureliaWindow(12, 31, 23))
+            assertTrue(GameCatalog.isDateWithinAureliaWindow(1, 1, 0))
+            assertTrue(GameCatalog.isDateWithinAureliaWindow(1, 15, 23))
+            assertFalse(GameCatalog.isDateWithinAureliaWindow(1, 16, 0))
+            assertFalse(GameCatalog.isDateWithinAureliaWindow(7, 4, 12))
+
+            assertFalse(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 0, month = 12, dayOfMonth = 15, hourOfDay = 7))
+            assertTrue(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 0, month = 12, dayOfMonth = 15, hourOfDay = 8))
+            assertTrue(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 1, month = 12, dayOfMonth = 20, hourOfDay = 12))
+            assertTrue(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 2, month = 1, dayOfMonth = 15, hourOfDay = 20))
+            assertFalse(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 3, month = 12, dayOfMonth = 15, hourOfDay = 8))
+            assertFalse(GameCatalog.shouldShowAureliaPromoPopup(isOwned = true, shownCount = 0, month = 12, dayOfMonth = 15, hourOfDay = 8))
+            assertFalse(GameCatalog.shouldShowAureliaPromoPopup(isOwned = false, shownCount = 0, month = 1, dayOfMonth = 16, hourOfDay = 0))
         } finally {
             GameCatalog.resetHiddenEventOverridesForTesting()
         }
     }
 
     @Test
-    fun `ella is hidden by default as 3rd limited character and unhides via getlimited3 with 8 exclusives 2 UI themes and 8 playful replies`() {
+    fun `ella is hidden by default as 3rd limited character with paid gear and 2 free gift UI themes when unhidden via getlimited3`() {
         GameCatalog.resetHiddenEventOverridesForTesting()
         try {
             assertFalse(GameCatalog.SHOW_CINDERELLA_EVENT)
@@ -912,22 +950,31 @@ class MathQuestionGeneratorTest {
             assertFalse(GameCatalog.isMascotVisibleInShop(ella, isOwned = false, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
             assertFalse(GameCatalog.isMascotVisibleInShop(ella, isOwned = true, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
 
-            val ellaGearIds = listOf(
+            val ellaPaidGearIds = listOf(
                 "hat_glass_tiara",
                 "hat_bibbidi_fascinator",
                 "fx_fairy_godmother",
                 "fx_midnight_chime",
-                GameCatalog.CINDERELLA_THEME_MIDNIGHT_BALL_ID,
-                GameCatalog.CINDERELLA_THEME_GLASS_SLIPPER_ID,
                 "color_midnight_waltz",
                 "color_pink_blossom_gown",
                 "title_midnight_royalty"
             )
-            ellaGearIds.forEach { id ->
+            val ellaThemeIds = GameCatalog.cinderellaGiftThemeIds
+            val ellaAllIds = ellaPaidGearIds + ellaThemeIds
+
+            ellaPaidGearIds.forEach { id ->
                 val reward = GameCatalog.rewards.first { it.id == id }
                 assertEquals(GameCatalog.CINDERELLA_MASCOT_ID, reward.exclusiveMascotId)
                 assertTrue("Expected Ella item $id description to start with Ella Exclusive", reward.description.startsWith("Ella Exclusive"))
+                assertTrue("Expected Ella paid gear $id to cost > 0 coins", reward.costCoins > 0)
                 assertFalse("Expected Ella item $id to be hidden by default", GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.CINDERELLA_MASCOT_ID, id), dayZero, dayZero))
+            }
+            ellaThemeIds.forEach { id ->
+                val reward = GameCatalog.rewards.first { it.id == id }
+                assertEquals(GameCatalog.CINDERELLA_MASCOT_ID, reward.exclusiveMascotId)
+                assertEquals(0, reward.costCoins)
+                assertTrue("Expected Ella UI theme $id to be marked isGift", reward.isGift)
+                assertFalse("Expected Ella theme $id to be hidden by default", GameCatalog.isRewardVisibleInShop(reward, setOf(GameCatalog.CINDERELLA_MASCOT_ID, id), dayZero, dayZero))
             }
 
             assertEquals(
@@ -945,10 +992,9 @@ class MathQuestionGeneratorTest {
             assertTrue(GameCatalog.isMascotVisibleInShop(ella, isOwned = false, firstSeenEpochDay = dayZero, todayEpochDay = dayZero))
             assertTrue(GameCatalog.isMascotVisibleInShop(ella, isOwned = true, firstSeenEpochDay = dayZero, todayEpochDay = dayZero + 120))
 
-            ellaGearIds.forEach { id ->
+            ellaAllIds.forEach { id ->
                 val reward = GameCatalog.rewards.first { it.id == id }
                 assertTrue("Expected Ella item $id to be visible after GETLIMITED3", GameCatalog.isRewardVisibleInShop(reward, emptySet(), dayZero, dayZero))
-                assertTrue("Expected Ella item $id to cost > 0 coins", reward.costCoins > 0)
             }
 
             assertEquals(
@@ -965,7 +1011,7 @@ class MathQuestionGeneratorTest {
             }.toSet()
             assertEquals(8, replies.size)
 
-            ellaGearIds.forEach { id ->
+            ellaAllIds.forEach { id ->
                 val itemName = GameCatalog.rewards.first { it.id == id }.name
                 val reaction = com.example.data.model.CompanionVoice.outfitReaction(GameCatalog.CINDERELLA_MASCOT_ID, itemName, 0)
                 assertTrue("Expected bespoke Ella reaction for $itemName", reaction.isNotBlank())

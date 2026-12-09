@@ -18,17 +18,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * CINDERELLA ("mascot_cinderella"): Midnight Princess
- *
- * Ground-up couture storybook Canvas renderer engineered with luxury proportions & silk physics:
- * - Sculpted asymmetrical side-parted golden honey waves, temple tendrils & coiled royal chignon
- *   encircled by a beveled sapphire satin headband
- * - Heart-oval porcelain portrait with airbrushed blush, winged sapphire eyes & rose-petal lips
- * - Slender anatomical neck, black velvet choker with gold-pearl cameo & pearl drop earrings
- * - Pleated off-the-shoulder translucent organza bertha collar over a princess-seamed corset
- * - Billowing satin ballgown with chiaroscuro fold shading, downward-draped ivory hip panniers &
- *   frothy scalloped petticoat peeking above unmistakable faceted Crystal Glass Slippers
- * - Continuous tapered arms in ivory opera gloves wielding a spinning prism-star Bibbidi wand
+ * Ella ("mascot_cinderella") midnight princess Canvas renderer:
+ * - Side-parted honey waves, coiled chignon, and beveled sapphire headband
+ * - Velvet choker with cameo, pearl earrings, and pleated organza collar
+ * - Satin ballgown with fold shading, draped hip panniers, petticoat, and crystal slippers
+ * - Ivory opera-gloved arms holding an animated starlight wand
  */
 private val cindyScratchPathA = Path()
 private val cindyScratchPathB = Path()
@@ -319,9 +313,7 @@ internal fun DrawScope.drawCinderellaMascot(
     // Secondary fabric lag from horizontal glide or tilt momentum
     val velocityLag = (-shiftX * 0.34f - (tiltDeg / 360f) * 0.14f).coerceIn(-0.08f, 0.08f) * w
 
-    // =========================================================================
-    // 0. BALLROOM MARBLE REFLECTION & GOLDEN FAIRY CREST AURA
-    // =========================================================================
+    // Ground floor reflection and midnight crest aura
     val shScale = (1f - jumpVal * 0.18f - (-floatY / h).coerceAtLeast(0f) * 0.80f).coerceIn(0.48f, 1f)
     val groundY = h * 0.916f
     if (cache != null && extraPose <= 0.001f) {
@@ -404,9 +396,7 @@ internal fun DrawScope.drawCinderellaMascot(
         val waistY = shoulderY + h * 0.118f * squashY
         val hemY = h * 0.862f + dy * 0.60f
 
-        // =========================================================================
-        // 1. COUTURE CHIGNON BUN UPDO, SAPPHIRE SATIN HEADBAND & NAPE LOCKS
-        // =========================================================================
+        // Chignon bun updo, satin headband, and back hair silhouette
         val bunCenter = Offset(cx, headTop - headR * 0.28f)
         val bunRx = headR * 0.47f
         val bunRy = headR * 0.36f
@@ -512,9 +502,7 @@ internal fun DrawScope.drawCinderellaMascot(
             style = Stroke(width = contourW * 0.88f)
         )
 
-        // =========================================================================
-        // 2. CRYSTAL GLASS SLIPPERS (Distinct faceted heels peeking cleanly beneath front hem)
-        // =========================================================================
+        // Crystal slippers peeking beneath the front hem
         val slipperReveal = (0.86f + jumpVal * 0.14f + extraPose * 0.14f).coerceIn(0.84f, 1.0f)
         val waltzFootWave = sin(fxPhase * 1.4f) * h * 0.009f * (0.55f + extraPose)
         val slipperY = hemY + h * (0.018f + (jumpVal + extraPose) * 0.016f)
@@ -533,9 +521,7 @@ internal fun DrawScope.drawCinderellaMascot(
             outlineColor = Color(0xFF1D4ED8)
         )
 
-        // =========================================================================
-        // 3. ROYAL BALLGOWN SKIRT, CHIAROSCURO SILK FOLDS & IVORY HIP PANNIERS
-        // =========================================================================
+        // Ballgown skirt, silk fold shading, and hip panniers
         val skirtFlare = 1f + jumpVal * 0.075f + extraPose * 0.10f
         val skirtW = w * 0.305f * squashX * skirtFlare
         val gownSway = sin(fxPhase * 1.25f) * w * (0.014f + extraPose * 0.020f) + velocityLag
@@ -760,9 +746,7 @@ internal fun DrawScope.drawCinderellaMascot(
             drawStarSpark(Offset(sx, sy), w * 0.019f * tw, Color.White.copy(alpha = 0.90f * tw))
         }
 
-        // =========================================================================
-        // 4. ANATOMICAL NECK, BLACK VELVET CHOKER & OFF-SHOULDER CHIFFON BERTHA
-        // =========================================================================
+        // Neck, choker, and off-shoulder bertha collar
         val neckPath = cindyScratchPathB.apply {
             rewind()
             moveTo(cx - w * 0.025f, chinY - h * 0.012f)
@@ -801,9 +785,7 @@ internal fun DrawScope.drawCinderellaMascot(
         drawCircle(champagneGold, w * 0.009f, Offset(cx, chokerY + h * 0.006f))
         drawCircle(Color.White, w * 0.0055f, Offset(cx, chokerY + h * 0.006f))
 
-        // =========================================================================
-        // 5. NATURAL CURVED OPERA-GLOVED ARMS & PLEATED OFF-SHOULDER CHIFFON COLLAR
-        // =========================================================================
+        // Curved gloved arms, pleated shoulder collar, and wand
         val castLift = (if (isHappy || isTrickExcited) 1f else extraPose).coerceIn(0f, 1f)
         val leftShoulder = Offset(cx - w * 0.098f * squashX, shoulderY + h * 0.020f)
         val rightShoulder = Offset(cx + w * 0.098f * squashX, shoulderY + h * 0.020f)
@@ -862,7 +844,7 @@ internal fun DrawScope.drawCinderellaMascot(
             style = Stroke(contourW * 0.50f)
         )
 
-        // Right arm (her left): smooth sweeping conductor curve holding the spinning Bibbidi Star Wand
+        // Right arm (her left): smooth sweeping curve holding the spinning star wand
         val wandArcX = sin(fxPhase * 1.12f) * w * 0.016f
         val wandArcY = cos(fxPhase * 1.12f) * h * 0.012f
         val rightHandPos = Offset(
@@ -959,7 +941,7 @@ internal fun DrawScope.drawCinderellaMascot(
         drawCircle(champagneGold, w * 0.011f, Offset(cx, shoulderY + h * 0.046f))
         drawCircle(Color.White, w * 0.006f, Offset(cx, shoulderY + h * 0.046f))
 
-        // ENCHANTED BIBBIDI-BOBBIDI STAR WAND & SWIRLING FAIRY RIBBON
+        // Star wand & swirling fairy ribbon
         val wandTip = Offset(
             rightHandPos.x + w * 0.068f + sin(fxPhase * 1.6f) * w * 0.008f,
             rightHandPos.y - h * (0.112f + sin(fxPhase * 2.0f) * 0.010f)
@@ -1038,9 +1020,7 @@ internal fun DrawScope.drawCinderellaMascot(
             style = Stroke(width = (w * (0.014f + extraPose * 0.010f)).coerceAtLeast(1.1f), cap = StrokeCap.Round)
         )
 
-        // =========================================================================
-        // 6. PORCELAIN FACE, PEARL DROP EARRINGS & LUSH SAPPHIRE EYES
-        // =========================================================================
+        // Face, pearl earrings, and sapphire eyes
         // Twin Pearl Drop Earrings (gold stud + luminous pearl drop)
         for (earSide in listOf(-1f, 1f)) {
             val ex = cx + earSide * headR * 0.89f
@@ -1312,10 +1292,7 @@ internal fun DrawScope.drawCinderellaMascot(
             }
         }
 
-        // =========================================================================
-        // 7. SCULPTED ASYMMETRICAL SIDE-PARTED WAVES & TEMPLE CURL TENDRILS
-        //    (Authentic iconic parted sweep rather than flat bowl bangs!)
-        // =========================================================================
+        // Asymmetrical side-parted waves & temple curls
         fun DrawScope.drawAsymmetricBangsLocal() {
             // Major sculpted sweep starting from a high left side-part and curving cleanly across the forehead & right temple
             val majorSweep = cindyScratchPathA.apply {
@@ -1365,9 +1342,7 @@ internal fun DrawScope.drawCinderellaMascot(
             drawAsymmetricBangsLocal()
         }
 
-        // =========================================================================
-        // 8. EQUIPPABLE HATS (Anchored harmoniously atop her coiffure & headband)
-        // =========================================================================
+        // Equippable hats anchored atop her coiffure and headband
         if (effectiveHat == "hat_none") {
             drawStarSpark(Offset(cx, headTop - headR * 0.42f), w * 0.028f, champagneGold)
         } else {
@@ -1385,9 +1360,7 @@ internal fun DrawScope.drawCinderellaMascot(
         }
     }
 
-    // =========================================================================
-    // 9. FOREGROUND FLOATING GOLDEN BIBBIDI STARLIGHT MOTES
-    // =========================================================================
+    // Foreground floating golden starlight motes
     val twoPi = (2.0 * PI).toFloat()
     for (i in 0 until 4) {
         val norm = ((fxPhase / twoPi) + i * 0.25f) % 1f
@@ -1403,9 +1376,8 @@ internal fun DrawScope.drawCinderellaMascot(
 }
 
 /**
- * High-contrast Swarovski-inspired Couture Stiletto High-Heel Pump with an open d'Orsay foot
- * collar (with visible inner insole depth), needle-thin vertical stiletto heel spike, high arched
- * bridge, sharp pointed toe box, and faceted crystal butterfly-bow brooch on the vamp.
+ * Faceted crystal stiletto pump with open d'Orsay foot collar, slender vertical heel,
+ * arched bridge, pointed toe box, and butterfly-bow brooch on the vamp.
  */
 internal fun DrawScope.drawCrystalGlassSlipper(
     center: Offset,
@@ -1484,7 +1456,7 @@ internal fun DrawScope.drawCrystalGlassSlipper(
         style = Stroke(width = (strokeBase * 0.65f).coerceAtLeast(0.7f), join = StrokeJoin.Round)
     )
 
-    // 2. Main Couture Stiletto Pump Silhouette:
+    // 2. Main crystal pump silhouette:
     // High heel counter -> deep low-cut vamp throat -> acute diamond-pointed toe -> flat sole pad ->
     // high dramatic stiletto arch gap -> needle-thin vertical stiletto heel spike
     val pumpPath = cindyScratchPathC.apply {
@@ -1528,7 +1500,7 @@ internal fun DrawScope.drawCrystalGlassSlipper(
         color = CINDY_SLIPPER_COLORS[1].copy(alpha = 0.88f * alpha)
     )
 
-    // 3. Internal Swarovski prism facet lines along heel cup, arch bridge & pointed toe box
+    // 3. Internal prism facet lines along heel cup, arch bridge, and pointed toe box
     val facetW = (size * 0.028f).coerceAtLeast(0.6f)
     drawLine(
         color = Color.White.copy(alpha = 0.90f * alpha),
@@ -1564,7 +1536,7 @@ internal fun DrawScope.drawCrystalGlassSlipper(
         style = Stroke(width = (strokeBase * 0.44f).coerceAtLeast(0.55f), join = StrokeJoin.Round)
     )
 
-    // 5. Iconic Crystal Butterfly-Bow Brooch perched on the front vamp throat
+    // Crystal butterfly-bow brooch perched on the front vamp throat
     val broochCenter = Offset(center.x + dir * sw * 0.18f, center.y + sh * 0.03f)
     val bw = sw * 0.18f
     val bh = sh * 0.16f
@@ -1859,8 +1831,7 @@ internal fun DrawScope.drawGlassSlipperTiara(
 }
 
 /**
- * Cinderella Exclusive Hat ("hat_bibbidi_fascinator"): Bibbidi Silk Bow — sculpted double
- * satin sapphire bow accented with a champagne pearl clasp and twin crystal starlets.
+ * Ella hat ("hat_bibbidi_fascinator"): double satin sapphire bow with a pearl clasp and twin crystal starlets.
  */
 internal fun DrawScope.drawBibbidiCircletHat(
     cx: Float,
@@ -1905,7 +1876,7 @@ internal fun DrawScope.drawBibbidiCircletHat(
 }
 
 /**
- * Cinderella Exclusive Live FX ("fx_fairy_godmother") — Back Dual-Strand Golden Bibbidi Magic Ribbon Veil.
+ * Ella live FX ("fx_fairy_godmother"): back dual-strand golden magic ribbon veil.
  */
 internal fun DrawScope.drawFairyGodmotherFxBehind(
     cx: Float,
@@ -1950,7 +1921,7 @@ internal fun DrawScope.drawFairyGodmotherFxBehind(
 }
 
 /**
- * Cinderella Exclusive Live FX ("fx_fairy_godmother") — Foreground Swirling Golden Fairy Stardust.
+ * Ella exclusive FX ("fx_fairy_godmother"): foreground swirling golden stardust.
  */
 internal fun DrawScope.drawFairyGodmotherFxFront(
     w: Float,
@@ -1998,7 +1969,7 @@ internal fun DrawScope.drawFairyGodmotherFxFront(
 }
 
 /**
- * Cinderella Exclusive Live FX ("fx_midnight_chime") — Back Rotating XII Clock Mandala Aura.
+ * Ella exclusive FX ("fx_midnight_chime"): back rotating XII clock mandala aura.
  */
 internal fun DrawScope.drawMidnightChimeFxBehind(
     cx: Float,
@@ -2033,7 +2004,7 @@ internal fun DrawScope.drawMidnightChimeFxBehind(
 }
 
 /**
- * Cinderella Exclusive Live FX ("fx_midnight_chime") — Foreground Midnight Chime Sparks & Floating Slipper Gleams.
+ * Ella exclusive FX ("fx_midnight_chime"): foreground chime sparks and floating slipper gleams.
  */
 internal fun DrawScope.drawMidnightChimeFxFront(
     w: Float,

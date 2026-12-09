@@ -1,18 +1,21 @@
 <div align="center">
 
-<img src="app/src/main/res/drawable/ic_launcher_potato_full.png" alt="Potato" width="88" />
+<img src="app/src/main/res/drawable/ic_launcher_potato_full.png" alt="Potato Math" width="88" />
 
-# Potato
+# Potato Math
 
-**Offline mental math trainer, 20-chapter campaign, arcade mini-games, and companion studio for Android.**
+**Offline mental math trainer, 20-chapter campaign, arcade mini-games, backup/restore, and 2D companion studio for Android.**
 
-Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`2.5`
+Kotlin `2.4.21` · Jetpack Compose (Material 3) · Room `2.7.0` · API `24–36` · v`4.8` · `AGPL-3.0-only`
 
 </div>
 
 ---
 
-Potato (`com.aistudio.numspark.vxkrmq`) is an offline Android mental arithmetic trainer crafted by Navya. All question generation, AI bot pacing, database storage, local reminders, and procedural sound synthesis run directly on-device with no accounts, ads, or internet permission.
+Potato Math (`com.aistudio.numspark.vxkrmq`) is a 100% offline Android mental arithmetic trainer crafted by Navya. All question generation, AI bot pacing, database storage, local reminders, speech-answer parsing, and procedural audio synthesis run directly on-device with no accounts, ads, trackers, or internet permission.
+
+- **License:** [GNU Affero General Public License v3.0 (`AGPL-3.0-only`)](LICENSE)
+- **Privacy Policy:** [docs/privacy-policy.html](docs/privacy-policy.html) · [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
 
 ---
 
@@ -21,8 +24,9 @@ Potato (`com.aistudio.numspark.vxkrmq`) is an offline Android mental arithmetic 
 - **10 Operation Modes**: `All Mix`, `Add (+)`, `Sub (−)`, `Mul (×)`, `Div (÷)`, `Squares (x²)`, `Percent (%)`, `Roots & Cubes (√³)`, `Missing (?=)`, and `2-Step Chains`.
 - **Anti-Repetition & Pattern Breaking**: Canonical per-session deduplication, a 140-question cross-session ring buffer, answer/operand echo filtering, commutative operand swapping (`+`/`×`), and balanced mixed topic rotation.
 - **Spaced Repetition & Mistake Coach**: Missed problems automatically resurface 4–6 questions later with a `REVIEW` tag, and post-session summaries list missed items with step-by-step mental math hints.
+- **Memory Vault & Mistake Notebook**: Spaced-repetition mastery decks (tables, squares, cubes, fractions↔%) and a tracked Mistake Notebook with redemption streaks.
 - **Dynamic Speed Tiers & Fever Mode**: Momentum advances through **Speed Tiers 1–4**; consecutive first-try answers trigger **Fever Mode** (`2×` at `5×`, `3×` at `10×`, `4×` at `15×`), paired with a 3-try retry allowance before locking in a miss.
-- **Custom Ergonomics**: Built-in tactile keypad with toggleable **Auto-Submit**, **Haptics**, and automatic pause when backgrounded.
+- **Custom Ergonomics**: Built-in tactile keypad with Standard or Calculator row layouts, toggleable **Auto-Submit**, **Haptics**, and automatic pause when backgrounded.
 
 ---
 
@@ -76,7 +80,7 @@ Configure custom lower/upper bounds (`minA..maxA`, `minB..maxB`), toggle **negat
 
 ## 20-Chapter Quest Campaign (`170 Stages` · `510 Stars`)
 
-A monotonic **Beginner → Pro** 20-chapter campaign divided into **5 Arcs**. Chapters 1–2 contain 4 starter stages each (`8` stages total); Chapters 3–20 contain 9 stages each (including a mid-chapter mini-boss and a chapter boss), for **170 stages** and **20 Chapter Milestone Chests**. Instead of inventing lengthy formulas for every stage, the campaign focuses on what competitive exam and quant toppers actually use: **Memorize & Recall reference sheets** (teen tables, `11²–40²`, `1³–20³`, fraction↔% equivalents), ~15 genuinely fast **Quick Shortcuts**, and pure timed **Speed, Accuracy, Streak & Stamina** drills to build muscle memory.
+A monotonic **Beginner → Pro** 20-chapter campaign divided into **5 Arcs**. Chapters 1–2 contain 4 starter stages each (`8` stages total); Chapters 3–20 contain 9 stages each (including a mid-chapter mini-boss and a chapter boss), for **170 stages** and **20 Chapter Milestone Chests**, plus adaptive assist after repeated attempts.
 
 | Arc | Chapters | Difficulty | Focus |
 | :--- | :--- | :--- | :--- |
@@ -86,14 +90,12 @@ A monotonic **Beginner → Pro** 20-chapter campaign divided into **5 Arcs**. Ch
 | **Arc IV · Exam Pace** | Ch 13–16 (`Nimbus Spire` → `Nova Summit`) | `Hard → Expert` | Exam `%` eighths (`12.5%`–`87.5%`), `2×2` products, `31²–50²` & `13³–20³` recall, 5-min marathon |
 | **Arc V · Pro Gauntlet** | Ch 17–20 (`Eclipse Keep` → `Astral Crown`) | `Expert` | 3–5 min Expert endurance, `14×–18×` streaks, `94%–95%` accuracy gates & **Omega Potato** boss |
 
-Includes a clean top bar (`Ch X/20` Atlas switcher), **Sticky Chapter Bar** while scrolling, **5-Arc Campaign Atlas** (with **Campaign Ranks** and active-stage jump), live in-run star/accuracy HUD, post-run goal checklists, and **1-tap Next Stage** progression.
-
 ---
 
 ## Arcade Mini-Games & Bot Arena
 
 ### 5 Mini-Games
-- **Math Drop** — 3-lane falling expressions with 3 hearts, Golden Freeze blocks, and scaling drop speed.
+- **Math Drop** — 3-lane falling expressions with 3 hearts, Golden Freeze & Lives Drop blocks, optional **on-device Voice Mode**, scaling drop speed, and high-score celebration animations.
 - **True/False Blitz** — Rapid equation truth checks under countdown pressure.
 - **Target Matrix** — Tap every cell on the grid whose expression equals the round target.
 - **Operator Rush** — Identify the missing operator (`+`, `−`, `×`, `÷`) at speed.
@@ -113,74 +115,45 @@ Includes a clean top bar (`Ch X/20` Atlas switcher), **Sticky Chapter Bar** whil
 
 ## Companions, Progression & Personalization
 
-### 6 Procedural 2D Mascots
-Rendered directly via Jetpack Compose `Canvas` with Bond Levels **1–10**, daily `+25 Coin` High-Five treats, and passive perks:
+### Procedural 2D Companions
+Rendered directly via Jetpack Compose `Canvas` with Bond Levels **1–10**, interactive tap tricks, daily `+25 Coin` High-Five treats, and passive perks:
 - **Pip** (*Spark Fox*, `+10% Sprint XP`) — Starter
 - **Mochi** (*Cloud Bunny*, `+15% Combo Coins`) — `400` coins
 - **Kibo** (*Scholar Owl*, `+20% Squares XP`) — `950` coins
 - **Lumi** (*Starlight Axolotl*, `+15% Quest Coins`) — `1,650` coins
 - **Byte** (*8-Bit Bot*, `+20% Arcade Coins`) — `2,600` coins
-- **Aero** (*Arc-Suit Hero*, `+20% All Rewards`) — `4,200` coins
+- **Aero** (*Nova-Suit Ace*, `+20% All Rewards`) — `4,200` coins
+- Plus limited-time seasonal storybook companions with complimentary full-app UI themes.
 
 ### Studio, Daily Loops & Analytics
-- **Studio Vault**: **11 Hats** (6 universal + 5 mascot-exclusive), **6 Live Canvas FX**, **6 Coats**, **5 Profile Titles**, **Streak Freezes** (up to 5 stocked), and **Mastery Prestige Stars**.
+- **Studio Vault**: Hats (universal + companion-exclusive), Live Canvas FX, Full-App UI Themes, Coats, Profile Titles, Streak Freezes (up to 5), and Mastery Prestige Stars.
 - **Missions & Chests**: 3 Daily Missions, 3 Weekly Missions, 3 Daily Milestone Chests (*Bronze Pouch*, *Silver Crate*, *Royal Chest*), and optional daily `AlarmManager` notifications.
-- **Stats & Sharing**: **Potato Speed Index (`0–999`)**, **Skill Radar Chart**, **12-Session Trend Chart** (`QPM`, `Accuracy`, `Score`), **35-Day Activity Heatmap**, **Per-Mode Records**, **6 Milestone Badges**, and formatted **Share Result** cards via Android `ACTION_SEND`.
-- **Onboarding & Help**: First-run name/goal/reminder setup (`OnboardingTourScreen`), replayable interactive **App Walkthrough** (`GuidedAppTourOverlay`), and Settings promo drawer (`FRENCHFRIES` grants tester coins).
-- **7 Surface Themes × 6 Accents**: Light (*Warm Paper*, *Pure Snow*, *Sage Mist*) & Dark (*Midnight Navy*, *Warm Espresso*, *Graphite*, *AMOLED Pitch*) paired with 6 accent palettes.
+- **Stats & Sharing**: **Potato Speed Index (`0–999`)**, **Skill Radar Chart**, **12-Session Trend Chart** (`QPM`, `Accuracy`, `Score`), **35-Day Activity Heatmap**, **Per-Mode Records**, and formatted **Share Result** cards via Android `ACTION_SEND`.
+- **Full-Database Backup & Restore**: Export and import SHA-256 verified `.json` snapshots covering all 9 Room tables via zero-permission Android SAF and `FileProvider`.
 
 ---
 
 ## Procedural Audio Engine
 
 Zero static `.mp3`/`.ogg` audio files are bundled. `PackAudioDsp` synthesizes `44.1 kHz` PCM clips at runtime (cached as WAVs in app cache and played via `SoundPool` with lazy pack loading and LRU eviction):
-- **5 Sound Packs (`42` clips each)**: **Duolingo (`crystal`)**, **Mario 8-Bit (`arcade`)**, **Kalimba (`wood`)**, **Sci-Fi HUD (`cyber`)**, **Zen ASMR (`minimal`)**.
+- **5 Sound Packs (`42` clips each)**: **Celesta Bells (`crystal`)**, **Retro 8-Bit (`arcade`)**, **Kalimba (`wood`)**, **Sci-Fi HUD (`cyber`)**, **Zen ASMR (`minimal`)**.
 - **Mascot Voices**: Dual-formant (`F1`/`F2`) speech synthesis paired with per-species foley, separate SFX volume slider, voice toggle, and live preview triggers in Settings.
 
 ---
 
-## Data Persistence Across Updates
+## Data Persistence & FOSS Build
 
-- **Non-Destructive Room Database**: `NumSparkDatabase` runs schema `v9` with explicit migrations (`MIGRATION_7_8`, `MIGRATION_8_9`) and **no** destructive table-drop fallback, preserving `user_profile`, `session_history`, `quest_progress`, `unlocked_rewards`, `claimed_chests`, `daily_missions`, and `operation_stats` across APK updates.
-- **Backwards-Compatible Quest & Chest IDs**: Chapters 1–2 (`q_1_1..q_2_4`, `chest_c1..chest_c2`) and legacy Chapter 3–4 milestones (`q_3_1..q_3_4`, `q_4_1..q_4_4`, `chest_c3..chest_c4`) keep their original string keys and chest thresholds so existing stars and claimed chests carry forward safely.
-- **Android Auto Backup & Device Transfer**: `backup_rules.xml` and `data_extraction_rules.xml` explicitly include both `database` (`numspark_offline.db`) and `sharedpref`.
-
----
-
-## Architecture & Build
-
-```text
-app/src/main/java/com/example/
-├── MainActivity.kt                  # Edge-to-edge UI & audio/backup lifecycle hooks
-├── audio/
-│   ├── PackAudioDsp.kt              # Band-limited synthesis, filters, reverb & limiter
-│   ├── PackSoundPresets.kt          # 5 sound packs (42 clips each)
-│   └── SoundEffectEngine.kt         # SoundPool cache manager & formant mascot voices
-├── data/
-│   ├── local/                       # Room v9 DB, 7 entities, DAO & non-destructive migrations
-│   ├── model/                       # GameCatalog, QuestCampaignCatalog (20 ch), 16 Exam Tricks
-│   └── repository/                  # Offline progression, economy & stat updates
-├── domain/
-│   ├── MathQuestionGenerator.kt     # Anti-repetition & spaced-repetition problem engine
-│   └── CustomDrillGenerator.kt      # Custom Drill Lab presets & bounded generator
-├── notifications/                   # Daily reminder AlarmManager scheduler & receiver
-├── ui/
-│   ├── NumSparkApp.kt               # NavHost & adaptive NavigationBar / NavigationRail
-│   ├── components/                  # 2D Mascots, Charts, Keypad, Workout Cards & Tour
-│   ├── screens/                     # 14 Jetpack Compose screens
-│   └── theme/                       # 7 surface themes, 6 accent palettes & typography
-├── util/                            # Plain-text result share helper
-└── viewmodel/                       # AppViewModel & GameSessionViewModel
-```
+- **Non-Destructive Room Database**: `NumSparkDatabase` runs schema `v15` with explicit migrations (`MIGRATION_7_8` through `MIGRATION_14_15`) and zero destructive table-drop fallbacks across all 9 entities (`user_profile`, `session_history`, `quest_progress`, `unlocked_rewards`, `claimed_chests`, `daily_missions`, `operation_stats`, `memory_fact_mastery`, `mistake_records`).
+- **Pure-FOSS Dependencies**: Uses strictly open-source AndroidX, Jetpack Compose, Room, KSP, and Kotlin Coroutines libraries with `dependenciesInfo { includeInApk = false }` and no Google Play Services or Firebase SDKs.
 
 ### Tech Stack & Commands
 - **Stack**: Kotlin `2.4.21`, Jetpack Compose BOM `2024.09.00` (Material 3), Navigation Compose `2.8.9`, Room `2.7.0` (`KSP 2.3.14`), Kotlin Coroutines `1.10.2`, AGP `9.1.1`, `minSdk 24`, `targetSdk 36`.
-- **Permissions**: `VIBRATE`, `POST_NOTIFICATIONS` (no `INTERNET` permission).
+- **Permissions**: `VIBRATE`, `POST_NOTIFICATIONS`, and optional `RECORD_AUDIO` (strictly for on-device Voice Mode in Math Drop; no `INTERNET` permission).
 
 ```bash
 # Build debug APK
-gradle assembleDebug
+./gradlew assembleDebug
 
-# Run core generator, campaign & audio unit tests
-gradle :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" --tests "com.example.MathQuestionGeneratorTest"
+# Run core generator, repository, backup & audio unit tests
+./gradlew :app:testDebugUnitTest --tests "com.example.NumSparkRepositoryTest" --tests "com.example.MathQuestionGeneratorTest" --tests "com.example.SpokenNumberParserAndTarget24Test" --tests "com.example.ExampleUnitTest"
 ```

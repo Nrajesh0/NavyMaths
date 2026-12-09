@@ -110,9 +110,7 @@ data class Target24Puzzle(
 )
 
 /**
- * Pure-Kotlin generator & exact DFS solver for Target 24 / Equation Builder.
- * Every generated puzzle is guaranteed solvable, and hints compute a valid next move
- * from any intermediate board state.
+ * Puzzle generator and DFS solver for Target 24.
  */
 object Target24Engine {
 
@@ -277,7 +275,7 @@ object Target24Engine {
             }
         }
 
-        // Guaranteed deterministic fallback (never fails)
+        // Deterministic fallback if random draws do not yield a solution in 160 attempts
         val fbNums = when (difficulty) {
             Difficulty.EASY -> fallbackEasy
             Difficulty.MEDIUM -> fallbackMedium

@@ -130,19 +130,22 @@ fun QuestMapScreen(
     val unlockedChapters = remember(starsByNodeId) {
         QuestCampaignCatalog.computeUnlockedChapters(starsByNodeId)
     }
+    val unlockedNodeIds = remember(starsByNodeId) {
+        QuestCampaignCatalog.computeUnlockedNodeIds(starsByNodeId)
+    }
 
-    fun isNodeUnlocked(index: Int): Boolean = nodes[index].chapter in unlockedChapters
+    fun isNodeUnlocked(index: Int): Boolean = nodes[index].id in unlockedNodeIds
 
-    val frontierIndex = remember(nodes, questProgress, unlockedChapters) {
+    val frontierIndex = remember(nodes, questProgress, unlockedChapters, unlockedNodeIds) {
         val highestUnlockedCh = unlockedChapters.maxOrNull() ?: 1
         val inHighest = nodes.indexOfFirst { n ->
-            n.chapter == highestUnlockedCh && (questProgress[n.id]?.starsEarned ?: 0) == 0
+            n.chapter == highestUnlockedCh && n.id in unlockedNodeIds && (questProgress[n.id]?.starsEarned ?: 0) == 0
         }
         if (inHighest >= 0) {
             inHighest
         } else {
             val anyOpenUncleared = nodes.indexOfFirst { n ->
-                n.chapter in unlockedChapters && (questProgress[n.id]?.starsEarned ?: 0) == 0
+                n.id in unlockedNodeIds && (questProgress[n.id]?.starsEarned ?: 0) == 0
             }
             if (anyOpenUncleared >= 0) anyOpenUncleared else nodes.lastIndex
         }
@@ -282,7 +285,7 @@ fun QuestMapScreen(
             return@LaunchedEffect
         }
         val nextIdx = (clearedIdx + 1).takeIf {
-            it < nodes.size && nodes[it].chapter in unlockedChapters
+            it < nodes.size && nodes[it].id in unlockedNodeIds
         } ?: -1
 
         animatingClearedIndex = clearedIdx
@@ -291,7 +294,7 @@ fun QuestMapScreen(
         nextUnlockScale.snapTo(if (nextIdx >= 0) 0.84f else 1f)
         nextUnlockBurst.snapTo(0f)
 
-        // Step 1: Frame cleared node and next node cleanly in view
+        // Frame cleared node and next node in view
         val targetScrollIdx = (1 + clearedIdx).coerceAtLeast(1)
         val dist = kotlin.math.abs(listState.firstVisibleItemIndex - targetScrollIdx)
         if (dist > 10) {
@@ -299,16 +302,16 @@ fun QuestMapScreen(
         }
         listState.animateScrollToItem((targetScrollIdx - 1).coerceAtLeast(0))
 
-        // Step 2: Brief beat on newly cleared node before launching travelling spark
+        // Pause briefly on the newly cleared node before animating the path
         delay(220L)
 
-        // Step 3: Fill up the dotted S-curve path with a glowing travelling spark into the next node
+        // Fill the connecting path toward the next node
         if (nextIdx >= 0) {
             pathFillAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing)
             )
-            // Step 4: Unlock bloom + spring pop on the next stage as the spark arrives
+            // Trigger unlock pop as the path reaches the next stage
             SoundEffectEngine.playTierUp()
             launch {
                 nextUnlockScale.animateTo(
@@ -349,7 +352,7 @@ fun QuestMapScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Unified 2026 Quests Header
+            // Header
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     com.example.ui.components.AppTabHeader(
@@ -771,7 +774,7 @@ fun QuestMapScreen(
             )
         }
 
-        // Floating "Jump to Active Stage" pill (Duolingo-style return pill when browsing other chapters)
+        // Floating pill to jump back to the active stage while browsing other chapters
         AnimatedVisibility(
             visible = showReturnToFrontier,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(tween(180)),
@@ -849,13 +852,8 @@ fun QuestMapScreen(
         val (chFill, chDeep) = chapterThemes[(active.chapter - 1) % chapterThemes.size]
         val activeIndex = nodes.indexOfFirst { it.id == active.id }.coerceAtLeast(0)
         val activeUnlocked = isNodeUnlocked(activeIndex)
-        val activeMeta = chapterMetas[(active.chapter - 1).coerceIn(0, chapterMetas.lastIndex)]
-        val lockedReason = if (!activeUnlocked && activeMeta.unlockStarsRequired > 0) {
-            if (activeMeta.prevChapterUnlocked) {
-                "Earn ${activeMeta.unlockStarsRequired}★ in Ch ${active.chapter - 1} (${activeMeta.prevChapterStars}/${activeMeta.unlockStarsRequired}★)"
-            } else {
-                "Earn ${activeMeta.unlockStarsRequired}★ in Ch ${active.chapter - 1} to unlock Ch ${active.chapter}"
-            }
+        val lockedReason = if (!activeUnlocked) {
+            QuestCampaignCatalog.lockedReasonForNode(active, starsByNodeId)
         } else null
         QuestStageBriefingSheet(
             node = active,

@@ -110,6 +110,7 @@ fun VaultProfileScreen(
     onConsumeRequestedCategory: () -> Unit = {},
     canLaunchThemeGuide: Boolean = false,
     onOpenThemeGuide: () -> Unit = {},
+    onOpenAureliaBannerPreview: () -> Unit = {},
     onBuyOrEquipMascot: (MascotDefinition) -> Unit,
     onBuyOrEquipReward: (RewardItem) -> Unit,
     onBuyStreakFreeze: () -> Unit,
@@ -170,9 +171,13 @@ fun VaultProfileScreen(
             todayEpochDay = todayEpochDay
         )
     }
-    val trialMascots = visibleMascots.filter { it.isTrial }
+    val aureliaShowcaseMascots = visibleMascots.filter {
+        it.id == GameCatalog.AURELIA_MASCOT_ID &&
+            (!unlockedRewardIds.contains(it.id) || !GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES)
+    }
     val promoLimitedMascots = visibleMascots.filter {
         it.isLimitedTime && !it.isTrial &&
+            it.id != GameCatalog.AURELIA_MASCOT_ID &&
             it.id != GameCatalog.CINDERELLA_MASCOT_ID &&
             !unlockedRewardIds.contains(it.id)
     }
@@ -181,11 +186,10 @@ fun VaultProfileScreen(
             it.id == GameCatalog.CINDERELLA_MASCOT_ID &&
             !unlockedRewardIds.contains(it.id)
     }
-    val gridMascots = visibleMascots.filterNot {
-        it.isTrial ||
-            (it.isLimitedTime && !unlockedRewardIds.contains(it.id)) ||
-            (it.id == GameCatalog.CINDERELLA_MASCOT_ID && !unlockedRewardIds.contains(it.id))
-    }
+    val showcaseMascotIds = (aureliaShowcaseMascots + promoLimitedMascots + cinderellaShowcaseMascots)
+        .map { it.id }
+        .toSet()
+    val gridMascots = visibleMascots.filterNot { it.id in showcaseMascotIds }
     val filteredRewards = GameCatalog.rewards.filter { reward ->
         reward.category == selectedCategory && GameCatalog.isRewardVisibleInShop(
             item = reward,
@@ -253,7 +257,7 @@ fun VaultProfileScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 2026 Header
+            // Header
             item {
                 AppTabHeader(
                     title = "Studio",
@@ -270,7 +274,7 @@ fun VaultProfileScreen(
                 )
             }
 
-            // CINEMATIC OBSIDIAN MASCOT STAGE SHOWCASE
+            // Companion stage card
             item {
                 ObsidianHeroCard(
                     glowColor = rawMascotAccent,
@@ -532,26 +536,28 @@ fun VaultProfileScreen(
                 }
             }
 
-            // FEATURED FREE TRIAL + LIMITED-TIME SHOWCASE + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
+            // FEATURED LIMITED-TIME SHOWCASES + 2-COLUMN VISUAL COLLECTIBLE GRID: MASCOTS
             if (selectedCategory == RewardCategory.MASCOT) {
                 if (GameCatalog.isAureliaEventActive) {
-                    items(trialMascots, key = { "trial_${it.id}" }) { mascot ->
+                    val (calMonth, calDay, calHour) = GameCatalog.currentCalendarDateTime()
+                    val aureliaDaysLeft = GameCatalog.aureliaBannerDaysRemaining(calMonth, calDay, calHour)
+                    items(aureliaShowcaseMascots, key = { "aurelia_${it.id}" }) { mascot ->
                         val unlocked = unlockedRewardIds.contains(mascot.id)
                         val equipped = profile.equippedMascotId == mascot.id
-                        val daysLeft = GameCatalog.limitedEventDaysRemaining(
-                            firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
-                            todayEpochDay = todayEpochDay,
-                            durationDays = mascot.limitedDurationDays
-                        )
-                        TrialSunLanternShowcaseCard(
+                        LimitedSunLanternShowcaseCard(
                             mascot = mascot,
                             unlocked = unlocked,
                             equipped = equipped,
-                            daysLeft = daysLeft,
+                            daysLeft = aureliaDaysLeft,
+                            sparkCoins = profile.sparkCoins,
                             hapticsEnabled = profile.hapticsEnabled,
-                            onTryOrEquip = {
-                                lastEquippedLabel = mascot.name
-                                equipNonce++
+                            onOpenBannerPreview = onOpenAureliaBannerPreview,
+                            onBuyOrEquip = {
+                                val canProceed = unlocked || profile.sparkCoins >= mascot.costCoins || mascot.costCoins == 0
+                                if (canProceed) {
+                                    lastEquippedLabel = mascot.name
+                                    equipNonce++
+                                }
                                 onBuyOrEquipMascot(mascot)
                             }
                         )
@@ -833,13 +839,8 @@ fun VaultProfileScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val hasExtraLimitedThemes = GameCatalog.isAureliaEventActive || GameCatalog.isCinderellaEventActive
                             Text(
-                                text = if (hasExtraLimitedThemes) {
-                                    "Full-app UI themes unlocked with limited buddies"
-                                } else {
-                                    "Free gift UI themes unlocked with Freya"
-                                },
+                                text = "2 free full-app UI themes gifted with every limited buddy",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)

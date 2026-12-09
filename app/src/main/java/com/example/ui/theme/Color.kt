@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// 2026 Mineral Porcelain Canvas (Clean, high-contrast neutral stage for borderless bento tiles)
+// Light canvas palette
 val PorcelainBg = Color(0xFFF2F2F5)
 val PureWhiteSurface = Color(0xFFFFFFFF)
 val SoftGrayContainer = Color(0xFFE7E8EE)
@@ -10,13 +10,13 @@ val HairlineBorder = Color(0xFFD9DCE5)
 val CharcoalInk = Color(0xFF0E1117)
 val SlateMuted = Color(0xFF5A6270)
 
-// Signature 2026 Inverted Obsidian Hero Tokens (creates unmistakable focal depth in light & dark)
+// Inverted obsidian hero card tokens
 val HeroObsidian = Color(0xFF11141C)
 val HeroObsidianElevated = Color(0xFF1D2230)
 val HeroObsidianInk = Color(0xFFF8FAFC)
 val HeroObsidianMuted = Color(0xFF9BA4B5)
 
-// Fixed Semantic Gamification Accents (Crisp, modern 2026 tones)
+// Semantic accent colors
 val BrandSuccess = Color(0xFF10B981)
 val BrandSuccessDeep = Color(0xFF047857)
 val BrandSuccessSoft = Color(0xFFE6F9F2)
@@ -44,7 +44,7 @@ val BrandIndigo = Color(0xFF3B5BFD)
 val BrandIndigoDeep = Color(0xFF2740C9)
 val BrandIndigoSoft = Color(0xFFEBEEFF)
 
-// Signature Dark Canvas Palette
+// Dark canvas palette
 val ObsidianBg = Color(0xFF080C15)
 val ObsidianSurface = Color(0xFF111827)
 val ObsidianContainer = Color(0xFF1B2437)

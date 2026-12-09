@@ -16,12 +16,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * AERO ("mascot_pebble"): Arc-Suit Hero
- * Sleek metallic chibi armored superhero inspired by high-tech crimson-and-gold flight suits:
- * - Glossy crimson metallic helmet with iconic sculpted brushed-gold faceplate & crimson brow notch
- * - Glowing cyan chest Arc-Reactor core pulsing dynamically with power
- * - Continuous live cyan-white boot repulsor thrusters + deployable back jet-stabilizer flaps
- * - Glowing palm repulsor emitters & expressive cyan LED visor eyes that curve into happy `^ ^` arcs on tap!
+ * Nova-Suit Ace ("mascot_pebble") canvas renderer.
+ * Armored flight suit with chest nova core, boot thrusters, stabilizer flaps, and LED visor.
  */
 private val aeroScratchPathA = Path()
 private val aeroScratchPathB = Path()
@@ -45,11 +41,11 @@ internal fun DrawScope.drawAeroArcSuitHero(
 ) {
     val isHappy = mood == PipMood.CHEER || mood == PipMood.VICTORY || mood == PipMood.FEVER
     val gunmetal = Color(0xFF1E293B)
-    val darkSeam = Color(0xFF3B0A0A)
-    val goldPlate = coat.belly          // Brushed Titanium Gold on default coat, adapts to custom coats!
-    val goldBright = Color(0xFFFEF08A)
-    val goldShade = Color(0xFFD97706)
-    val arcCyan = coat.accent           // Glowing Cyan Arc-Core & LED Eyes (adapts nicely to coats)
+    val darkSeam = Color(0xFF0F172A)
+    val goldPlate = coat.belly          // Brushed Titanium Silver on default coat, adapts to custom coats!
+    val goldBright = Color(0xFFF8FAFC)
+    val goldShade = Color(0xFF94A3B8)
+    val arcCyan = coat.accent           // Glowing Cyan Star-Core & LED Eyes (adapts nicely to coats)
     val arcHot = Color(0xFFE0F2FE)
     val seamW = (w * 0.014f).coerceAtLeast(1.1f)
 
@@ -108,9 +104,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
         val torsoTop = headTop + headH * 0.92f
         val legTop = torsoTop + torsoH * 0.84f
 
-        // =========================================================================
-        // 1. DEPLOYABLE BACK JET-STABILIZER FLAPS (flare open during flight tricks!)
-        // =========================================================================
+        // Back stabilizer flaps
         val flapSpread = 10f + extraPose * 34f + (if (isHappy) 10f else 0f) + sin(fxPhase * 2.2f) * 3f
         val flapY = torsoTop + torsoH * 0.20f
         fun drawJetFlap(isLeft: Boolean) {
@@ -147,9 +141,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawJetFlap(isLeft = true)
         drawJetFlap(isLeft = false)
 
-        // =========================================================================
-        // 2. ARMORED JET-BOOTS + LIVE BLAZING CYAN REPULSOR PLUMES!
-        // =========================================================================
+        // Jet boots and thruster plumes
         val thrustPower = 1f + extraPose * 0.62f + jumpVal * 0.40f + (if (isHappy) 0.18f else 0f) + sin(fxPhase * 6.5f) * 0.10f
         fun drawJetBoot(isLeft: Boolean) {
             val dir = if (isLeft) -1f else 1f
@@ -235,9 +227,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawJetBoot(isLeft = true)
         drawJetBoot(isLeft = false)
 
-        // =========================================================================
-        // 3. SLEEK ARMORED CHEST TORSO + GLOWING CYAN ARC-REACTOR CORE!
-        // =========================================================================
+        // Armored chest and diamond nova core
         val torsoPath = aeroScratchPathA.apply {
             rewind()
             moveTo(cx - torsoW * 0.52f, torsoTop + torsoH * 0.10f)
@@ -269,10 +259,10 @@ internal fun DrawScope.drawAeroArcSuitHero(
         )
         drawPath(torsoPath, darkSeam, style = Stroke(seamW, join = StrokeJoin.Round))
 
-        // THE SIGNATURE GLOWING CYAN CHEST ARC-REACTOR CORE!
+        // Cyan diamond nova star core
         val coreCenter = Offset(cx, torsoTop + torsoH * 0.40f)
         val corePulse = 1f + sin(fxPhase * 3.0f) * 0.08f + extraPose * 0.18f + (if (isHappy) 0.10f else 0f)
-        val coreR = w * 0.056f * corePulse
+        val coreR = w * 0.058f * corePulse
         // Radiant outer cyan energy bloom
         drawCircle(
             brush = Brush.radialGradient(
@@ -283,23 +273,34 @@ internal fun DrawScope.drawAeroArcSuitHero(
             radius = coreR * 2.25f,
             center = coreCenter
         )
-        // Gunmetal reactor bezel
-        drawCircle(gunmetal, coreR * 1.08f, coreCenter)
-        // Glowing triangular-circle cyan arc energy core
-        drawCircle(arcCyan, coreR * 0.84f, coreCenter)
-        val arcTri = aeroScratchPathA.apply {
+        // Angled diamond gunmetal bezel
+        val diamondBezel = aeroScratchPathA.apply {
             rewind()
-            moveTo(coreCenter.x - coreR * 0.62f, coreCenter.y - coreR * 0.38f)
-            lineTo(coreCenter.x + coreR * 0.62f, coreCenter.y - coreR * 0.38f)
-            lineTo(coreCenter.x, coreCenter.y + coreR * 0.68f)
+            moveTo(coreCenter.x, coreCenter.y - coreR * 1.18f)
+            lineTo(coreCenter.x + coreR * 1.02f, coreCenter.y)
+            lineTo(coreCenter.x, coreCenter.y + coreR * 1.18f)
+            lineTo(coreCenter.x - coreR * 1.02f, coreCenter.y)
             close()
         }
-        drawPath(arcTri, arcHot)
-        drawCircle(Color.White, coreR * 0.30f, coreCenter)
+        drawPath(diamondBezel, gunmetal)
+        // 4-point cyan nova star core
+        val starOuter = aeroScratchPathB.apply {
+            rewind()
+            moveTo(coreCenter.x, coreCenter.y - coreR * 0.92f)
+            lineTo(coreCenter.x + coreR * 0.26f, coreCenter.y - coreR * 0.24f)
+            lineTo(coreCenter.x + coreR * 0.80f, coreCenter.y)
+            lineTo(coreCenter.x + coreR * 0.26f, coreCenter.y + coreR * 0.24f)
+            lineTo(coreCenter.x, coreCenter.y + coreR * 0.92f)
+            lineTo(coreCenter.x - coreR * 0.26f, coreCenter.y + coreR * 0.24f)
+            lineTo(coreCenter.x - coreR * 0.80f, coreCenter.y)
+            lineTo(coreCenter.x - coreR * 0.26f, coreCenter.y - coreR * 0.24f)
+            close()
+        }
+        drawPath(starOuter, arcCyan)
+        drawCircle(arcHot, coreR * 0.34f, coreCenter)
+        drawCircle(Color.White, coreR * 0.18f, coreCenter)
 
-        // =========================================================================
-        // 4. ARTICULATED ARMORED GAUNTLETS + GLOWING CYAN PALM REPULSORS!
-        // =========================================================================
+        // Gauntlets and palm thrusters
         val armSwing = if (isHappy || isTrickExcited) 118f else (20f + sin(fxPhase * 2f) * 5f)
         val shoulderY = torsoTop + torsoH * 0.20f
         fun drawArmoredArm(isLeft: Boolean) {
@@ -356,9 +357,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
         drawArmoredArm(isLeft = true)
         drawArmoredArm(isLeft = false)
 
-        // =========================================================================
-        // 5. ICONIC CRIMSON & GOLD ARMORED HELMET + EXPRESSIVE GLOWING CYAN LED EYES!
-        // =========================================================================
+        // Helmet, faceplate, and LED visor eyes
         // Side brushed-gold ear-thruster pods
         val earPodY = headTop + headH * 0.44f
         val earPodW = w * 0.068f
@@ -391,7 +390,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
             )
         )
 
-        // ICONIC SCULPTED BRUSHED-GOLD FACEPLATE MASK (with signature crimson brow notch!)
+        // Sculpted faceplate mask with brow notch
         val facePath = aeroScratchPathB.apply {
             rewind()
             val fTop = headTop + headH * 0.16f
@@ -399,7 +398,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
             val fW = headW * 0.40f
             val notchBottom = headTop + headH * 0.30f
             val notchHalfW = headW * 0.105f
-            // Start at left side of signature crimson forehead V-notch
+            // Forehead V-notch
             moveTo(cx - notchHalfW, fTop)
             lineTo(cx - notchHalfW * 0.76f, notchBottom)
             lineTo(cx + notchHalfW * 0.76f, notchBottom)
@@ -433,7 +432,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
         )
         drawPath(helmetPath, darkSeam, style = Stroke(seamW, join = StrokeJoin.Round))
 
-        // Sculpted golden faceplate jaw-line seam accents (iconic mech detail!)
+        // Jaw-line seam accents
         val jawY = headTop + headH * 0.78f
         drawLine(
             darkSeam.copy(alpha = 0.55f),
@@ -450,9 +449,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
             StrokeCap.Round
         )
 
-        // =========================================================================
-        // 6. EXPRESSIVE GLOWING CYAN LED EYES, HOLO-BLUSH & HAPPY SMILE!
-        // =========================================================================
+        // Eyes, cheek glow, and mouth vent
         val eyeY = headTop + headH * 0.53f
         val eyeX = headW * 0.205f
         val leftEye = Offset(cx - eyeX, eyeY)
@@ -500,7 +497,7 @@ internal fun DrawScope.drawAeroArcSuitHero(
                 drawStarSpark(rightEye, w * 0.030f, Color.White)
             }
             else -> {
-                // Iconic glowing angled heroic visor eye slits (crisp dark bezel + radiant cyan LED!)
+                // Angled LED visor eye slits
                 fun drawHeroEyeSlit(center: Offset, isLeft: Boolean) {
                     val dir = if (isLeft) -1f else 1f
                     val slitW = w * 0.112f

@@ -58,7 +58,8 @@ data class UserProfileEntity(
     val equippedThemeId: String = "theme_default",
     val frostThemeUpgradeChecked: Boolean = false,
     val frostThemeTourEligible: Boolean = false,
-    val frostThemeTourCompleted: Boolean = false
+    val frostThemeTourCompleted: Boolean = false,
+    val aureliaPromoPopupShownCount: Int = 0
 )
 
 @Entity(tableName = "session_history")

@@ -87,6 +87,7 @@ import com.example.data.model.RewardCategory
 import com.example.data.repository.NumSparkRepository
 import com.example.ui.components.FrostThemeTourOverlay
 import com.example.ui.components.GuidedAppTourOverlay
+import com.example.ui.components.LimitedAureliaPromoDialog
 import com.example.ui.components.LimitedFrostPromoDialog
 import com.example.ui.components.LocalCalculatorNumpadLayout
 import com.example.ui.components.UnlockCelebrationOverlay
@@ -184,8 +185,10 @@ fun NumSparkApp(
     val showAppTour by appViewModel.showAppTour.collectAsStateWithLifecycle()
     val recentQuestClearId by appViewModel.recentQuestClearId.collectAsStateWithLifecycle()
     val showFrostPromoPopup by appViewModel.showFrostPromoPopup.collectAsStateWithLifecycle()
+    val showAureliaPromoPopup by appViewModel.showAureliaPromoPopup.collectAsStateWithLifecycle()
     val showFrostThemeTour by appViewModel.showFrostThemeTour.collectAsStateWithLifecycle()
     val requestedVaultCategory by appViewModel.requestedVaultCategory.collectAsStateWithLifecycle()
+    val backupUiState by appViewModel.backupUiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(
         loadedProfile?.onboardingCompleted,
@@ -193,11 +196,13 @@ fun NumSparkApp(
         loadedProfile?.frostThemeTourCompleted,
         showAppTour,
         showFrostPromoPopup,
+        showAureliaPromoPopup,
         unlockEvent
     ) {
         if (loadedProfile?.onboardingCompleted == true && !showAppTour) {
+            appViewModel.checkAureliaPromoPopupOnLaunch()
             appViewModel.checkFrostPromoPopupOnLaunch()
-            if (!showFrostPromoPopup && unlockEvent == null) {
+            if (!showFrostPromoPopup && !showAureliaPromoPopup && unlockEvent == null) {
                 appViewModel.checkFrostThemeTourOnLaunch()
             }
         }
@@ -657,7 +662,7 @@ fun NumSparkApp(
                         ) { entry ->
                             val diff = Difficulty.entries.firstOrNull {
                                 it.name == entry.arguments?.getString("difficulty")
-                            } ?: Difficulty.MEDIUM
+                            } ?: Difficulty.EASY
                             MathDropGameScreen(
                                 difficulty = diff,
                                 highScore = bestScoreByMode[GameMode.ARCADE_DROP.name] ?: 0,
@@ -680,7 +685,7 @@ fun NumSparkApp(
                         ) { entry ->
                             val diff = Difficulty.entries.firstOrNull {
                                 it.name == entry.arguments?.getString("difficulty")
-                            } ?: Difficulty.MEDIUM
+                            } ?: Difficulty.EASY
                             TrueFalseBlitzScreen(
                                 difficulty = diff,
                                 highScore = bestScoreByMode[GameMode.ARCADE_TRUE_FALSE.name] ?: 0,
@@ -703,7 +708,7 @@ fun NumSparkApp(
                         ) { entry ->
                             val diff = Difficulty.entries.firstOrNull {
                                 it.name == entry.arguments?.getString("difficulty")
-                            } ?: Difficulty.MEDIUM
+                            } ?: Difficulty.EASY
                             TargetMatrixScreen(
                                 difficulty = diff,
                                 highScore = bestScoreByMode[GameMode.ARCADE_MATRIX.name] ?: 0,
@@ -726,7 +731,7 @@ fun NumSparkApp(
                         ) { entry ->
                             val diff = Difficulty.entries.firstOrNull {
                                 it.name == entry.arguments?.getString("difficulty")
-                            } ?: Difficulty.MEDIUM
+                            } ?: Difficulty.EASY
                             OperatorRushScreen(
                                 difficulty = diff,
                                 highScore = bestScoreByMode[GameMode.ARCADE_OPERATOR.name] ?: 0,
@@ -749,7 +754,7 @@ fun NumSparkApp(
                         ) { entry ->
                             val diff = Difficulty.entries.firstOrNull {
                                 it.name == entry.arguments?.getString("difficulty")
-                            } ?: Difficulty.MEDIUM
+                            } ?: Difficulty.EASY
                             Target24GameScreen(
                                 initialDifficulty = diff,
                                 profile = profile,
@@ -796,6 +801,7 @@ fun NumSparkApp(
                                 onConsumeRequestedCategory = appViewModel::consumeRequestedVaultCategory,
                                 canLaunchThemeGuide = canLaunchThemeGuide,
                                 onOpenThemeGuide = appViewModel::openFrostThemeTour,
+                                onOpenAureliaBannerPreview = appViewModel::openAureliaPromoPreview,
                                 onBuyOrEquipMascot = appViewModel::buyOrEquipMascot,
                                 onBuyOrEquipReward = appViewModel::buyOrEquipReward,
                                 onBuyStreakFreeze = appViewModel::buyStreakFreeze,
@@ -806,8 +812,27 @@ fun NumSparkApp(
                         }
 
                         composable(ROUTE_SETTINGS) {
+                            val settingsContext = androidx.compose.ui.platform.LocalContext.current
                             SettingsScreen(
                                 profile = profile,
+                                backupState = backupUiState,
+                                onOpenBackupSheet = {
+                                    appViewModel.clearBackupMessages()
+                                    appViewModel.refreshBackupSummary()
+                                },
+                                onExportBackupToUri = { uri ->
+                                    appViewModel.exportBackupToUri(settingsContext, uri)
+                                },
+                                onShareBackupFile = { onReady ->
+                                    appViewModel.prepareShareBackupFile(settingsContext, onReady)
+                                },
+                                onInspectBackupFromUri = { uri ->
+                                    appViewModel.inspectBackupFromUri(settingsContext, uri)
+                                },
+                                onConfirmRestoreBackup = { onRestored ->
+                                    appViewModel.confirmRestorePendingBackup(settingsContext, onRestored)
+                                },
+                                onCancelPendingImport = appViewModel::cancelPendingImport,
                                 onSelectSurfaceTheme = appViewModel::selectSurfaceTheme,
                                 onSelectAccentColor = appViewModel::selectAccentColor,
                                 onToggleAutoSubmit = appViewModel::toggleAutoSubmit,
@@ -843,13 +868,13 @@ fun NumSparkApp(
                             )
                         ) { entry ->
                             val modeArg = entry.arguments?.getString("mode") ?: GameMode.SPEED_DRILL.name
-                            val diffArg = entry.arguments?.getString("difficulty") ?: Difficulty.MEDIUM.name
+                            val diffArg = entry.arguments?.getString("difficulty") ?: Difficulty.EASY.name
                             val durArg = entry.arguments?.getInt("duration") ?: 120
                             val opArg = entry.arguments?.getString("operation") ?: OperationType.MIXED.name
                             val paramArg = entry.arguments?.getString("paramId") ?: "none"
 
                             val mode = GameMode.entries.firstOrNull { it.name == modeArg } ?: GameMode.SPEED_DRILL
-                            val diff = Difficulty.entries.firstOrNull { it.name == diffArg } ?: Difficulty.MEDIUM
+                            val diff = Difficulty.entries.firstOrNull { it.name == diffArg } ?: Difficulty.EASY
                             val op = OperationType.entries.firstOrNull { it.name == opArg } ?: OperationType.MIXED
                             val resolvedParam = paramArg.takeIf { it != "none" }
 
@@ -923,7 +948,7 @@ fun NumSparkApp(
                     }
                 }
 
-                // 2026 Floating Translucent Capsule Dock (hovering over full-bleed scrolling canvas)
+                // Floating capsule navigation dock
                 if (!isFullScreenRoute && !useRail) {
                     Box(
                         modifier = Modifier
@@ -981,12 +1006,34 @@ fun NumSparkApp(
                 onFinish = appViewModel::dismissAppTour
             )
 
+            // Limited-Time Aurelia Launch Pop-Up Banner (Dec 15 8:00 AM – Jan 15, first 3 app opens)
+            val (aureliaMonth, aureliaDay, aureliaHour) = GameCatalog.currentCalendarDateTime()
+            val aureliaDaysLeft = GameCatalog.aureliaBannerDaysRemaining(aureliaMonth, aureliaDay, aureliaHour)
+            val aureliaPromoVisible = showAureliaPromoPopup &&
+                GameCatalog.isAureliaBannerOpenNow(aureliaMonth, aureliaDay, aureliaHour) &&
+                (!GameCatalog.AURELIA_ENFORCE_SCHEDULE_DATES || !unlockedRewards.contains(GameCatalog.AURELIA_MASCOT_ID)) &&
+                !showAppTour &&
+                (loadedProfile?.onboardingCompleted == true) &&
+                unlockEvent == null
+            LimitedAureliaPromoDialog(
+                visible = aureliaPromoVisible,
+                daysLeft = aureliaDaysLeft,
+                hapticsEnabled = profile.hapticsEnabled,
+                onOpenStudio = {
+                    appViewModel.dismissAureliaPromoPopup()
+                    appViewModel.requestVaultCategory(RewardCategory.MASCOT)
+                    navigateTab(ROUTE_VAULT)
+                },
+                onDismiss = appViewModel::dismissAureliaPromoPopup
+            )
+
             // Limited-Time Freya Launch Popup Banner (first 3 opens after update, hidden once owned)
             val frostDaysLeft = GameCatalog.limitedEventDaysRemaining(
                 firstSeenEpochDay = profile.frostEventFirstSeenEpochDay,
                 todayEpochDay = appViewModel.todayEpochDay
             )
             val frostPromoVisible = showFrostPromoPopup &&
+                !aureliaPromoVisible &&
                 !unlockedRewards.contains(GameCatalog.FROST_QUEEN_MASCOT_ID) &&
                 frostDaysLeft > 0 &&
                 !showAppTour &&
@@ -1007,6 +1054,7 @@ fun NumSparkApp(
             FrostThemeTourOverlay(
                 visible = showFrostThemeTour &&
                     !showAppTour &&
+                    !aureliaPromoVisible &&
                     !frostPromoVisible &&
                     (loadedProfile?.onboardingCompleted == true) &&
                     unlockEvent == null,

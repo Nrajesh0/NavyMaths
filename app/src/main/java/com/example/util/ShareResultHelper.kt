@@ -4,9 +4,7 @@ import android.content.Context
 import android.content.Intent
 import java.util.Locale
 
-/**
- * Zero-permission native Android share sheet formatter for Potato score cards.
- */
+/** Builds share-sheet score summaries for game results. */
 object ShareResultHelper {
 
     fun shareScoreCard(

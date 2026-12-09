@@ -75,31 +75,25 @@ fun mascotCoatFor(mascotId: String, colorId: String): MascotCoatColors {
         else -> when (mascotId) {
             "mascot_mochi" -> MascotCoatColors(Color(0xFFFCE7F3), Color(0xFFF9A8D4), Color(0xFFFFFFFF), Color(0xFFF472B6))
             "mascot_kibo" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFF0F9FF), Color(0xFFFBBF24))
-            // Aero: Glossy Crimson Metallic Armor + Brushed Gold Faceplate + Glowing Cyan Arc-Core
-            "mascot_pebble" -> MascotCoatColors(Color(0xFFDC2626), Color(0xFF991B1B), Color(0xFFFBBF24), Color(0xFF38BDF8))
+            // Aero: Glossy Cobalt Metallic Armor + Titanium Silver Faceplate + Glowing Cyan Star Core
+            "mascot_pebble" -> MascotCoatColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFFE2E8F0), Color(0xFF38BDF8))
             // Byte: 8-Bit Arcade Cyan + Neon Lime
             "mascot_bloop" -> MascotCoatColors(Color(0xFF06B6D4), Color(0xFF0E7490), Color(0xFFECFEFF), Color(0xFFA3E635))
             // Lumi: Pastel Sakura Pink Axolotl + Electric Magenta Gills + Cyan Bioluminescence
             "mascot_astro" -> MascotCoatColors(Color(0xFFFFA6C9), Color(0xFFEC4899), Color(0xFFFFF0F6), Color(0xFF22D3EE))
-            // Freya: Glacial Ice Aquamarine + Royal Sapphire Gown + Diamond Frost Sheen
-            "mascot_frost_queen" -> MascotCoatColors(Color(0xFF38BDF8), Color(0xFF0369A1), Color(0xFFE0F7FF), Color(0xFF5EEAD4))
-            // Aurelia: Storybook Royal Lavender Gown + Pastel Lilac Inset + Sundrop Gold Filigree
-            "mascot_aurelia" -> MascotCoatColors(Color(0xFFA855F7), Color(0xFF7E22CE), Color(0xFFF3E8FF), Color(0xFFFBBF24))
-            // Cinderella: Starlight Periwinkle Ballroom Gown + Royal Sapphire Shade + Champagne Gold Accent
-            "mascot_cinderella" -> MascotCoatColors(Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFFEFF6FF), Color(0xFFFDE68A))
+            // Freya: Aurora Glacial Teal + Deep Sea-Ice Gown + Lavender Northern-Lights Sheen
+            "mascot_frost_queen" -> MascotCoatColors(Color(0xFF14B8A6), Color(0xFF0F766E), Color(0xFFCCFBF1), Color(0xFFA78BFA))
+            // Aurelia: Sunset Rose-Coral Solstice Gown + Warm Ivory Inset + Lantern Gold Filigree
+            "mascot_aurelia" -> MascotCoatColors(Color(0xFFE11D48), Color(0xFF9F1239), Color(0xFFFFF1F2), Color(0xFFFBBF24))
+            // Ella: Celestial Periwinkle-Indigo Ballroom Gown + Moonlight Pearl + Champagne Gold Accent
+            "mascot_cinderella" -> MascotCoatColors(Color(0xFF818CF8), Color(0xFF3730A3), Color(0xFFEEF2FF), Color(0xFFFDE68A))
             else -> MascotCoatColors(Color(0xFF2ED48F), Color(0xFF15A96C), Color(0xFFECFDF5), Color(0xFFFDA4AF))
         }
     }
 }
 
 /**
- * Multi-Style Animated 2D Mascot Engine featuring 6 distinct characters, art styles, and idle motions:
- * - Pip ("mascot_pip"): Kawaii vector Spark Fox with wagging tail & kinetic ear twitch
- * - Mochi ("mascot_mochi"): Pastel vector Cloud Bunny with dreamy float & floppy ear sway
- * - Kibo ("mascot_kibo"): Analytical vector Scholar Owl with spectacles & wise head tilt
- * - Aero ("mascot_pebble"): Sleek metallic crimson-and-gold Arc-Suit Hero with live cyan jet thrusters & pulsing arc core
- * - Byte ("mascot_bloop"): True Quantized 8-Bit Pixel Bot with stepped NES bounce & live CRT visor
- * - Lumi ("mascot_astro"): Neon Bioluminescent Starlight Axolotl with 6 fluttering gill fronds & aquatic drift
+ * Animated 2D mascot canvas supporting all mascots, moods, hats, coats, and FX layers.
  */
 @Composable
 fun MascotAvatar2D(
@@ -237,7 +231,7 @@ fun MascotAvatar2D(
         }
     }
 
-    // Gameplay reaction bounces (only when not running a tap signature trick)
+    // Gameplay reaction bounces (skipped while a tap trick is running)
     LaunchedEffect(reactionNonce, mood, animated) {
         if (!animated || isTrickActive) return@LaunchedEffect
         when (mood) {
@@ -259,8 +253,7 @@ fun MascotAvatar2D(
         }
     }
 
-    // Unique Species-Matched Tap Tricks per Mascot (4 standard, 8 flagship tricks for Limited Sovereign Freya!)
-    // Guaranteed to restore normal open eyes when finished or cancelled.
+    // Tap trick animations (4 for base mascots, 8 for seasonal mascots)
     LaunchedEffect(trickNonce, mascotId) {
         if (trickNonce <= baselineTrickNonce) return@LaunchedEffect
         val isEightTrickMascot = mascotId == "mascot_frost_queen" ||
@@ -481,7 +474,7 @@ fun MascotAvatar2D(
         // Foreground Live Animated FX & Mood Sparkles
         drawMascotFxFront(fxId, activeMood, cx + shiftX * w, h * 0.52f, w, h, fxPhase)
 
-        // Bespoke Per-Mascot Interactive Tap Trick Bursts
+        // Per-mascot tap trick bursts
         if (activeTrickIndex >= 0) {
             drawMascotTrickBurst(
                 mascotId = mascotId,
@@ -588,7 +581,7 @@ private fun DrawScope.drawVectorMascotTrio(
                 }
             }
             "mascot_mochi" -> {
-                // Mochi's signature floppy bunny ears with crisp rose rim + inner blush so they never blend into pink backgrounds!
+                // Floppy bunny ears with rose rim so edges stay distinct on pastel backgrounds
                 val earCopter = sin(fxPhase * 8.0f) * 34f * extraPose
                 val earL = sin(fxPhase) * 8f + earCopter
                 val earR = sin(fxPhase + 0.85f) * 8f + earCopter

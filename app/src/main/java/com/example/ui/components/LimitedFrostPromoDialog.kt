@@ -85,11 +85,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Flagship game-style limited-time character event splash banner for Freya (Frost Sovereign).
- * Styled like a cinematic RPG/arcade character drop poster: full-bleed aurora spotlight,
- * rotating crystalline summoning sigil & perspective ice pedestal, 5-star rarity crest,
- * huge live interactive Freya centerpiece, and an embedded-price Studio CTA.
- * Shown up to 3 times on app open after updating, and hidden immediately once owned.
+ * Limited-time character promo overlay for Freya (Frost Sovereign).
+ * Shown up to 3 times on app open until owned.
  */
 @Composable
 fun LimitedFrostPromoDialog(
@@ -216,7 +213,7 @@ fun LimitedFrostPromoDialog(
                         }
                     }
 
-                    // FULL-BLEED CINEMATIC GAME CHARACTER EVENT POSTER
+                    // Event poster card
                     Surface(
                         shape = RoundedCornerShape(26.dp),
                         color = Color(0xFF040D1E),
@@ -553,7 +550,7 @@ fun LimitedFrostPromoDialog(
 
                                 Spacer(Modifier.height(6.dp))
 
-                                // 4. Cinematic Game Title Typography
+                                // Title
                                 Text(
                                     text = "FREYA",
                                     style = MaterialTheme.typography.displaySmall.copy(
@@ -579,7 +576,7 @@ fun LimitedFrostPromoDialog(
 
                                 Spacer(Modifier.height(14.dp))
 
-                                // 5. Sleek Inline Game Stat Bar (Zero Truncation, Clean Hairline Glass)
+                                // Event stats bar
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = Color(0xFF0A1D36).copy(alpha = 0.88f),
@@ -642,7 +639,7 @@ fun LimitedFrostPromoDialog(
 
                                 Spacer(Modifier.height(16.dp))
 
-                                // 6. Flagship Game Event CTA Button with Embedded Coin Cost Chip
+                                // Unlock CTA button with coin cost
                                 Surface(
                                     onClick = {
                                         if (hapticsEnabled) {

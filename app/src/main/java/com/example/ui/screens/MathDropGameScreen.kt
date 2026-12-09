@@ -108,7 +108,8 @@ private class FallingBlock(
     initialYFraction: Float,
     val speedPerSec: Float,
     val spawnedAtSec: Float,
-    val isGolden: Boolean = false
+    val isGolden: Boolean = false,
+    val isHeart: Boolean = false
 ) {
     var yFraction by mutableFloatStateOf(initialYFraction)
     var isDanger by mutableStateOf(initialYFraction > 0.64f)
@@ -170,6 +171,7 @@ fun MathDropGameScreen(
     val rng = remember { Random.Default }
 
     var restartKey by remember { mutableIntStateOf(0) }
+    val startingHighScore = remember(restartKey) { highScore }
     val blocks = remember(restartKey) { mutableStateListOf<FallingBlock>() }
     val particles = remember(restartKey) { ArrayList<BlastParticle>(32) }
     var particleDrawTick by remember(restartKey) { mutableIntStateOf(0) }
@@ -178,6 +180,8 @@ fun MathDropGameScreen(
 
     // Non-observable loop clock [0] = elapsedSec, [1] = freezeSeconds so 60fps ticks don't recompose the screen
     val clockRef = remember(restartKey) { FloatArray(2) }
+    // Cooldown tracker for +1 Heart rescue blocks: [0] = lastSpawnSolvedCount, [1] = lastSpawnSec
+    val lastHeartSpawnRef = remember(restartKey) { floatArrayOf(-99f, -99f) }
     var isFrozen by remember(restartKey) { mutableStateOf(false) }
 
     // Input Mode (persists across Play Again restarts so Voice players stay in Voice Mode!)
@@ -317,8 +321,8 @@ fun MathDropGameScreen(
             Difficulty.HARD -> 0.118f
             Difficulty.EXPERT -> 0.138f
         }
-        // Smooth asymptotic ramp: feels brisk early without hitting an abrupt plateau at solve 36
-        val speedRamp = 0.095f * solvedCount / (solvedCount + 26f)
+        // Smooth asymptotic ramp tuned for longer heart-sustained runs without any abrupt plateau
+        val speedRamp = 0.115f * solvedCount / (solvedCount + 30f)
         // Heavier operations fall slightly slower so mental compute time stays fair & tactical
         val opWeight = when (q.operation) {
             OperationType.ADD, OperationType.SUB -> 1.0f
@@ -326,16 +330,27 @@ fun MathDropGameScreen(
             OperationType.SQUARES, OperationType.PERCENT -> 0.84f
             else -> 0.92f
         }
-        val isGolden = solvedCount > 0 && rng.nextFloat() < 0.16f
+        val canSpawnHeart = lives < 3 &&
+            blocks.none { it.isHeart } &&
+            (solvedCount - lastHeartSpawnRef[0] >= 5f || clockRef[0] - lastHeartSpawnRef[1] >= 14f)
+        val heartChance = if (lives <= 1) 0.30f else 0.18f
+        val isHeart = canSpawnHeart && rng.nextFloat() < heartChance
+        if (isHeart) {
+            lastHeartSpawnRef[0] = solvedCount.toFloat()
+            lastHeartSpawnRef[1] = clockRef[0]
+        }
+        val isGolden = !isHeart && solvedCount > 0 && rng.nextFloat() < 0.14f
+        val specialSpeedFactor = if (isHeart) 0.88f else 1f
         blocks.add(
             FallingBlock(
                 id = nextBlockId++,
                 lane = lane,
                 question = q,
                 initialYFraction = -0.04f,
-                speedPerSec = (baseSpeed + speedRamp) * opWeight + rng.nextFloat() * 0.009f,
+                speedPerSec = (baseSpeed + speedRamp) * opWeight * specialSpeedFactor + rng.nextFloat() * 0.009f,
                 spawnedAtSec = clockRef[0],
-                isGolden = isGolden
+                isGolden = isGolden,
+                isHeart = isHeart
             )
         )
     }
@@ -445,17 +460,23 @@ fun MathDropGameScreen(
                     val nextY = b.yFraction + b.speedPerSec * speedFactor * dt
                     if (nextY >= 0.89f) {
                         blocks.removeAt(i)
-                        emitExplosion(b.lane, 0.89f, palette.coral)
-                        SoundEffectEngine.playHeartLost()
-                        if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val fallMs = ((clockRef[0] - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
-                        attempts.add(OperationAttemptRecord(b.question.operation, false, fallMs))
-                        missedCount++
-                        combo = 0
-                        lives = (lives - 1).coerceAtLeast(0)
-                        reactionNonce++
-                        bannerText = "${b.question.expression} = ${b.question.correctAnswer} · Lost a heart!"
-                        hitFloor = true
+                        if (b.isHeart) {
+                            // Heart rescue blocks are a pure lifeline — missing one shatters harmlessly without costing a heart
+                            emitExplosion(b.lane, 0.89f, palette.coral.copy(alpha = 0.7f))
+                            bannerText = "Missed a +1♥ rescue block!"
+                        } else {
+                            emitExplosion(b.lane, 0.89f, palette.coral)
+                            SoundEffectEngine.playHeartLost()
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val fallMs = ((clockRef[0] - b.spawnedAtSec) * 1000f).toLong().coerceIn(500L, 12_000L)
+                            attempts.add(OperationAttemptRecord(b.question.operation, false, fallMs))
+                            missedCount++
+                            combo = 0
+                            lives = (lives - 1).coerceAtLeast(0)
+                            reactionNonce++
+                            bannerText = "${b.question.expression} = ${b.question.correctAnswer} · Lost a heart!"
+                            hitFloor = true
+                        }
                     } else {
                         b.yFraction = nextY
                         if (!b.isDanger && nextY > 0.64f) {
@@ -496,7 +517,11 @@ fun MathDropGameScreen(
             ?.index ?: return false
 
         val blasted = blocks.removeAt(matchIndex)
-        val blastColor = if (blasted.isGolden) palette.amber else palette.success
+        val blastColor = when {
+            blasted.isHeart -> palette.coral
+            blasted.isGolden -> palette.amber
+            else -> palette.success
+        }
         emitExplosion(blasted.lane, blasted.yFraction, blastColor)
         val responseMs = ((clockRef[0] - blasted.spawnedAtSec) * 1000f).toLong().coerceIn(250L, 12_000L)
         attempts.add(OperationAttemptRecord(blasted.question.operation, true, responseMs))
@@ -513,18 +538,38 @@ fun MathDropGameScreen(
         val pts = (15 * difficulty.scoreMultiplier * mult * bonus).roundToInt()
         score += pts
 
+        val restoredHeart = blasted.isHeart && lives < 3
+        if (restoredHeart) {
+            lives = (lives + 1).coerceAtMost(3)
+        }
+
         popups.add(
             FloatingScoreTag(
                 id = nextBlockId++,
                 lane = blasted.lane,
                 initialYFrac = blasted.yFraction.coerceIn(0.10f, 0.80f),
-                text = if (blasted.isGolden) "+$pts FREEZE!" else "+$pts",
-                color = if (blasted.isGolden) palette.amberDeep else palette.successDeep,
+                text = when {
+                    restoredHeart -> "+$pts +1♥"
+                    blasted.isGolden -> "+$pts FREEZE!"
+                    else -> "+$pts"
+                },
+                color = when {
+                    blasted.isHeart -> palette.coralDeep
+                    blasted.isGolden -> palette.amberDeep
+                    else -> palette.successDeep
+                },
                 initialLife = 1f
             )
         )
 
-        if (blasted.isGolden) {
+        if (blasted.isHeart) {
+            SoundEffectEngine.playFever()
+            bannerText = if (restoredHeart) {
+                "Heart Restored! +$pts · +1♥ Life!"
+            } else {
+                "Full Hearts! +$pts Bonus!"
+            }
+        } else if (blasted.isGolden) {
             clockRef[1] = 3.2f
             isFrozen = true
             SoundEffectEngine.playBlockBlast(isGolden = true)
@@ -709,8 +754,9 @@ fun MathDropGameScreen(
         ArcadeSummaryView(
             title = "Math Drop",
             summary = summary,
-            highScore = maxOf(highScore, score),
-            isNewRecord = score > highScore && score > 0,
+            highScore = maxOf(startingHighScore, score),
+            previousHighScore = startingHighScore,
+            isNewRecord = score > startingHighScore && score > 0,
             mascotId = mascotId,
             hatId = hatId,
             colorId = colorId,
@@ -766,7 +812,7 @@ fun MathDropGameScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HighScorePill(score = score, highScore = highScore)
+                    HighScorePill(score = score, highScore = startingHighScore)
                     Surface(shape = RoundedCornerShape(12.dp), color = palette.emeraldSoft) {
                         Text(
                             text = "$score",
@@ -848,17 +894,20 @@ fun MathDropGameScreen(
                         key(block.id) {
                             val isDanger = block.isDanger
                             val tileBg = when {
+                                block.isHeart -> palette.coralSoft
                                 block.isGolden -> palette.amber
                                 isDanger -> palette.coral
                                 palette.isDark -> palette.subtleSurface
                                 else -> MaterialTheme.colorScheme.surface
                             }
                             val tileBorder = when {
+                                block.isHeart -> palette.coral
                                 block.isGolden -> palette.amberLip
                                 isDanger -> palette.coralLip
                                 else -> palette.emerald.copy(alpha = if (palette.isDark) 0.65f else 0.55f)
                             }
                             val tileTextCol = when {
+                                block.isHeart -> palette.coralDeep
                                 block.isGolden -> palette.onAmber
                                 isDanger -> palette.onCoral
                                 else -> MaterialTheme.colorScheme.onSurface
@@ -877,10 +926,25 @@ fun MathDropGameScreen(
                                     .height(50.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 color = tileBg,
-                                border = BorderStroke(1.5.dp, tileBorder),
+                                border = BorderStroke(if (block.isHeart) 2.dp else 1.5.dp, tileBorder),
                                 shadowElevation = if (palette.isDark) 4.dp else 2.dp
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    if (block.isHeart) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Favorite,
+                                            contentDescription = "Extra life block",
+                                            tint = palette.coral,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(3.dp))
+                                    }
                                     Text(
                                         text = block.question.expression,
                                         color = tileTextCol,
@@ -888,9 +952,9 @@ fun MathDropGameScreen(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = when {
-                                                block.question.expression.length > 9 -> 12.5.sp
+                                                block.question.expression.length > 9 || (block.isHeart && block.question.expression.length > 7) -> 12.sp
                                                 block.question.expression.length > 7 -> 14.sp
-                                                else -> 16.sp
+                                                else -> 15.5.sp
                                             }
                                         ),
                                         textAlign = TextAlign.Center,

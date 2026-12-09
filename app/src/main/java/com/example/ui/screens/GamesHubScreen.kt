@@ -94,7 +94,7 @@ fun GamesHubScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNumSparkPalette.current
-    var selectedDifficulty by remember { mutableStateOf(Difficulty.MEDIUM) }
+    var selectedDifficulty by remember { mutableStateOf(Difficulty.EASY) }
 
     val bestDrop = modeRecords[GameMode.ARCADE_DROP.name]?.bestScore ?: 0
     val bestTf = modeRecords[GameMode.ARCADE_TRUE_FALSE.name]?.bestScore ?: 0
@@ -110,7 +110,7 @@ fun GamesHubScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 2026 Editorial Header
+            // Header
             item {
                 AppTabHeader(
                     title = "Games",
@@ -141,7 +141,7 @@ fun GamesHubScreen(
                 )
             }
 
-            // 1. CINEMATIC OBSIDIAN FEATURED POSTER: MATH DROP
+            // Featured: Math Drop
             item {
                 ObsidianHeroCard(
                     glowColor = palette.sky,
@@ -251,7 +251,7 @@ fun GamesHubScreen(
                 }
             }
 
-            // 2. BOT ARENA RANKED SPOTLIGHT BENTO
+            // Bot Arena spotlight
             item {
                 CleanCard(
                     onClick = {
@@ -333,7 +333,7 @@ fun GamesHubScreen(
                 }
             }
 
-            // 3. ASYMMETRIC ARCADE BENTO (2 Square Tiles + 1 Wide Tile)
+            // Quick Arcade grid
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader(title = "Quick Arcade")
@@ -374,7 +374,7 @@ fun GamesHubScreen(
                         )
                     }
 
-                    // Wide Horizontal Bento: Operator Rush
+                    // Operator Rush wide tile
                     CleanCard(
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -439,7 +439,7 @@ fun GamesHubScreen(
                         }
                     }
 
-                    // Strategic Puzzle Bento: Target 24 / Equation Builder
+                    // Target 24 puzzle card
                     CleanCard(
                         onClick = {
                             SoundEffectEngine.playTap()
@@ -513,7 +513,7 @@ fun GamesHubScreen(
                 }
             }
 
-            // 3B. COMPETITIVE EXAM & WORKING MEMORY LAB BENTO
+            // Skill labs
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SectionHeader(title = "Skill Labs")

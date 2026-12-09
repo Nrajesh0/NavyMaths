@@ -228,7 +228,7 @@ fun StatsSpeedIndexHeroCard(
                 }
             }
 
-            // Radial Speed Index Gauge + 2x2 Compact Telemetry Cells
+            // Speed index gauge and summary cells
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

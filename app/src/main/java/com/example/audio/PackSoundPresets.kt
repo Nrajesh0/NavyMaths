@@ -5,12 +5,12 @@ import com.example.audio.PackAudioDsp.VoiceType
 import kotlin.math.pow
 
 /**
- * 5 Studio-Mastered Sound Packs for Potato:
- * - CRYSTAL ("Duolingo"): Warm felt-mallet celesta & Major-3rd chimes
- * - ARCADE ("Mario 8-Bit"): Band-limited NES pulse/square & triangle bass
- * - WOOD ("Kalimba"): Organic rosewood thumb-piano & gentle water drops
- * - CYBER ("Sci-Fi HUD"): Sleek low-passed analog synths & clean sub-drops
- * - MINIMAL ("Zen ASMR"): Creamy mechanical keycap thocks & velvet Rhodes chords
+ * Presets for the 5 UI/game sound packs:
+ * - CRYSTAL: Celesta bells & major-3rd chimes
+ * - ARCADE: Band-limited 8-bit pulse/square & triangle bass
+ * - WOOD: Rosewood kalimba & water-drop plips
+ * - CYBER: Low-passed analog synths & sub-drops
+ * - MINIMAL: Mechanical key thocks & electric piano chords
  */
 internal object PackSoundPresets {
 
@@ -37,9 +37,7 @@ internal object PackSoundPresets {
 
     private fun semiRatio(semitones: Int): Double = 2.0.pow(semitones / 12.0)
 
-    // =========================================================================
-    // 1. PACK PREVIEW (Settings showcase)
-    // =========================================================================
+    // Pack preview
 
     fun synthPackPreview(pack: SoundPackPreset): ShortArray {
         val lp = lowPassFor(pack)
@@ -128,9 +126,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 2. NUMPAD / UI TAP (Ultra-crisp, subtle, non-fatiguing at 10 taps/sec)
-    // =========================================================================
+    // Numpad / UI tap
 
     fun synthTap(pack: SoundPackPreset): ShortArray {
         return when (pack) {
@@ -189,9 +185,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 3. LESSON STEP & EQUIP
-    // =========================================================================
+    // Lesson step & equip
 
     fun synthLessonStep(pack: SoundPackPreset): ShortArray {
         val lp = lowPassFor(pack)
@@ -278,9 +272,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 4. CORRECT ANSWER + MUSICAL COMBO LADDER (0..7)
-    // =========================================================================
+    // Correct answer + combo ladder (0..7)
 
     fun synthCorrect(pack: SoundPackPreset, comboIdx: Int): ShortArray {
         val clamped = comboIdx.coerceIn(0, 7)
@@ -292,7 +284,7 @@ internal object PackSoundPresets {
 
         return when (pack) {
             SoundPackPreset.CRYSTAL -> {
-                // Warm Duolingo-style ascending Major-3rd chime climbing cleanly from C5 (523 Hz) -> A5 (880 Hz)
+                // Ascending major-3rd chime from C5 to A5
                 val crystalSemis = intArrayOf(0, 1, 2, 3, 4, 5, 7, 9)
                 val base = 523.25 * semiRatio(crystalSemis[clamped])
                 val third = base * semiRatio(4)
@@ -315,10 +307,10 @@ internal object PackSoundPresets {
             }
 
             SoundPackPreset.ARCADE -> {
-                // Crisp band-limited Mario-style coin chime climbing smoothly step-by-step
+                // Band-limited chiptune coin chime stepping up by combo
                 val arcadeSemis = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8)
                 val n1 = 783.99 * semiRatio(arcadeSemis[clamped])
-                val n2 = n1 * semiRatio(5) // Clean 4th jump like B5->E6
+                val n2 = n1 * semiRatio(5)
                 val events = mutableListOf(
                     ToneEvent(n1, 0, 52, VoiceType.CHIP_PULSE_25, gain = 0.72, attackMs = 2.0),
                     ToneEvent(n2, 52, 170, VoiceType.CHIP_PULSE_25, gain = 0.78, attackMs = 2.0),
@@ -412,9 +404,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 5. FEVER / TIER UP / STREAK MILESTONE (3 Distinct Energetic Motifs)
-    // =========================================================================
+    // Fever, tier up & streak milestone
 
     fun synthFever(pack: SoundPackPreset): ShortArray {
         val lp = lowPassFor(pack)
@@ -561,9 +551,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 6. WRONG / SOFT RETRY / HEART LOST (Gentle, Warm, Clear)
-    // =========================================================================
+    // Wrong, retry & heart lost
 
     fun synthWrong(pack: SoundPackPreset): ShortArray {
         return when (pack) {
@@ -669,9 +657,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 7. COUNTDOWN TICK / DUEL POINT / PAUSE / RESUME
-    // =========================================================================
+    // Countdown tick, duel point, pause & resume
 
     fun synthCountdownTick(pack: SoundPackPreset, urgent: Boolean): ShortArray {
         return when (pack) {
@@ -751,9 +737,7 @@ internal object PackSoundPresets {
         )
     }
 
-    // =========================================================================
-    // 8. SPRINT START & QUEST START (Distinct!)
-    // =========================================================================
+    // Sprint start & quest start
 
     fun synthSprintStart(pack: SoundPackPreset): ShortArray {
         val lp = lowPassFor(pack)
@@ -809,9 +793,7 @@ internal object PackSoundPresets {
         )
     }
 
-    // =========================================================================
-    // 9. BLOCK BLAST (Math Drop) & MATRIX SELECT
-    // =========================================================================
+    // Math Drop blast & matrix select
 
     fun synthBlockBlast(pack: SoundPackPreset, isGolden: Boolean): ShortArray {
         val lp = lowPassFor(pack)
@@ -905,9 +887,7 @@ internal object PackSoundPresets {
         }
     }
 
-    // =========================================================================
-    // 10. COINS / PURCHASE / STARS / CHEST / VICTORY / UNLOCK FANFARE
-    // =========================================================================
+    // Coins, purchase, stars, chest, victory & unlock fanfare
 
     fun synthCoinSparkle(pack: SoundPackPreset): ShortArray {
         val lp = lowPassFor(pack)
@@ -985,9 +965,9 @@ internal object PackSoundPresets {
         val wet = reverbFor(pack, 0.20)
         return when (pack) {
             SoundPackPreset.ARCADE -> {
-                // Classic 8-note secret discovery chime in warm band-limited 25% pulse
-                val zeldaNotes = doubleArrayOf(783.99, 739.99, 622.25, 440.00, 415.30, 659.25, 830.61, 1046.50)
-                val events = zeldaNotes.mapIndexed { i, hz ->
+                // 8-note chiptune discovery arpeggio in 25% pulse
+                val arcadeSecretNotes = doubleArrayOf(523.25, 659.25, 783.99, 987.77, 1174.66, 987.77, 1318.51, 1567.98)
+                val events = arcadeSecretNotes.mapIndexed { i, hz ->
                     ToneEvent(
                         freqHz = hz,
                         startMs = i * 74,

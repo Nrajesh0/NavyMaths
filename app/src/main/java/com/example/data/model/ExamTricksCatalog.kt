@@ -43,9 +43,7 @@ data class ExamTrickLesson(
 object ExamTricksCatalog {
 
     val lessons: List<ExamTrickLesson> = listOf(
-        // =========================================================================
-        // CORE TIER (60–70 Coins) — Foundational high-speed exam shortcuts
-        // =========================================================================
+        // Core tier (60–70 coins)
         ExamTrickLesson(
             id = "trick_scale25",
             title = "Instant ×25, ×125 & ÷5",
@@ -303,9 +301,7 @@ object ExamTricksCatalog {
             }
         ),
 
-        // =========================================================================
-        // TACTICAL TIER (90–100 Coins) — Multi-step exam speed techniques
-        // =========================================================================
+        // Tactical tier (90–100 coins)
         ExamTrickLesson(
             id = "trick_diff_sq",
             title = "Difference of Squares",
@@ -683,9 +679,7 @@ object ExamTricksCatalog {
             }
         ),
 
-        // =========================================================================
-        // MASTER TIER (135–145 Coins) — High-yield CAT / Olympiad weapons
-        // =========================================================================
+        // Master tier (135–145 coins)
         ExamTrickLesson(
             id = "trick_crisscross",
             title = "Crisscross 2×2 Multiply",
